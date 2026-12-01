@@ -1,0 +1,14 @@
+<h1 class="page-title">Status</h1>
+<p class="summary" aria-live="polite">{{ summary() }}</p>
+<p class="hint">Each part of Hatch is checked through the gateway every 5 seconds.</p>
+
+<ul class="nest">
+  @for (service of services(); track service.id) {
+    <li class="nest-item" [attr.data-state]="service.state">
+      <hatch-mascot class="nest-egg" [pose]="poses[service.state]" />
+      <h2 class="nest-name">{{ service.name }}</h2>
+      <p class="nest-job">{{ service.job }}</p>
+      <span class="nest-state">{{ stateLabels[service.state] }}</span>
+    </li>
+  }
+</ul>

@@ -1,0 +1,28 @@
+@switch (pose()) {
+  @case ('hatched') {
+    <svg viewBox="0 0 120 120" focusable="false">
+      <circle cx="60" cy="58" r="30" class="body" />
+      <path d="M57 29c-3-7 3-12 8-9" class="tuft" />
+      <circle cx="44" cy="63" r="4.5" class="cheek" />
+      <circle cx="76" cy="63" r="4.5" class="cheek" />
+      <circle cx="50" cy="55" r="3.5" class="eye" />
+      <circle cx="70" cy="55" r="3.5" class="eye" />
+      <path d="M55 62h10l-5 7z" class="beak" />
+      <path d="M22 70l10-7 9 8 9-8 10 8 10-8 9 8 10-8 9 7c0 24-16 38-38 38S22 94 22 70z" class="shell" />
+    </svg>
+  }
+  @case ('egg') {
+    <svg viewBox="0 0 120 120" focusable="false">
+      <g class="wobble">
+        <path d="M60 14c22 0 38 38 38 60 0 22-16 34-38 34S22 96 22 74c0-22 16-60 38-60z" class="shell" />
+        <path d="M40 44c3-8 8-14 13-17" class="shine" />
+      </g>
+    </svg>
+  }
+  @case ('cracked') {
+    <svg viewBox="0 0 120 120" focusable="false">
+      <path d="M60 14c22 0 38 38 38 60 0 22-16 34-38 34S22 96 22 74c0-22 16-60 38-60z" class="shell is-cold" />
+      <path d="M38 58l12 8-6 9 14 7-4 10" class="crack" />
+    </svg>
+  }
+}

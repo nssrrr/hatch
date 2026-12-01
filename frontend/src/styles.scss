@@ -1,0 +1,109 @@
+// Hatch design tokens. Colour carries meaning: yolk is the brand and actions, robin means healthy, ember means something is wrong.
+:root {
+  --mist: #eef1f8;
+  --surface: #ffffff;
+  --surface-sunken: #e3e8f3;
+  --ink: #1d1733;
+  --ink-soft: #5b5574;
+  --line: #d5dbe8;
+  --yolk: #ffbf2e;
+  --on-yolk: #2a1d00;
+  --yolk-soft: #fff1cc;
+  --beak: #ff8a3d;
+  --robin: #127f8a;
+  --robin-soft: #d3f1f3;
+  --ember: #c9364b;
+  --ember-soft: #fbdde1;
+  --shell: #f4efe6;
+  --focus: #6c56f0;
+
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-body: 'Figtree', system-ui, sans-serif;
+
+  --radius-pill: 999px;
+  --radius-panel: 24px;
+  --radius-control: 14px;
+  --rail-width: 232px;
+
+  color-scheme: light;
+}
+
+@mixin dark-tokens {
+  --mist: #15112a;
+  --surface: #1f1938;
+  --surface-sunken: #2a2347;
+  --ink: #f1eefc;
+  --ink-soft: #a9a2c6;
+  --line: #352d57;
+  --yolk-soft: #3d3220;
+  --robin: #5fd3de;
+  --robin-soft: #173f4a;
+  --ember: #ff7b8c;
+  --ember-soft: #4a1f33;
+  --shell: #3a3258;
+  --focus: #a596ff;
+
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    @include dark-tokens;
+  }
+}
+
+:root[data-theme='dark'] {
+  @include dark-tokens;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--mist);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  line-height: 1.1;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

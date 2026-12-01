@@ -1,0 +1,81 @@
+:host {
+  display: inline-block;
+  width: 120px;
+  aspect-ratio: 1;
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.body {
+  fill: var(--yolk);
+}
+
+.tuft {
+  fill: none;
+  stroke: var(--yolk);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.cheek {
+  fill: var(--beak);
+  opacity: 0.35;
+}
+
+.eye {
+  fill: #1d1733;
+}
+
+.beak {
+  fill: var(--beak);
+}
+
+.shell {
+  fill: var(--shell);
+  stroke: var(--line);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.shell.is-cold {
+  fill: var(--surface-sunken);
+}
+
+.shine {
+  fill: none;
+  stroke: var(--surface);
+  stroke-width: 5;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+
+.crack {
+  fill: none;
+  stroke: var(--ember);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+// A gentle rock while we wait to hear back, like an egg about to hatch
+.wobble {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  animation: wobble 1.4s ease-in-out infinite;
+}
+
+@keyframes wobble {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+
+  50% {
+    transform: rotate(5deg);
+  }
+}

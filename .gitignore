@@ -1,0 +1,28 @@
+# Build output
+target/
+build/
+dist/
+out/
+coverage/
+.angular/
+node_modules/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+*.code-workspace
+
+# Secrets and local settings
+claude-kit/ssh/
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

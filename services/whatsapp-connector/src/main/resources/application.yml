@@ -1,0 +1,28 @@
+server:
+  port: 8082
+
+# Defaults are for local development against infra/docker-compose.yml. Real environments set the env vars.
+spring:
+  application:
+    name: whatsapp-connector
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/connector
+    username: ${DB_USER:connector}
+    password: ${DB_PASSWORD:connector}
+    hikari:
+      # Fail fast when the database is down, instead of holding requests for the default 30 seconds
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:hatch}
+    password: ${RABBITMQ_PASSWORD:hatch}
+
+management:
+  endpoint:
+    health:
+      show-components: always

@@ -1,0 +1,151 @@
+# Local infrastructure for Hatch. From the project root:
+#   docker compose -f infra/docker-compose.yml up -d --wait                       Postgres and RabbitMQ only
+#   docker compose -f infra/docker-compose.yml --profile apps up -d --build      plus all five services
+# Passwords here are for local development only. Real environments set them through environment variables.
+name: hatch
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: hatch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hatch}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hatch"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-hatch}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-hatch}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # The five Hatch services, built from source with services/Dockerfile. Only started with --profile apps.
+  # Working on one service locally? Stop its container and point the gateway at your machine, e.g.
+  #   PLATFORM_URL=http://host.docker.internal:8081 docker compose -f infra/docker-compose.yml --profile apps up -d gateway
+
+  gateway:
+    profiles: [apps]
+    build:
+      context: ../services
+      args:
+        SERVICE: gateway
+    image: hatch/gateway
+    ports:
+      - "8080:8080"
+    environment:
+      PLATFORM_URL: ${PLATFORM_URL:-http://platform-service:8081}
+      CONNECTOR_URL: ${CONNECTOR_URL:-http://whatsapp-connector:8082}
+      ENGINE_URL: ${ENGINE_URL:-http://flow-engine:8083}
+      INBOX_URL: ${INBOX_URL:-http://inbox-service:8084}
+      INBOX_WEBSOCKET_URL: ${INBOX_WEBSOCKET_URL:-ws://inbox-service:8084}
+    mem_limit: 512m
+
+  platform-service:
+    profiles: [apps]
+    build:
+      context: ../services
+      args:
+        SERVICE: platform-service
+    image: hatch/platform-service
+    ports:
+      - "8081:8081"
+    environment:
+      DB_HOST: postgres
+      DB_PASSWORD: ${PLATFORM_DB_PASSWORD:-platform}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-hatch}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-hatch}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    mem_limit: 512m
+
+  whatsapp-connector:
+    profiles: [apps]
+    build:
+      context: ../services
+      args:
+        SERVICE: whatsapp-connector
+    image: hatch/whatsapp-connector
+    ports:
+      - "8082:8082"
+    environment:
+      DB_HOST: postgres
+      DB_PASSWORD: ${CONNECTOR_DB_PASSWORD:-connector}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-hatch}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-hatch}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    mem_limit: 512m
+
+  flow-engine:
+    profiles: [apps]
+    build:
+      context: ../services
+      args:
+        SERVICE: flow-engine
+    image: hatch/flow-engine
+    ports:
+      - "8083:8083"
+    environment:
+      DB_HOST: postgres
+      DB_PASSWORD: ${ENGINE_DB_PASSWORD:-engine}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-hatch}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-hatch}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    mem_limit: 512m
+
+  inbox-service:
+    profiles: [apps]
+    build:
+      context: ../services
+      args:
+        SERVICE: inbox-service
+    image: hatch/inbox-service
+    ports:
+      - "8084:8084"
+    environment:
+      DB_HOST: postgres
+      DB_PASSWORD: ${INBOX_DB_PASSWORD:-inbox}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-hatch}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-hatch}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    mem_limit: 512m
+
+volumes:
+  postgres-data:
+  rabbitmq-data:

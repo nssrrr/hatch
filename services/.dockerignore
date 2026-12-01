@@ -1,0 +1,5 @@
+**/target
+**/CLAUDE.md
+Dockerfile
+.dockerignore
+run-all.mjs

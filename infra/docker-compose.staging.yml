@@ -1,0 +1,30 @@
+# Staging overrides, used on the server together with docker-compose.yml. From infra/:
+#   docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d
+# Only Caddy publishes ports. Docker's port rules bypass the host firewall, so nothing else may publish any.
+services:
+  postgres:
+    ports: !reset []
+    restart: unless-stopped
+
+  rabbitmq:
+    ports: !reset []
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-62-83-135-66.sslip.io}
+    volumes:
+      - ./staging/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./staging/placeholder:/srv:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:

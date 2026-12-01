@@ -1,0 +1,33 @@
+<div class="shell">
+  <nav class="rail" aria-label="Main">
+    <a class="brand" routerLink="/dashboard" aria-label="Hatch home">
+      <hatch-mascot class="brand-mark" />
+      <span class="brand-name">Hatch</span>
+    </a>
+
+    <ul class="nav">
+      @for (item of navItems; track item.path) {
+        <li>
+          <a class="nav-link" [routerLink]="item.path" routerLinkActive="is-active" ariaCurrentWhenActive="page">
+            <hatch-icon [name]="item.icon" />
+            <span class="nav-label">{{ item.label }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+
+    <div class="tools">
+      <a class="nav-link" routerLink="/status" routerLinkActive="is-active" ariaCurrentWhenActive="page">
+        <hatch-icon name="status" />
+        <span class="nav-label">Status</span>
+      </a>
+      <button class="theme-toggle" type="button" (click)="theme.toggle()" [attr.aria-label]="themeToggleLabel()" [attr.title]="themeToggleLabel()">
+        <hatch-icon [name]="themeToggleIcon()" />
+      </button>
+    </div>
+  </nav>
+
+  <main class="content">
+    <router-outlet />
+  </main>
+</div>

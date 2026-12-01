@@ -1,0 +1,73 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            # Health of each service, for the status page in the frontend
+            - id: gateway-status
+              uri: forward:/actuator/health
+              predicates:
+                - Path=/api/status/gateway
+              filters:
+                - SetPath=/actuator/health
+            - id: platform-status
+              uri: ${hatch.services.platform}
+              predicates:
+                - Path=/api/status/platform
+              filters:
+                - SetPath=/actuator/health
+            - id: connector-status
+              uri: ${hatch.services.connector}
+              predicates:
+                - Path=/api/status/connector
+              filters:
+                - SetPath=/actuator/health
+            - id: engine-status
+              uri: ${hatch.services.engine}
+              predicates:
+                - Path=/api/status/engine
+              filters:
+                - SetPath=/actuator/health
+            - id: inbox-status
+              uri: ${hatch.services.inbox}
+              predicates:
+                - Path=/api/status/inbox
+              filters:
+                - SetPath=/actuator/health
+
+            # APIs, as listed in claude-kit/knowledge/gateway.md
+            - id: platform-api
+              uri: ${hatch.services.platform}
+              predicates:
+                - Path=/api/auth/**,/api/workspaces/**,/api/flows/**,/api/progress/**,/api/activity/**
+            - id: connector-api
+              uri: ${hatch.services.connector}
+              predicates:
+                - Path=/api/whatsapp/**,/api/templates/**,/webhooks/meta
+            - id: engine-api
+              uri: ${hatch.services.engine}
+              predicates:
+                - Path=/api/connections/**,/api/runs/**
+            - id: inbox-api
+              uri: ${hatch.services.inbox}
+              predicates:
+                - Path=/api/inbox/**
+            - id: inbox-websocket
+              uri: ${hatch.services.inbox-websocket}
+              predicates:
+                - Path=/ws/inbox
+
+# Where each service lives. Local defaults; Docker Compose overrides them with service names.
+hatch:
+  services:
+    platform: ${PLATFORM_URL:http://localhost:8081}
+    connector: ${CONNECTOR_URL:http://localhost:8082}
+    engine: ${ENGINE_URL:http://localhost:8083}
+    inbox: ${INBOX_URL:http://localhost:8084}
+    inbox-websocket: ${INBOX_WEBSOCKET_URL:ws://localhost:8084}

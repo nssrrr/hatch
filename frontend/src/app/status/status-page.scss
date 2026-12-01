@@ -1,0 +1,74 @@
+.page-title {
+  font-size: clamp(2rem, 4vw, 2.6rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.summary {
+  margin-top: 12px;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.hint {
+  margin-top: 4px;
+  color: var(--ink-soft);
+}
+
+// One nest holding every service, rather than a card per service
+.nest {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 32px 16px;
+  margin: 32px 0 0;
+  padding: 36px 24px 28px;
+  list-style: none;
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  box-shadow: inset 0 -10px 0 var(--surface-sunken);
+}
+
+.nest-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.nest-egg {
+  width: 96px;
+}
+
+.nest-name {
+  margin-top: 12px;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.nest-job {
+  margin-top: 2px;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.nest-state {
+  margin-top: 10px;
+  padding: 3px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+[data-state='up'] .nest-state {
+  background: var(--robin-soft);
+  color: var(--robin);
+}
+
+[data-state='down'] .nest-state {
+  background: var(--ember-soft);
+  color: var(--ember);
+}

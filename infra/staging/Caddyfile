@@ -1,0 +1,6 @@
+# Caddy gets and renews the HTTPS certificate for SITE_ADDRESS by itself.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	root * /srv
+	file_server
+}
