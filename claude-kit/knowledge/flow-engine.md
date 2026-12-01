@@ -70,6 +70,7 @@ Runs the chatbots. When a message comes in, it decides whether a flow should sta
 - **Database step:** parameterised queries only, never string concatenation. Timeouts and row limits on every query. Small, capped connection pools per customer database. Start with PostgreSQL and MySQL.
 - **Webhook step:** block calls to internal and private IP ranges (no SSRF). Set timeouts, cap the response size, retry with backoff.
 - Customer database credentials are encrypted at rest and never returned by the API.
+- Health waits at most 5 seconds for a database connection (`spring.datasource.hikari.connection-timeout: 5000`), so the status page reacts quickly when Postgres is down.
 
 ## Gotchas
 
@@ -82,4 +83,4 @@ Runs the chatbots. When a message comes in, it decides whether a flow should sta
 
 ## Features
 
-None yet.
+- [001-project-skeleton](../features/001-project-skeleton/technical.md): the service, its `engine` database, RabbitMQ and health. No tables yet.

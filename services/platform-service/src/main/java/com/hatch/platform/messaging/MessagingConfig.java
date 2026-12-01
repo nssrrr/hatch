@@ -12,6 +12,6 @@ public class MessagingConfig {
     // Every service declares the shared exchange. Declaring is idempotent, so it doesn't matter which service starts first.
     @Bean
     TopicExchange eventsExchange() {
-        return new TopicExchange(EVENTS_EXCHANGE, true, false);
+        return new TopicExchange(EVENTS_EXCHANGE);
     }
 }

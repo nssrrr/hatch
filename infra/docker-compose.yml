@@ -10,6 +10,11 @@ services:
     environment:
       POSTGRES_USER: hatch
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hatch}
+      # Read by postgres/init/01-databases.sh when the volume is first created
+      PLATFORM_DB_PASSWORD: ${PLATFORM_DB_PASSWORD:-platform}
+      CONNECTOR_DB_PASSWORD: ${CONNECTOR_DB_PASSWORD:-connector}
+      ENGINE_DB_PASSWORD: ${ENGINE_DB_PASSWORD:-engine}
+      INBOX_DB_PASSWORD: ${INBOX_DB_PASSWORD:-inbox}
     ports:
       - "5432:5432"
     volumes:

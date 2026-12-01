@@ -22,7 +22,6 @@ export class ThemeService {
   }
 }
 
-// A theme picked in the app wins. Otherwise follow the operating system.
 function startingTheme(): Theme {
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved === 'light' || saved === 'dark') return saved;

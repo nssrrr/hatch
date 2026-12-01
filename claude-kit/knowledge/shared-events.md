@@ -38,4 +38,4 @@ None yet.
 
 ## Features
 
-None yet.
+- [001-project-skeleton](../features/001-project-skeleton/technical.md): the module exists and every service depends on it. No events yet; the `hatch.events` exchange is declared by each service.

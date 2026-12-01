@@ -1,6 +1,16 @@
 # Caddy gets and renews the HTTPS certificate for SITE_ADDRESS by itself.
+# API, WebSocket and webhook calls go to the gateway. Everything else is the Angular app.
 {$SITE_ADDRESS} {
 	encode zstd gzip
-	root * /srv
-	file_server
+
+	@backend path /api/* /ws/* /webhooks/*
+	handle @backend {
+		reverse_proxy gateway:8080
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
 }

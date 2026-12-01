@@ -1,6 +1,7 @@
-# Staging overrides, used on the server together with docker-compose.yml. From infra/:
-#   docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d
+# Staging overrides, used on the server together with docker-compose.yml (infra/staging/remote-deploy.sh runs it):
+#   docker compose --env-file ~/hatch/.env -f docker-compose.yml -f docker-compose.staging.yml --profile apps up -d --build
 # Only Caddy publishes ports. Docker's port rules bypass the host firewall, so nothing else may publish any.
+# Everything restarts on its own after a crash or a reboot.
 services:
   postgres:
     ports: !reset []
@@ -10,8 +11,30 @@ services:
     ports: !reset []
     restart: unless-stopped
 
+  gateway:
+    ports: !reset []
+    restart: unless-stopped
+
+  platform-service:
+    ports: !reset []
+    restart: unless-stopped
+
+  whatsapp-connector:
+    ports: !reset []
+    restart: unless-stopped
+
+  flow-engine:
+    ports: !reset []
+    restart: unless-stopped
+
+  inbox-service:
+    ports: !reset []
+    restart: unless-stopped
+
+  # Serves the Angular build and forwards /api, /ws and /webhooks to the gateway
   caddy:
-    image: caddy:2-alpine
+    build: ../frontend
+    image: hatch/web
     restart: unless-stopped
     ports:
       - "80:80"
@@ -21,9 +44,10 @@ services:
       SITE_ADDRESS: ${SITE_ADDRESS:-62-83-135-66.sslip.io}
     volumes:
       - ./staging/Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./staging/placeholder:/srv:ro
       - caddy-data:/data
       - caddy-config:/config
+    depends_on:
+      - gateway
 
 volumes:
   caddy-data:

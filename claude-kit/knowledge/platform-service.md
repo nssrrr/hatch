@@ -40,6 +40,7 @@ Everything the website needs that isn't chat or WhatsApp itself: user profiles, 
 - Gamification reacts to events. It never blocks or slows down the real work.
 - OAuth2 resource server: every request carries a Keycloak access token, and the user is the token's `sub`. No passwords or credentials are stored here.
 - Every customer table has a `workspace_id` marked with Hibernate's `@TenantId`.
+- Health waits at most 5 seconds for a database connection (`spring.datasource.hikari.connection-timeout: 5000`), so the status page reacts quickly when Postgres is down.
 
 ## Gotchas
 
@@ -51,4 +52,4 @@ None yet.
 
 ## Features
 
-None yet.
+- [001-project-skeleton](../features/001-project-skeleton/technical.md): the service, its `platform` database, RabbitMQ and health. No tables yet.

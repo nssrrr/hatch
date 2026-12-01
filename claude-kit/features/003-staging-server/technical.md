@@ -43,7 +43,7 @@ None new.
 
 1. [x] **Locked-down server with Docker.** **Done 2026-12-01.** *Needs: me running `infra/server/setup.sh` as root.* Docker and Compose installed, `claude` in the `docker` group, nftables firewall (22, 80, 443 in), unattended-upgrades on. Check: `docker run --rm hello-world` works as `claude`; from my machine only port 22 answers (80 and 443 stay closed until Caddy runs); the firewall survives a reboot.
 2. [x] **HTTPS hello.** A Caddy container serves a placeholder page at `https://62-83-135-66.sslip.io` with a valid certificate. Quick and visible. Check: opens in Brave with a padlock. **Done 2026-12-01.**
-3. [ ] **Hatch on staging.** *Needs: 001 slice 4 (Dockerfiles).* Staging Compose, frontend image, server `.env`, `deploy.mjs`. Check: `node infra/deploy.mjs` ends with everything `UP`, and `https://…/status` shows five chicks. Only 22, 80 and 443 answer from outside.
+3. [x] **Hatch on staging.** **Done 2026-12-01.** *Needs: 001 slice 4 (Dockerfiles).* Staging Compose, frontend image, server `.env`, `deploy.mjs`. Check: `node infra/deploy.mjs` ends with everything `UP`, and `https://…/status` shows five chicks. Only 22, 80 and 443 answer from outside.
 4. [ ] **SSH keys only.** Turn off password login and root password login, after confirming key login in a second session. Check: password login refused, key login works. Needs root, so this becomes a second script that I run.
 
 Order: slices 1 and 2 can happen now. Slice 3 waits for 001 slice 4.
@@ -71,6 +71,20 @@ Order: slices 1 and 2 can happen now. Slice 3 waits for 001 slice 4.
 - `infra/staging/Caddyfile` serves `infra/staging/placeholder/` at `{$SITE_ADDRESS}`, which defaults to `62-83-135-66.sslip.io`. Caddy got a Let's Encrypt certificate (issuer YE2, valid to 2027-02-28) on first start, and HTTP redirects to HTTPS (308).
 - For now the files get to the server with `scp -r infra claude@…:~/hatch/`, and Caddy starts with `docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d caddy` from `~/hatch/infra`. `deploy.mjs` replaces this in slice 3.
 
+**Slice 3 (Hatch on staging):**
+
+- `infra/deploy.mjs`, run from my machine with `node infra/deploy.mjs`:
+  - Takes `git ls-files --cached --others --exclude-standard`, so ignored files like the SSH key, `.env`, `node_modules` and `target` never leave the machine.
+  - Streams them as a tarball over SSH into a fresh `~/hatch/app`, then runs `infra/staging/remote-deploy.sh` there.
+  - Polls `https://…/api/status/<part>` every 5 seconds for up to 5 minutes, until all five say `UP`.
+  - Works with Git's and with Windows' `tar`.
+- `infra/staging/remote-deploy.sh` creates `~/hatch/.env` once, with six random `openssl rand -hex 24` secrets, mode 600, outside `~/hatch/app` so deploys never touch it. It then runs Compose with `--env-file ~/hatch/.env` and `up -d --build --remove-orphans`, and prunes old images.
+- `infra/postgres/init/01-databases.sh` replaces the `.sql` file. It reads `<SERVICE>_DB_PASSWORD` (default: the service name) and passes the values as psql variables (`:'password'`), so any password is quoted safely. The base Compose file passes those variables into the Postgres container.
+- `frontend/Dockerfile`: `node:24-alpine` runs `npm ci` and `ng build`, then `caddy:2-alpine` serves `dist/hatch-web/browser`. On staging, Caddy is built from this image instead of the plain Caddy image.
+- `infra/staging/Caddyfile`: `/api/*`, `/ws/*` and `/webhooks/*` go to `gateway:8080`. Everything else is the app, with `try_files {path} /index.html` so page reloads work.
+- `docker-compose.staging.yml` resets the ports of every container except Caddy, and sets `restart: unless-stopped` everywhere.
+- The first deploy took 123 seconds, including building six images from scratch on the server.
+
 ## Problems faced
 
 ### 2026-12-01: Port 80 looked open before anything listened on it
@@ -84,6 +98,12 @@ Order: slices 1 and 2 can happen now. Slice 3 waits for 001 slice 4.
 **Problem:** `curl https://62-83-135-66.sslip.io` from Git Bash connected, said "remote party requests renegotiation", then timed out. Meanwhile Caddy's logs showed the certificate was issued fine.
 **Why:** Git Bash's curl uses Windows schannel, which mishandles a TLS 1.3 message after the handshake on this machine. Node (OpenSSL), the built-in browser and Brave all load the page fine.
 **What we did:** Check HTTPS with Node or a browser, not that curl. The server needed no change.
+
+### 2026-12-01: Git Bash rewrote container paths
+
+**Problem:** `docker run … ls /srv` failed with "C:/Program Files/Git/srv: No such file or directory".
+**Why:** Git Bash (MSYS) turns arguments that look like Unix paths into Windows paths before passing them on, including paths meant for inside a container.
+**What we did:** Set `MSYS_NO_PATHCONV=1` for Docker commands that take container paths. `deploy.mjs` isn't affected, because Node passes arguments straight through.
 
 Log these as they happen, newest last. A problem is anything that cost real time: a confusing API, a wrong assumption, a tooling fight.
 
@@ -118,6 +138,17 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
 - Node TLS check: TLSv1.3, trusted, subject `62-83-135-66.sslip.io`, issuer Let's Encrypt YE2. The page returns 200 with "Hatch staging is up". HTTP gives a 308 to HTTPS.
 - Opened in Brave and in the built-in browser.
 
+**By hand, slice 3:**
+
+- New Postgres init in a throwaway container: a password containing quotes worked, defaults applied where no password was given, and `platform` was refused on `inbox`.
+- Locally: the staging Compose config publishes ports only for Caddy, and every container has `restart: unless-stopped`. The frontend image built in 18 seconds and holds `index.html` and its bundles in `/srv`.
+- `node infra/deploy.mjs`: 117 files sent, all containers up, and all five parts `UP` within about 25 seconds of starting, 123 seconds in total.
+- `https://62-83-135-66.sslip.io/status` shows "Everything's running." in Brave and in the built-in browser at phone width.
+- From outside: 22 and 443 open; 5432, 5672, 15672, 8080, 8081 and 8084 dropped. On the server, Docker publishes only 80 and 443.
+- `~/hatch/.env` is mode 600, owned by `claude`, with 6 secrets, and the services' database passwords aren't the defaults.
+- Reloading `/status` and `/flows` returns the app. `/api/flows/x` returns platform-service's 404 through Caddy and the gateway.
+- The whole stack uses 2.0 GB of 7.8 GB RAM.
+
 ## Decisions
 
 In `claude-kit/decisions.md`, dated 2026-12-01:
@@ -125,7 +156,7 @@ In `claude-kit/decisions.md`, dated 2026-12-01:
 - Staging on one netcup VPS with Docker Compose, Caddy in front, `sslip.io` until there's a domain
 - Root work on the server is mine; `claude` only gets Docker
 
-Still to log, with slice 3: deploy by streaming the working tree over SSH and building on the server.
+- Deploy by streaming the working tree over SSH and building on the server
 
 ## Follow-ups
 

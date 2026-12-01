@@ -39,6 +39,7 @@ The only service that talks to Meta. It receives Meta's webhooks, turns them int
 - Keep the Graph API version in one config property.
 - Retry with backoff on throttling and 5xx errors. Never retry 4xx validation errors.
 - Never log access tokens. Log message content at debug level only.
+- Health waits at most 5 seconds for a database connection (`spring.datasource.hikari.connection-timeout: 5000`), so the status page reacts quickly when Postgres is down.
 
 ## Gotchas
 
@@ -58,4 +59,4 @@ The only service that talks to Meta. It receives Meta's webhooks, turns them int
 
 ## Features
 
-None yet.
+- [001-project-skeleton](../features/001-project-skeleton/technical.md): the service, its `connector` database, RabbitMQ and health. No tables yet.

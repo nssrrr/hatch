@@ -32,8 +32,7 @@ describe('StatusPage', () => {
     http.expectOne('/api/status/inbox').flush('Bad gateway', { status: 502, statusText: 'Bad Gateway' });
     answerRemaining(http, { status: 'UP' });
     await fixture.whenStable();
-    const inbox = (fixture.nativeElement as HTMLElement).querySelectorAll('.nest-item')[4];
-    expect(inbox.getAttribute('data-state')).toBe('down');
+    expect(stateOf(fixture, 'Inbox')).toBe('down');
   });
 
   it('shows a part as not responding when it takes too long to answer', async () => {
@@ -43,8 +42,7 @@ describe('StatusPage', () => {
     vi.advanceTimersByTime(CHECK_TIMEOUT_MS);
     vi.useRealTimers();
     await fixture.whenStable();
-    const platform = (fixture.nativeElement as HTMLElement).querySelectorAll('.nest-item')[1];
-    expect(platform.getAttribute('data-state')).toBe('down');
+    expect(stateOf(fixture, 'Platform')).toBe('down');
   });
 });
 
@@ -59,4 +57,10 @@ function answerAllExcept(http: HttpTestingController, slowUrl: string, body: obj
 function summaryOf(fixture: ComponentFixture<StatusPage>): string | undefined {
   const element = fixture.nativeElement as HTMLElement;
   return element.querySelector('.summary')?.textContent?.trim();
+}
+
+function stateOf(fixture: ComponentFixture<StatusPage>, name: string): string | null | undefined {
+  const items = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.nest-item'));
+  const item = items.find((candidate) => candidate.querySelector('.nest-name')?.textContent?.trim() === name);
+  return item?.getAttribute('data-state');
 }

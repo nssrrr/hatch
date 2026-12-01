@@ -11,14 +11,20 @@ const SERVICES = ['gateway', 'platform-service', 'whatsapp-connector', 'flow-eng
 const SOCKET_FOLDER = join(import.meta.dirname, 'target', 'sockets');
 mkdirSync(SOCKET_FOLDER, { recursive: true });
 
+// Check every jar before starting anything, so a missing one never leaves the others running with nobody to stop them
+const missing = SERVICES.filter((name) => !existsSync(jarFor(name)));
+if (missing.length > 0) throw new Error(`No jar for ${missing.join(', ')}. Run ./mvnw package -DskipTests first.`);
+
 const children = SERVICES.map(startService);
 process.on('SIGINT', stopAll);
 process.on('SIGTERM', stopAll);
 
+function jarFor(name) {
+    return join(import.meta.dirname, name, 'target', `${name}-0.0.1-SNAPSHOT.jar`);
+}
+
 function startService(name) {
-    const jar = join(import.meta.dirname, name, 'target', `${name}-0.0.1-SNAPSHOT.jar`);
-    if (!existsSync(jar)) throw new Error(`No jar for ${name} at ${jar}. Run ./mvnw package -DskipTests first.`);
-    const child = spawn('java', [`-Djdk.net.unixdomain.tmpdir=${SOCKET_FOLDER}`, '-jar', jar], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn('java', [`-Djdk.net.unixdomain.tmpdir=${SOCKET_FOLDER}`, '-jar', jarFor(name)], { stdio: ['ignore', 'pipe', 'pipe'] });
     child.stdout.on('data', (chunk) => printWithName(name, chunk));
     child.stderr.on('data', (chunk) => printWithName(name, chunk));
     child.on('exit', (code) => printWithName(name, `stopped (exit code ${code})`));

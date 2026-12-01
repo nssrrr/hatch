@@ -1,6 +1,6 @@
 # 001 Project skeleton: technical
 
-> **Status:** in progress · **Services:** all five, shared-events, frontend, infra · **Started:** 2026-12-01 · **Done:** –
+> **Status:** done · **Services:** all five, shared-events, frontend, infra · **Started:** 2026-12-01 · **Done:** 2026-12-01
 > Business side: [product.md](product.md)
 
 ## Summary
@@ -50,7 +50,7 @@ New endpoints:
 1. [x] **Backbone.** Git repo, Maven multi-module with the wrapper, `shared-events` and the five services build. Each service starts on its port, and the gateway's `/status/*` routes return each service's health. *Needs: Java only.* Check: `curl localhost:8080/status/platform` (and the other three) returns `UP`. **Done 2026-12-01 on Java 25.0.5.1.**
 2. [x] **Angular shell.** Layout with navigation, dark mode, placeholder pages with the mascot, and a status page with a card per service that polls through the gateway. *Needs: Node 22.22+ or 24.15+.* Check: `npm start`, open `localhost:4200`, five green cards. **Done 2026-12-01 on Angular 22.3 and Node 26.13.**
 3. [x] **Postgres and RabbitMQ.** Compose file, one database per service, services connect, Flyway runs, `hatch.events` is declared. Health, and so the status page, includes the database and RabbitMQ. *Needs: Docker.* Check: stop Postgres and the cards go red; start it again and they go green. **Done 2026-12-01 on Docker Desktop 29.10, Postgres 18 and RabbitMQ 4.**
-4. [x] **Everything in Compose.** A Dockerfile per service and a Compose profile that runs any service I'm not working on. Commands written into `CLAUDE.md`. Check: `docker compose --profile apps up` brings everything up green, with only the frontend running locally. **Done 2026-12-01.** Not yet checked: running one service from the IDE while the rest run in Compose (the `host.docker.internal` setup).
+4. [x] **Everything in Compose.** A Dockerfile per service and a Compose profile that runs any service I'm not working on. Commands written into `CLAUDE.md`. Check: `docker compose --profile apps up` brings everything up green, with only the frontend running locally. **Done 2026-12-01.** At close, also checked running one service from my machine while the rest run in Compose (the `host.docker.internal` setup).
 
 ### Risks
 
@@ -61,6 +61,17 @@ New endpoints:
 - Spring Boot 4.2 and Spring Cloud 2026.0 are recent, so there are fewer examples around.
 
 ## Implementation notes
+
+**Where it differs from the plan, and why:**
+
+- Login moved out to its own feature (002), and changed from our own JWT login to Keycloak during this feature (see decisions).
+- No CORS config: the dev proxy and, on staging, Caddy serve everything from one origin.
+- Health routes are `/api/status/<service>`, not `/status/<service>`, after a reload bug (see Bugs fixed). There's also `/api/status/gateway` for the gateway's own health.
+- One parameterized Dockerfile instead of five copies.
+- Added `services/run-all.mjs`, a one-command way to run the jars without Docker. It wasn't in the plan; it came from the Windows loopback problem and from not having Docker at first.
+- Health fails fast: a 5-second database timeout in the services and a 4-second check timeout in the frontend, after the 30-second hang (see Bugs fixed).
+
+**Key files:** `services/pom.xml`, `services/Dockerfile`, `services/gateway/src/main/resources/application.yml`, `services/*/src/main/java/com/hatch/*/messaging/MessagingConfig.java`, `infra/docker-compose.yml`, `infra/postgres/init/01-databases.sql`, `frontend/src/app/app.*`, `frontend/src/app/status/`, `frontend/src/app/shared/`, `frontend/src/styles.scss`.
 
 **Slice 1 (backbone):**
 
@@ -163,11 +174,18 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
 **Fix:** `spring.datasource.hikari.connection-timeout: 5000` in all four services, so everything fails fast when the database is down, not just health. The frontend also gives each check 4 seconds (`CHECK_TIMEOUT_MS`), then counts it as down.
 **Test:** `status-page.spec.ts` "shows a part as not responding when it takes too long to answer" (fake timers). Checked by hand: with Postgres stopped, health answers 503 within about 6 seconds, and the page shows four cracked eggs within one refresh.
 
+### 2026-12-01: run-all.mjs could leave services running with nobody to stop them
+
+**Symptom:** found in the closing review. If a jar was missing (say, inbox-service not built), the script started the services before it, then threw. Those Java processes kept running and held their ports, so the next run failed.
+**Cause:** each jar was checked only just before starting that service.
+**Fix:** every jar is checked first, and the script stops with one error listing the missing ones before starting anything.
+**Test:** by hand. With the inbox-service jar moved away, it printed "No jar for inbox-service…" and started no Java process.
+
 ## Testing
 
 **Automated** (`cd services && ./mvnw verify`): 6 tests.
 
-- `GatewayRoutesTests`: the status routes and the API routes exist for every service.
+- `GatewayRoutesTests`: sample paths reach the right target, through the same predicates the gateway uses. All five `/api/status/*`, plus one path per API route, the Meta webhook and the inbox WebSocket.
 - `<Service>HealthTests` in each of the four services: `/actuator/health` answers `UP`, with `db` and `rabbit` both `UP`, against real Postgres and RabbitMQ from Testcontainers. Docker has to be running.
 
 **By hand, slice 1:** started all five jars, then checked that `/actuator/health` on the gateway and `/status/{platform,connector,engine,inbox}` all return `UP`. Also checked that `/api/flows/anything` reaches platform-service (its 404 comes back through the gateway).
@@ -182,6 +200,13 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
 **By hand, slice 3:** `docker compose up -d --wait` brings both containers up healthy. The four databases exist with their own owners, and the `platform` user is refused on `inbox`. Every service's health shows `db` and `rabbit` `UP`, and RabbitMQ's API shows `hatch.events` as a durable topic exchange. Stopping Postgres gave "4 of 5 parts aren't responding." with four cracked eggs (the gateway has no database). Starting it again gave "Everything's running." within one refresh, with no service restart.
 
 **By hand, slice 4:** `docker compose --profile apps build` built all five images. `up -d` started them next to Postgres and RabbitMQ. With only the Angular dev server running locally, `localhost:4200/api/status/*` returned `UP` for all five, with `db` and `rabbit` `UP` for the four services. Containers used 170 to 220 MB each against their 512 MB limits.
+
+**At close (feature-done):**
+
+- `principles-reviewer` found 4 things to fix plus a bug: route tests that only checked IDs, unnamed booleans in `new TopicExchange(...)`, tests that picked eggs by position, a comment that restated the code, and the `run-all.mjs` bug above. All fixed.
+- Re-ran everything: 6 backend tests (Testcontainers), 6 frontend tests, the production build (72 kB transferred), and a clean principles check on 39 files.
+- Work on one service: stopped `platform-service` in Compose, ran its jar on my machine, and restarted the gateway with `PLATFORM_URL=http://host.docker.internal:8081`. `/api/status/platform` returned `UP`, with `db` `UP`, through the containerised gateway. Then put everything back.
+- The principles hook fires in a real Claude Code session: a probe file with an `else` was flagged straight away and fed back. I deleted the probe.
 
 ## Decisions
 
@@ -198,3 +223,6 @@ All in `claude-kit/decisions.md`, dated 2026-12-01:
 ## Follow-ups
 
 - 002 Login and workspaces: Keycloak in Compose (its own database in the shared Postgres), the gateway as the OAuth2 client with token relay, services as resource servers, and users, workspaces and memberships in platform-service with `@TenantId`. Also remove the old `/api/auth/**` route. See the two Keycloak and tenancy entries in `claude-kit/decisions.md`.
+- 003 slice 3: deploy all of this to staging. It reuses the Dockerfile and the `<SERVICE>_DB_PASSWORD` variables. The Postgres init needs to read passwords from the environment.
+- Images are about 600 MB each. A smaller base (Alpine JRE or a jlink runtime) can come later if pulls or disk get slow.
+- CI: run `./mvnw verify` and `ng test` on every push once the GitHub repo is in regular use.

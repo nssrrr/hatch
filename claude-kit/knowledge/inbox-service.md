@@ -39,6 +39,7 @@ The live chat. It stores every contact, conversation and message from both direc
 - Outside the 24-hour window an agent can't send free text. The UI offers a template instead.
 - Taking over pauses the bot for that conversation until the agent releases it.
 - Show an agent's message straight away as "sending", then update it with the status ticks.
+- Health waits at most 5 seconds for a database connection (`spring.datasource.hikari.connection-timeout: 5000`), so the status page reacts quickly when Postgres is down.
 
 ## Gotchas
 
@@ -51,4 +52,4 @@ None yet.
 
 ## Features
 
-None yet.
+- [001-project-skeleton](../features/001-project-skeleton/technical.md): the service, its `inbox` database, RabbitMQ and health. No tables yet.

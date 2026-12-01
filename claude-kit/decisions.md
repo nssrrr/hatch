@@ -92,6 +92,13 @@ Format for a new entry:
 - Why: it's the cheapest setup that gives a real public HTTPS address, which Meta needs for webhooks, and it reuses what we already run locally.
 - Considered: Kubernetes (far too much for one VPS), nginx with certbot (more moving parts than Caddy), and a tunnel from my laptop (not always on).
 
+## 2026-12-01: Deploy by streaming the working tree over SSH and building on the server
+
+- `node infra/deploy.mjs` sends the files git knows about (committed or not, never ignored ones) as a tarball over SSH. The server builds the images and restarts Compose, then the script waits until the status API says everything is `UP`.
+- Secrets are generated on the server once, into `~/hatch/.env`, and never leave it.
+- Why: one command, no registry account, no CI to set up yet, and I can deploy work in progress without committing it. With 4 vCPUs, the server builds all six images in about two minutes.
+- Considered: building locally and pushing to a registry (more setup, and a better fit for CI later); `git pull` on the server (needs commits and repo access from the server).
+
 ## 2026-12-01: On the staging server, root work is mine and `claude` only gets Docker
 
 - I run everything that needs root myself, from scripts in `infra/server/` that I can read first. The `claude` user gets no sudo, only the `docker` group, which is what deploying needs.

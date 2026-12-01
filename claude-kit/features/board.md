@@ -16,7 +16,7 @@
 
 | # | Feature | Milestone | Status | Docs |
 |---|---|---|---|---|
-| 001 | Project skeleton | 1. Skeleton | in progress | [technical](001-project-skeleton/technical.md) · [product](001-project-skeleton/product.md) |
+| 001 | Project skeleton | 1. Skeleton | done | [technical](001-project-skeleton/technical.md) · [product](001-project-skeleton/product.md) |
 | 003 | Staging server | 7. Wrap up (pulled forward) | in progress | [technical](003-staging-server/technical.md) · [product](003-staging-server/product.md) |
 
 002 is reserved for Login and workspaces (Keycloak), next after 001.

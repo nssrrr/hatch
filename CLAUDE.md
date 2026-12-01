@@ -182,9 +182,12 @@ Ports: gateway 8080, platform-service 8081, whatsapp-connector 8082, flow-engine
 Staging server (`https://62-83-135-66.sslip.io`, details in `claude-kit/features/003-staging-server/technical.md`):
 
 ```
+node infra/deploy.mjs                                                                   # deploy the working tree, wait until everything is UP
 ssh -i claude-kit/ssh/keys/claude_ed25519.pem claude@62.83.135.66                     # log in (the key is git-ignored)
-cd ~/hatch/infra && docker compose -f docker-compose.yml -f docker-compose.staging.yml ps   # on the server: what's running
+cd ~/hatch/app/infra && docker compose --env-file ~/hatch/.env -f docker-compose.yml -f docker-compose.staging.yml --profile apps ps   # on the server
 ```
+
+On the server, `~/hatch/app` is replaced on every deploy, and `~/hatch/.env` holds the staging secrets (never in git, never overwritten).
 
 Root changes on the server go in `infra/server/` scripts that I run myself. `claude` has Docker but no sudo.
 
