@@ -3,23 +3,41 @@
 set -euo pipefail
 
 ENV_FILE="$HOME/hatch/.env"
+SITE_ADDRESS="${SITE_ADDRESS:-62-83-135-66.sslip.io}"
 COMPOSE=(docker compose --env-file "$ENV_FILE" -f docker-compose.yml -f docker-compose.staging.yml --profile apps)
 
-# Secrets live only on the server: created once with random values, then kept across deploys
-create_env_file() {
-    umask 077
-    cat > "$ENV_FILE" <<EOF
-POSTGRES_PASSWORD=$(openssl rand -hex 24)
-PLATFORM_DB_PASSWORD=$(openssl rand -hex 24)
-CONNECTOR_DB_PASSWORD=$(openssl rand -hex 24)
-ENGINE_DB_PASSWORD=$(openssl rand -hex 24)
-INBOX_DB_PASSWORD=$(openssl rand -hex 24)
-RABBITMQ_PASSWORD=$(openssl rand -hex 24)
-EOF
-    echo "==> Created $ENV_FILE with new random passwords"
+# Secrets live only on the server. Each one is generated the first time it's needed, then kept across deploys.
+# The optional second argument is the length in bytes (24 by default).
+ensure_secret() {
+    grep -q "^$1=" "$ENV_FILE" && return
+    echo "$1=$(openssl rand -hex "${2:-24}")" >> "$ENV_FILE"
+    echo "==> Generated $1 in $ENV_FILE"
 }
 
-[ -f "$ENV_FILE" ] || create_env_file
+ensure_setting() {
+    grep -q "^$1=" "$ENV_FILE" && return
+    echo "$1=$2" >> "$ENV_FILE"
+    echo "==> Set $1=$2 in $ENV_FILE"
+}
+
+umask 077
+touch "$ENV_FILE"
+ensure_secret POSTGRES_PASSWORD
+ensure_secret PLATFORM_DB_PASSWORD
+ensure_secret CONNECTOR_DB_PASSWORD
+ensure_secret ENGINE_DB_PASSWORD
+ensure_secret INBOX_DB_PASSWORD
+ensure_secret RABBITMQ_PASSWORD
+ensure_secret KEYCLOAK_DB_PASSWORD
+ensure_secret KEYCLOAK_ADMIN_PASSWORD
+ensure_secret GATEWAY_CLIENT_SECRET
+ensure_secret META_VERIFY_TOKEN
+# AES-256 key for WhatsApp access tokens. Losing it makes stored tokens unreadable: back up .env before rebuilding the server.
+ensure_secret HATCH_ENCRYPTION_KEY 32
+ensure_setting HATCH_APP_URL "https://$SITE_ADDRESS"
+ensure_setting KEYCLOAK_URL "https://auth.$SITE_ADDRESS"
+# Meta's app secret can't be generated: it comes from the Meta app dashboard, and I add it myself
+grep -q "^META_APP_SECRET=." "$ENV_FILE" || echo "==> WARNING: META_APP_SECRET is not set in $ENV_FILE. The connector refuses every Meta webhook until it is."
 
 cd "$HOME/hatch/app/infra"
 echo "==> Building images and starting containers"

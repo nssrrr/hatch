@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meta simulator</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Meta simulator</h1>
+    <p class="muted">Plays Meta for Hatch: answers its Graph API calls and sends it signed webhooks. For testing only, not affiliated with Meta.</p>
+  </header>
+  <p id="connection-error" class="error" hidden></p>
+
+  <main class="layout">
+    <section class="column" aria-label="Meta">
+      <article class="card">
+        <h2>App</h2>
+        <div class="field">
+          <span class="field-label">Webhook URL</span>
+          <code class="field-value" id="webhook-url"></code>
+        </div>
+        <div class="field">
+          <span class="field-label">App secret</span>
+          <code class="field-value" id="app-secret"></code>
+          <button type="button" class="ghost" id="reveal-secret">Show</button>
+          <button type="button" class="ghost" id="copy-secret">Copy</button>
+        </div>
+        <p class="hint">While Hatch uses the simulator, its <code>META_APP_SECRET</code> must be this value.</p>
+      </article>
+
+      <h2 class="section-title">Businesses</h2>
+      <p class="hint">Connect one in Hatch's Settings with these details. Connecting subscribes Hatch to its webhooks.</p>
+      <div id="businesses" class="businesses"></div>
+
+      <h2 class="section-title">Webhook deliveries</h2>
+      <ol id="deliveries" class="deliveries"></ol>
+    </section>
+
+    <section class="column" aria-label="Phone">
+      <div class="phone">
+        <div class="phone-top">
+          <label class="to">To <select id="business-select"></select></label>
+        </div>
+        <div class="identity">
+          <label>You are <input id="customer-name" value="Robin Fields" maxlength="60" autocomplete="off"></label>
+          <label>Your number <input id="customer-number" value="15550199001" inputmode="numeric" autocomplete="off"></label>
+        </div>
+        <div id="customers" class="customers"></div>
+        <ol id="thread" class="thread"></ol>
+        <p id="phone-error" class="error" hidden></p>
+        <form id="composer" class="composer">
+          <input id="text" placeholder="Message" maxlength="4096" autocomplete="off">
+          <button type="submit">Send</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

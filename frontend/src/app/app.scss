@@ -69,18 +69,65 @@
 
 .tools {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 12px;
   margin-top: auto;
 }
 
-.tools .nav-link {
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.controls .nav-link {
   flex: 1;
 }
 
-.theme-toggle {
+// The signed-in user, like a profile chip on a social app, with the current workspace underneath
+.account {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+}
+
+.avatar {
   display: grid;
   place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--yolk);
+  color: var(--on-yolk);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.account-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.account-name {
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  flex: none;
   width: 46px;
   height: 46px;
   border: 1px solid var(--line);
@@ -90,9 +137,19 @@
   cursor: pointer;
 }
 
-.theme-toggle:hover {
+.icon-button:hover {
   color: var(--ink);
   background: var(--surface-sunken);
+}
+
+.account .icon-button {
+  width: 36px;
+  height: 36px;
+  border: none;
+}
+
+.account .icon-button:hover {
+  background: var(--surface);
 }
 
 .content {
@@ -123,12 +180,20 @@
 
   .tools {
     grid-area: tools;
+    flex-direction: row;
+    align-items: center;
     margin: 0;
     padding: 12px 16px;
   }
 
-  .tools .nav-label {
+  .tools .nav-label,
+  .account-text {
     display: none;
+  }
+
+  .account {
+    padding: 0;
+    background: none;
   }
 
   .content {

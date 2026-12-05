@@ -17,13 +17,27 @@
     </ul>
 
     <div class="tools">
-      <a class="nav-link" routerLink="/status" routerLinkActive="is-active" ariaCurrentWhenActive="page">
-        <hatch-icon name="status" />
-        <span class="nav-label">Status</span>
-      </a>
-      <button class="theme-toggle" type="button" (click)="theme.toggle()" [attr.aria-label]="themeToggleLabel()" [attr.title]="themeToggleLabel()">
-        <hatch-icon [name]="themeToggleIcon()" />
-      </button>
+      @if (auth.user(); as user) {
+        <div class="account">
+          <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+          <div class="account-text">
+            <span class="account-name">{{ user.name }}</span>
+            <hatch-workspace-menu [workspaces]="user.workspaces" />
+          </div>
+          <button class="icon-button sign-out" type="button" (click)="auth.signOut()" aria-label="Sign out" title="Sign out">
+            <hatch-icon name="sign-out" />
+          </button>
+        </div>
+      }
+      <div class="controls">
+        <a class="nav-link" routerLink="/status" routerLinkActive="is-active" ariaCurrentWhenActive="page">
+          <hatch-icon name="status" />
+          <span class="nav-label">Status</span>
+        </a>
+        <button class="icon-button theme-toggle" type="button" (click)="theme.toggle()" [attr.aria-label]="themeToggleLabel()" [attr.title]="themeToggleLabel()">
+          <hatch-icon [name]="themeToggleIcon()" />
+        </button>
+      </div>
     </div>
   </nav>
 

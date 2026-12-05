@@ -1,6 +1,6 @@
 # gateway
 
-> **Status:** routes and health checks running (001), login comes with 002 · **Base package:** `com.hatch.gateway` · **Port:** 8080
+> **Status:** routes, health checks (001), Keycloak login, token relay and workspace check (002), live on staging · **Base package:** `com.hatch.gateway` · **Port:** 8080
 > Loaded automatically when working in `services/gateway/`. Keep it short and true. Run `/sync-knowledge gateway` if it drifts from the code.
 
 ## What it does
@@ -24,16 +24,17 @@ No database. From 002, each user's login session, which holds their tokens.
 | `/api/inbox/**`, `/ws/inbox` | inbox-service | yes |
 | `/webhooks/meta` | whatsapp-connector | no (the connector checks Meta's signature) |
 
-`/api/auth/**` is still routed to platform-service from the original plan. Remove it in 002, since Keycloak handles login.
+The gateway answers `/api/auth/**` itself (login, callback, logout). `/api/me` goes to platform-service. Service routes carry `TokenRelay=`. The Meta webhook has its own route without it.
 
-**Calls out to:** Keycloak, from 002.
+**Calls out to:** Keycloak, for tokens, keys and user info, at `hatch.keycloak.internal-url`.
 
-## Login (planned for 002)
+## Login (002)
 
-- OAuth2 client using the authorization code flow against Keycloak (Spring Security `oauth2Login`). Tokens stay in the gateway's session. The browser gets an HttpOnly session cookie and nothing else.
-- The `TokenRelay` filter passes the access token to services, which validate it as OAuth2 resource servers.
-- The current workspace arrives as `X-Workspace-Id`. Where the membership check happens gets decided in 002.
-- Logout ends both the gateway session and the Keycloak session.
+- OAuth2 client using the authorization code flow with PKCE against Keycloak (`security/SecurityConfig`, `security/KeycloakClientConfig`). Tokens stay in the gateway's session. The browser gets an HttpOnly session cookie and an `XSRF-TOKEN` cookie, nothing else.
+- `GET /api/auth/login/keycloak` starts login; Keycloak returns to `/api/auth/callback/keycloak`. `POST /api/auth/logout` (with CSRF) also ends the Keycloak session.
+- API calls without a session get 401, never a redirect.
+- The Keycloak registration is built by hand: browser URLs come from `hatch.keycloak.public-url`, back-channel URLs from `internal-url`, and the issuer is always the public URL.
+- **Workspace check** (`workspace/WorkspaceMembershipFilter`): `X-Workspace-Id` on `/api/**` or `/ws/**` (except `/api/me`, `/api/status/**`, `/api/auth/**`) is checked against platform-service's `/internal/memberships`, using the user's token. The result is 400 for a non-UUID, 403 for a non-member, or forward. Confirmed memberships are cached for 60 seconds. Everywhere else the header is removed, so services can trust it.
 
 ## Key rules
 
@@ -47,6 +48,10 @@ No database. From 002, each user's login session, which holds their tokens.
 - Meta's webhook route must stay outside login, or Meta's verification call fails.
 - `/api/status/gateway` uses `forward:` plus `SetPath`, because the gateway's own health isn't behind another service.
 - The `HV000271 ... @Valid on a container` warnings at startup come from Spring Cloud Gateway itself. Ignore them.
+- Spring only writes the `XSRF-TOKEN` cookie when something reads the token. `CsrfCookieWebFilter` does that on every request. Without it, the first POST from the app fails with 403.
+- Browsers can't set custom headers on a WebSocket, so `/ws/inbox` will need the workspace as a query parameter, checked the same way.
+- No `WebClient.Builder` bean exists here (Spring Boot 4 moved it to a module we don't use). Use `WebClient.builder()`.
+- Don't switch the Keycloak client back to `issuer-uri` discovery: inside Docker it would fail its own issuer check (see `KeycloakClientConfig`).
 - On this Windows machine, startup can fail with `Unable to establish loopback connection`. Fix it with `-Djdk.net.unixdomain.tmpdir` (see Commands in `CLAUDE.md`).
 
 ## Open questions
@@ -57,3 +62,4 @@ No database. From 002, each user's login session, which holds their tokens.
 ## Features
 
 - [001-project-skeleton](../features/001-project-skeleton/technical.md): routes and health checks.
+- [002-login-and-workspaces](../features/002-login-and-workspaces/technical.md): Keycloak login (OAuth2 client, session, CSRF), token relay, and the `X-Workspace-Id` membership check.

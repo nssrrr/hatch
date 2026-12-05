@@ -1,5 +1,6 @@
-# Caddy gets and renews the HTTPS certificate for SITE_ADDRESS by itself.
-# API, WebSocket and webhook calls go to the gateway. Everything else is the Angular app.
+# Caddy gets and renews the HTTPS certificates for both addresses by itself.
+
+# The app. API, WebSocket and webhook calls go to the gateway. Everything else is the Angular app.
 {$SITE_ADDRESS} {
 	encode zstd gzip
 
@@ -12,5 +13,17 @@
 		root * /srv
 		try_files {path} /index.html
 		file_server
+	}
+}
+
+# Keycloak's sign-in pages. The admin console isn't public: reach it through an SSH tunnel (see infra/keycloak/README.md).
+auth.{$SITE_ADDRESS} {
+	@admin path /admin*
+	handle @admin {
+		respond 404
+	}
+
+	handle {
+		reverse_proxy keycloak:8180
 	}
 }

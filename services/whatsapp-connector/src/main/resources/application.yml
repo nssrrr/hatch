@@ -21,8 +21,26 @@ spring:
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USER:hatch}
     password: ${RABBITMQ_PASSWORD:hatch}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Keys come from Keycloak over the internal network; the issuer check uses the public address the browser sees
+          issuer-uri: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180}/realms/hatch
+          jwk-set-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180}/realms/hatch/protocol/openid-connect/certs
 
 management:
   endpoint:
     health:
       show-components: always
+
+# Hatch's Meta app (see decisions.md). No defaults on purpose: while either secret is empty, Meta's webhooks are refused.
+hatch:
+  meta:
+    app-secret: ${META_APP_SECRET:}
+    verify-token: ${META_VERIFY_TOKEN:}
+    # Meta, unless this environment uses the Meta simulator instead (claude-kit/knowledge/meta-simulator.md)
+    graph-url: ${META_GRAPH_URL:https://graph.facebook.com}
+    graph-api-version: v27.0
+  # AES-256 key for WhatsApp access tokens at rest (64 hex characters). No default: while it's empty, connecting a number fails.
+  encryption-key: ${HATCH_ENCRYPTION_KEY:}

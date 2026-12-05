@@ -1,6 +1,6 @@
 # flow-engine
 
-> **Status:** running with its database and RabbitMQ, no features yet · **Base package:** `com.hatch.engine` · **Port:** 8083 · **Database:** `engine`
+> **Status:** running on staging with its database, RabbitMQ and Keycloak token checks · **Base package:** `com.hatch.engine` · **Port:** 8083 · **Database:** `engine`
 > Loaded automatically when working in `services/flow-engine/`. Keep it short and true. Run `/sync-knowledge flow-engine` if it drifts from the code.
 
 ## What it does
@@ -84,3 +84,4 @@ Runs the chatbots. When a message comes in, it decides whether a flow should sta
 ## Features
 
 - [001-project-skeleton](../features/001-project-skeleton/technical.md): the service, its `engine` database, RabbitMQ and health. No tables yet.
+- [002-login-and-workspaces](../features/002-login-and-workspaces/technical.md): resource server: every request needs a valid Keycloak token (health stays public).

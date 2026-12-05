@@ -11,6 +11,18 @@ services:
     ports: !reset []
     restart: unless-stopped
 
+  # Production mode behind Caddy, which terminates HTTPS and passes X-Forwarded-* headers. Its public address and
+  # secrets come from ~/hatch/.env. Port 8180 is published on the server's loopback only, for the admin console over an SSH tunnel.
+  keycloak:
+    command: ["start", "--import-realm"]
+    environment:
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_ADMIN: http://localhost:8180
+    ports: !override
+      - "127.0.0.1:8180:8180"
+    restart: unless-stopped
+
   gateway:
     ports: !reset []
     restart: unless-stopped

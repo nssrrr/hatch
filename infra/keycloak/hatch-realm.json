@@ -1,0 +1,38 @@
+{
+  "realm": "hatch",
+  "displayName": "Hatch",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "verifyEmail": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": true,
+  "bruteForceProtected": true,
+  "clients": [
+    {
+      "clientId": "hatch-gateway",
+      "name": "Hatch",
+      "description": "The Hatch gateway signs users in for the Angular app (authorization code flow, tokens stay in the gateway's session).",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${GATEWAY_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "${HATCH_APP_URL}",
+      "baseUrl": "${HATCH_APP_URL}",
+      "redirectUris": ["${HATCH_APP_URL}/api/auth/callback/keycloak"],
+      "webOrigins": ["${HATCH_APP_URL}"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${HATCH_APP_URL}/*"
+      }
+    }
+  ]
+}

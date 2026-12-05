@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy policy | Hatch</title>
+  <meta name="description" content="How Hatch handles your data and your customers' WhatsApp messages.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400..700&display=swap">
+  <!-- A static page on purpose: Meta's crawler reads this URL and doesn't run JavaScript (see claude-kit/decisions.md). -->
+  <style>
+    :root {
+      --mist: #eef1f8;
+      --surface: #ffffff;
+      --ink: #1d1733;
+      --ink-soft: #5b5574;
+      --line: #d5dbe8;
+      --yolk: #ffbf2e;
+      --focus: #6c56f0;
+      color-scheme: light;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --mist: #15112a;
+        --surface: #1f1938;
+        --ink: #f1eefc;
+        --ink-soft: #a9a2c6;
+        --line: #352d57;
+        --focus: #a596ff;
+        color-scheme: dark;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--mist);
+      color: var(--ink);
+      font-family: 'Figtree', system-ui, sans-serif;
+      font-size: 1rem;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    main {
+      max-width: 760px;
+      margin: 48px auto;
+      padding: 40px 48px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+    }
+
+    h1, h2 {
+      font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+      line-height: 1.15;
+      margin: 0;
+    }
+
+    h1 { font-size: 2.25rem; }
+    h2 { font-size: 1.25rem; margin-top: 32px; }
+    p, ul { margin: 12px 0 0; }
+    li + li { margin-top: 6px; }
+    a { color: var(--focus); }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 24px;
+      font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+      font-weight: 800;
+      font-size: 1.25rem;
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    .brand img { width: 32px; height: 32px; }
+    .updated { color: var(--ink-soft); margin-top: 8px; }
+
+    @media (max-width: 640px) {
+      main { margin: 16px; padding: 28px 20px; }
+      h1 { font-size: 1.75rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="brand" href="/"><img src="/favicon.svg" alt="">Hatch</a>
+    <h1>Privacy policy</h1>
+    <p class="updated">Last updated 2 December 2026</p>
+
+    <p>Hatch is a platform for building chatbots and answering customer chats on WhatsApp. Businesses connect their WhatsApp Business account to Hatch and use it to automate and reply to conversations with their customers. Hatch is being built as a university final year project and is not yet offered commercially.</p>
+
+    <h2>Who this covers</h2>
+    <ul>
+      <li><strong>Hatch users:</strong> people who sign up and use Hatch on behalf of a business.</li>
+      <li><strong>Customers of those businesses:</strong> people who send WhatsApp messages to a business that uses Hatch.</li>
+    </ul>
+
+    <h2>What we collect</h2>
+    <ul>
+      <li><strong>Your account:</strong> your name and email address from sign-in, and the workspaces you belong to. Passwords are handled by our sign-in service and never stored by Hatch itself.</li>
+      <li><strong>Connected WhatsApp accounts:</strong> the business phone number, its IDs at Meta and an access token. Access tokens are encrypted at rest and never shown again after you enter them.</li>
+      <li><strong>Messages:</strong> WhatsApp messages exchanged with a business through Hatch, with the sender's WhatsApp profile name, phone number and the time of each message.</li>
+      <li><strong>Usage:</strong> what you build in Hatch (chatbot flows, trigger rules) and basic activity used for progress and badges inside the product.</li>
+    </ul>
+
+    <h2>How we use it</h2>
+    <ul>
+      <li>To deliver messages and show conversations to the business they belong to.</li>
+      <li>To run the chatbots a business has set up.</li>
+      <li>To keep the service secure and working, and to fix problems.</li>
+    </ul>
+    <p>We don't sell personal data, and we don't use messages for advertising.</p>
+
+    <h2>Who we share it with</h2>
+    <ul>
+      <li><strong>Meta:</strong> messages are sent and received through the WhatsApp Business Platform, which Meta operates under its own terms and privacy policy.</li>
+      <li><strong>The business you talk to:</strong> each business only ever sees its own workspace's conversations. One business can never see another's data.</li>
+      <li><strong>Hosting:</strong> Hatch runs on a rented server. The hosting company stores the data but doesn't use it.</li>
+    </ul>
+
+    <h2>Keeping it safe</h2>
+    <p>All traffic uses HTTPS. Access tokens and database credentials are encrypted at rest and never logged. Each business's data is kept separate in every part of the system.</p>
+
+    <h2>How long we keep it</h2>
+    <p>Data is kept while a business uses Hatch. When a business disconnects its number or deletes its workspace, the related data is deleted.</p>
+
+    <h2>Your choices</h2>
+    <p>You can ask to see, correct or delete your data. If you messaged a business that uses Hatch, contact that business first; it decides what happens to its conversations. For anything else, contact the Hatch team through the contact details on Hatch's Meta app page.</p>
+
+    <h2>Changes</h2>
+    <p>If this policy changes, the date at the top changes with it.</p>
+  </main>
+</body>
+</html>

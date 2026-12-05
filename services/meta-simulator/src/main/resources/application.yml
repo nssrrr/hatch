@@ -1,0 +1,33 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: meta-simulator
+  jackson:
+    # Everything the simulator speaks is Meta's format, which is snake_case. The page's own API follows it too.
+    property-naming-strategy: SNAKE_CASE
+    default-property-inclusion: non_null
+
+# Not part of Hatch: it pretends to be Meta (see claude-kit/knowledge/meta-simulator.md).
+simulator:
+  # Signs every webhook. While staging uses the simulator, staging's META_APP_SECRET holds this value. No default: an
+  # app secret in git would let anyone sign webhooks.
+  app-secret: ${SIMULATOR_APP_SECRET:}
+  # The page's password (user "hatch"). No default: the simulator won't start without one.
+  password: ${SIMULATOR_PASSWORD:}
+  # Where Meta would send this app's webhooks
+  webhook-url: ${SIMULATOR_WEBHOOK_URL:https://62-83-135-66.sslip.io/webhooks/meta}
+  # Fixed, so they survive restarts: Hatch stores the phone number ID when a number is connected.
+  # The tokens are fake and only open these pretend businesses.
+  businesses:
+    - name: Sunny Side Bakery
+      waba-id: "102030405060701"
+      phone-number-id: "109876543210001"
+      display-phone-number: "+1 555-010-0001"
+      access-token: EAASIMsunnysidebakery0001
+    - name: Nest Fitness
+      waba-id: "102030405060702"
+      phone-number-id: "109876543210002"
+      display-phone-number: "+1 555-010-0002"
+      access-token: EAASIMnestfitness0002

@@ -1,0 +1,78 @@
+<h1 class="page-title">Settings</h1>
+
+<section class="panel" aria-labelledby="numbers-heading">
+  <h2 id="numbers-heading" class="panel-title">WhatsApp numbers</h2>
+  <p class="panel-hint">Connect your WhatsApp Business account, and your customers’ messages come to Hatch.</p>
+
+  @if (justConnected(); as account) {
+    <div class="celebration" role="status">
+      <hatch-mascot class="celebration-art" />
+      <div>
+        <p class="celebration-title">Your number is connected 🐣</p>
+        <p class="celebration-body">Messages to {{ account.displayNumber }} will land in your inbox.</p>
+      </div>
+    </div>
+  }
+
+  @if (accounts.error()) {
+    <p class="error" role="alert">Couldn’t load your connected numbers. Try refreshing the page.</p>
+  }
+
+  @if (hasNumbers()) {
+    <ul class="numbers">
+      @for (account of accounts.value(); track account.id) {
+        <li class="number-card">
+          <span class="avatar">{{ initialsOf(account.verifiedName) }}</span>
+          <div class="number-text">
+            <p class="number-name">{{ account.verifiedName }}</p>
+            <p class="number-display">{{ account.displayNumber }}</p>
+            <p class="number-meta">Connected {{ account.connectedAt | date: 'd MMM y' }} · Phone number ID {{ account.phoneNumberId }}</p>
+          </div>
+          <span class="pill">Connected</span>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (showConnectAnother()) {
+    <button class="button-secondary" type="button" (click)="openForm()">Connect another number</button>
+  }
+
+  @if (showForm()) {
+    <form class="connect-form" (submit)="connect($event)">
+      <div class="form-intro">
+        <hatch-mascot class="form-art" pose="egg" />
+        <div>
+          <h3 class="form-title">Connect your WhatsApp Business account</h3>
+          <p class="form-hint">You’ll find all three in Meta’s developer dashboard, under WhatsApp › API Setup. Already connected? Enter the same IDs with a new token to update it.</p>
+        </div>
+      </div>
+
+      <label class="field">
+        <span class="field-label">Phone number ID</span>
+        <input class="field-input" name="phoneNumberId" inputmode="numeric" autocomplete="off" [value]="phoneNumberId()" (input)="update(phoneNumberId, $event)" />
+      </label>
+
+      <label class="field">
+        <span class="field-label">WhatsApp Business Account ID</span>
+        <input class="field-input" name="wabaId" inputmode="numeric" autocomplete="off" [value]="wabaId()" (input)="update(wabaId, $event)" />
+      </label>
+
+      @if (showIdsHint()) {
+        <p class="field-warning">Both IDs are digits only. Copy them from WhatsApp › API Setup.</p>
+      }
+
+      <label class="field">
+        <span class="field-label">Access token</span>
+        <input class="field-input" name="accessToken" type="password" autocomplete="off" [value]="accessToken()" (input)="update(accessToken, $event)" />
+        <span class="field-hint">Use a System User token: temporary ones stop working after about 24 hours. Hatch stores it encrypted and never shows it again.</span>
+      </label>
+
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+
+      <button class="button-primary" type="submit" [disabled]="!canConnect()">{{ connectLabel() }}</button>
+    </form>
+  }
+</section>

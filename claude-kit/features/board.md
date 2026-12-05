@@ -4,8 +4,8 @@
 
 ## Milestones
 
-1. **Skeleton:** repo layout, docker-compose (Postgres, RabbitMQ), all services start, gateway routes, Angular shell, login with Keycloak and workspaces. ← **current**
-2. **Live inbox:** connect a WhatsApp number, receive messages through the webhook, show them live, reply from the inbox. This is the first real demo.
+1. **Skeleton:** repo layout, docker-compose (Postgres, RabbitMQ), all services start, gateway routes, Angular shell, login with Keycloak and workspaces. ✓ Done 2026-12-01.
+2. **Live inbox:** connect a WhatsApp number, receive messages through the webhook, show them live, reply from the inbox. This is the first real demo. ← **current**
 3. **Templates:** sync templates and send one from the inbox.
 4. **Flows:** flow builder UI, and the engine with basic nodes and keyword triggers.
 5. **Integrations:** webhook node and database node.
@@ -17,6 +17,9 @@
 | # | Feature | Milestone | Status | Docs |
 |---|---|---|---|---|
 | 001 | Project skeleton | 1. Skeleton | done | [technical](001-project-skeleton/technical.md) · [product](001-project-skeleton/product.md) |
+| 002 | Login and workspaces | 1. Skeleton | done | [technical](002-login-and-workspaces/technical.md) · [product](002-login-and-workspaces/product.md) |
 | 003 | Staging server | 7. Wrap up (pulled forward) | in progress | [technical](003-staging-server/technical.md) · [product](003-staging-server/product.md) |
+| 004 | Connect a number and receive messages | 2. Live inbox | in progress | [technical](004-connect-and-receive/technical.md) · [product](004-connect-and-receive/product.md) |
+| 006 | Meta simulator | 2. Live inbox (tooling) | in progress | [technical](006-meta-simulator/technical.md) · [product](006-meta-simulator/product.md) |
 
-002 is reserved for Login and workspaces (Keycloak), next after 001.
+005 (Live chat and replies) completes milestone 2 after 004.

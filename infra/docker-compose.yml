@@ -1,5 +1,5 @@
 # Local infrastructure for Hatch. From the project root:
-#   docker compose -f infra/docker-compose.yml up -d --wait                       Postgres and RabbitMQ only
+#   docker compose -f infra/docker-compose.yml up -d --wait                       Postgres, RabbitMQ and Keycloak
 #   docker compose -f infra/docker-compose.yml --profile apps up -d --build      plus all five services
 # Passwords here are for local development only. Real environments set them through environment variables.
 name: hatch
@@ -10,16 +10,10 @@ services:
     environment:
       POSTGRES_USER: hatch
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hatch}
-      # Read by postgres/init/01-databases.sh when the volume is first created
-      PLATFORM_DB_PASSWORD: ${PLATFORM_DB_PASSWORD:-platform}
-      CONNECTOR_DB_PASSWORD: ${CONNECTOR_DB_PASSWORD:-connector}
-      ENGINE_DB_PASSWORD: ${ENGINE_DB_PASSWORD:-engine}
-      INBOX_DB_PASSWORD: ${INBOX_DB_PASSWORD:-inbox}
     ports:
       - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql
-      - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U hatch"]
       interval: 5s
@@ -42,6 +36,61 @@ services:
       timeout: 5s
       retries: 10
 
+  # One-shot: creates or updates one database and user per service (plus Keycloak) on every start. See postgres/setup.sh.
+  postgres-setup:
+    image: postgres:18-alpine
+    entrypoint: ["bash", "/setup.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: hatch
+      PGPASSWORD: ${POSTGRES_PASSWORD:-hatch}
+      PLATFORM_DB_PASSWORD: ${PLATFORM_DB_PASSWORD:-platform}
+      CONNECTOR_DB_PASSWORD: ${CONNECTOR_DB_PASSWORD:-connector}
+      ENGINE_DB_PASSWORD: ${ENGINE_DB_PASSWORD:-engine}
+      INBOX_DB_PASSWORD: ${INBOX_DB_PASSWORD:-inbox}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak}
+    volumes:
+      - ./postgres/setup.sh:/setup.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Sign-in for Hatch (OpenID Connect). Admin console locally: http://localhost:8180/admin (admin / admin).
+  # The hatch realm is imported from keycloak/hatch-realm.json the first time Keycloak starts on an empty database.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak}
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HTTP_PORT: 8180
+      # Tokens always name this public address as their issuer. Other containers still reach Keycloak at http://keycloak:8180.
+      KC_HOSTNAME: ${KEYCLOAK_URL:-http://localhost:8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      # Read by the realm import (keycloak/hatch-realm.json)
+      HATCH_APP_URL: ${HATCH_APP_URL:-http://localhost:4200}
+      GATEWAY_CLIENT_SECRET: ${GATEWAY_CLIENT_SECRET:-local-gateway-secret}
+    ports:
+      - "8180:8180"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    depends_on:
+      postgres-setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    # Keycloak sizes its Java heap from the memory it can see. Without a limit that's the whole server (it took 1.8 GB on staging).
+    mem_limit: 1536m
+
   # The five Hatch services, built from source with services/Dockerfile. Only started with --profile apps.
   # Working on one service locally? Stop its container and point the gateway at your machine, e.g.
   #   PLATFORM_URL=http://host.docker.internal:8081 docker compose -f infra/docker-compose.yml --profile apps up -d gateway
@@ -61,6 +110,9 @@ services:
       ENGINE_URL: ${ENGINE_URL:-http://flow-engine:8083}
       INBOX_URL: ${INBOX_URL:-http://inbox-service:8084}
       INBOX_WEBSOCKET_URL: ${INBOX_WEBSOCKET_URL:-ws://inbox-service:8084}
+      KEYCLOAK_PUBLIC_URL: ${KEYCLOAK_URL:-http://localhost:8180}
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8180
+      GATEWAY_CLIENT_SECRET: ${GATEWAY_CLIENT_SECRET:-local-gateway-secret}
     mem_limit: 512m
 
   platform-service:
@@ -78,9 +130,11 @@ services:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER:-hatch}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-hatch}
+      KEYCLOAK_PUBLIC_URL: ${KEYCLOAK_URL:-http://localhost:8180}
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8180
     depends_on:
-      postgres:
-        condition: service_healthy
+      postgres-setup:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
     mem_limit: 512m
@@ -97,12 +151,21 @@ services:
     environment:
       DB_HOST: postgres
       DB_PASSWORD: ${CONNECTOR_DB_PASSWORD:-connector}
+      # Hatch's Meta app. Empty locally (webhooks are refused); on the server they come from ~/hatch/.env
+      META_APP_SECRET: ${META_APP_SECRET:-}
+      META_VERIFY_TOKEN: ${META_VERIFY_TOKEN:-}
+      # Meta's Graph API, or the Meta simulator's address when this environment uses it (then META_APP_SECRET is the simulator's too)
+      META_GRAPH_URL: ${META_GRAPH_URL:-https://graph.facebook.com}
+      # Encrypts WhatsApp access tokens at rest. Empty locally (connecting a number fails); generated on the server
+      HATCH_ENCRYPTION_KEY: ${HATCH_ENCRYPTION_KEY:-}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER:-hatch}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-hatch}
+      KEYCLOAK_PUBLIC_URL: ${KEYCLOAK_URL:-http://localhost:8180}
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8180
     depends_on:
-      postgres:
-        condition: service_healthy
+      postgres-setup:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
     mem_limit: 512m
@@ -122,9 +185,11 @@ services:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER:-hatch}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-hatch}
+      KEYCLOAK_PUBLIC_URL: ${KEYCLOAK_URL:-http://localhost:8180}
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8180
     depends_on:
-      postgres:
-        condition: service_healthy
+      postgres-setup:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
     mem_limit: 512m
@@ -144,9 +209,11 @@ services:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER:-hatch}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-hatch}
+      KEYCLOAK_PUBLIC_URL: ${KEYCLOAK_URL:-http://localhost:8180}
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8180
     depends_on:
-      postgres:
-        condition: service_healthy
+      postgres-setup:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
     mem_limit: 512m

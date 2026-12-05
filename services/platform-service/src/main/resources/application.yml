@@ -21,6 +21,13 @@ spring:
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USER:hatch}
     password: ${RABBITMQ_PASSWORD:hatch}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Keys come from Keycloak over the internal network; the issuer check uses the public address the browser sees
+          issuer-uri: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180}/realms/hatch
+          jwk-set-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180}/realms/hatch/protocol/openid-connect/certs
 
 management:
   endpoint:

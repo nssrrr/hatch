@@ -23,11 +23,15 @@
         <module>whatsapp-connector</module>
         <module>flow-engine</module>
         <module>inbox-service</module>
+        <!-- Not part of Hatch: a stand-in for Meta, run on its own server (see claude-kit/knowledge/meta-simulator.md) -->
+        <module>meta-simulator</module>
     </modules>
 
     <properties>
         <java.version>25</java.version>
         <spring-cloud.version>2026.0.0</spring-cloud.version>
+        <!-- Tests that start a real server need this on my Windows machine: Java's NIO can't open its loopback socket in Temp (see Commands in CLAUDE.md) -->
+        <argLine>"-Djdk.net.unixdomain.tmpdir=${project.build.directory}"</argLine>
     </properties>
 
     <dependencyManagement>

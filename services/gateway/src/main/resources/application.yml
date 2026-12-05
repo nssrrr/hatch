@@ -1,5 +1,7 @@
 server:
   port: 8080
+  # Behind Caddy on staging: build https:// redirect URLs from the X-Forwarded-* headers
+  forward-headers-strategy: framework
 
 spring:
   application:
@@ -41,30 +43,54 @@ spring:
               filters:
                 - SetPath=/actuator/health
 
-            # APIs, as listed in claude-kit/knowledge/gateway.md
+            # APIs, as listed in claude-kit/knowledge/gateway.md. TokenRelay passes the signed-in user's access token on.
+            # /api/auth/** is handled by the gateway itself (login, callback, logout), so it's not routed anywhere.
             - id: platform-api
               uri: ${hatch.services.platform}
               predicates:
-                - Path=/api/auth/**,/api/workspaces/**,/api/flows/**,/api/progress/**,/api/activity/**
+                - Path=/api/me,/api/workspaces/**,/api/flows/**,/api/progress/**,/api/activity/**
+              filters:
+                - TokenRelay=
             - id: connector-api
               uri: ${hatch.services.connector}
               predicates:
-                - Path=/api/whatsapp/**,/api/templates/**,/webhooks/meta
+                - Path=/api/whatsapp/**,/api/templates/**
+              filters:
+                - TokenRelay=
             - id: engine-api
               uri: ${hatch.services.engine}
               predicates:
                 - Path=/api/connections/**,/api/runs/**
+              filters:
+                - TokenRelay=
             - id: inbox-api
               uri: ${hatch.services.inbox}
               predicates:
                 - Path=/api/inbox/**
+              filters:
+                - TokenRelay=
             - id: inbox-websocket
               uri: ${hatch.services.inbox-websocket}
               predicates:
                 - Path=/ws/inbox
+              filters:
+                - TokenRelay=
+
+            # Meta calls this without a user. The connector checks Meta's signature instead.
+            - id: connector-webhooks
+              uri: ${hatch.services.connector}
+              predicates:
+                - Path=/webhooks/meta
 
 # Where each service lives. Local defaults; Docker Compose overrides them with service names.
 hatch:
+  # The browser reaches Keycloak at public-url; the gateway's own calls (tokens, keys) go to internal-url
+  keycloak:
+    public-url: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180}
+    internal-url: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180}
+    realm: hatch
+    client-id: hatch-gateway
+    client-secret: ${GATEWAY_CLIENT_SECRET:local-gateway-secret}
   services:
     platform: ${PLATFORM_URL:http://localhost:8081}
     connector: ${CONNECTOR_URL:http://localhost:8082}

@@ -99,9 +99,93 @@ Format for a new entry:
 - Why: one command, no registry account, no CI to set up yet, and I can deploy work in progress without committing it. With 4 vCPUs, the server builds all six images in about two minutes.
 - Considered: building locally and pushing to a registry (more setup, and a better fit for CI later); `git pull` on the server (needs commits and repo access from the server).
 
+## 2026-12-01: The gateway checks workspace membership, with a 60-second cache
+
+- The SPA sends the current workspace as `X-Workspace-Id`. Before forwarding, the gateway asks platform-service (`GET /internal/memberships`, with the user's token) whether the user belongs to it, and returns 403 if not. Only confirmed memberships are cached, for 60 seconds; refusals are asked again each time, so a newly added member gets in straight away. On paths that aren't workspace-scoped the gateway removes the header, so services can trust it whenever they see it.
+- Services read the workspace from that header, which only the gateway can reach them with, and turn it into Hibernate's `@TenantId` filter.
+- Why: one place to get right, services stay simple, and memberships stay in platform-service where they belong.
+- Considered: memberships as a claim in the Keycloak token (Keycloak would have to know about workspaces, and tokens go stale when membership changes); every service checking for itself (every service calling platform-service on every request).
+- Known limit: a removed member keeps access for up to 60 seconds.
+
+## 2026-12-01: Login endpoints live under /api/auth
+
+- The gateway's OAuth2 endpoints are `/api/auth/login`, `/api/auth/callback/keycloak` and `/api/auth/logout`, instead of Spring's defaults (`/oauth2/**`, `/login/**`, `/logout`).
+- Why: it keeps the rule that the frontend only ever forwards `/api` and `/ws` (the dev proxy and Caddy), so login can't collide with Angular routes.
+
+## 2026-12-01: Databases are created by an idempotent setup step on every start
+
+- `infra/postgres/setup.sh` runs in a one-shot `postgres-setup` container on every `docker compose up`. It creates any missing user and database, sets passwords from the environment, and revokes public access. Services and Keycloak wait for it to finish.
+- Why: the old init script only ran on a brand-new volume, so adding Keycloak's database to the existing local and staging volumes would have meant manual steps or wiping data. Now adding a database is one line, and rotating a password is an env change plus a restart.
+- Replaces: `infra/postgres/init/01-databases.sh`.
+
+## 2026-12-01: Hatch runs and gets checked on the staging server, not my laptop
+
+- Code is written locally, and the automated tests run locally (Testcontainers starts its own throwaway containers). Each slice is then deployed with `node infra/deploy.mjs` and checked on `https://62-83-135-66.sslip.io`.
+- The local Compose stack isn't kept running. Docker Desktop on my laptop is only for the tests.
+- Why: it keeps my laptop light, and every slice gets proven where it will actually run, behind HTTPS, Caddy and the firewall, instead of only on localhost.
+- Consequence: 002's slice 5 (Keycloak on staging) moves up, so login works on the server for slices 3 and 4.
+- Considered: running the tests on the server too (needs a Java build setup there); keeping everything local and deploying only finished features (problems found late).
+
 ## 2026-12-01: On the staging server, root work is mine and `claude` only gets Docker
 
 - I run everything that needs root myself, from scripts in `infra/server/` that I can read first. The `claude` user gets no sudo, only the `docker` group, which is what deploying needs.
 - Why: I want to see and approve every root-level change on a server I pay for.
 - Known limit: the `docker` group is root-equivalent, so this keeps root changes deliberate rather than impossible. The key stays out of git and should move out of OneDrive.
 - Considered: passwordless sudo for `claude` (faster, but no review step).
+
+## 2026-12-02: One Meta app for all of Hatch; its app secret and verify token are platform secrets
+
+- Hatch has one Meta developer app (mine). Every connected WhatsApp Business Account subscribes to it, so Meta sends every customer's webhooks to one URL, `/webhooks/meta` on the connector.
+- The app secret (to check `X-Hub-Signature-256`) and the webhook verify token belong to Hatch, not to a workspace. They live in the server's `~/hatch/.env` as `META_APP_SECRET` and `META_VERIFY_TOKEN`. The verify token is generated on deploy; I add the app secret myself.
+- Neither has a default anywhere in the code or Compose files. If one is missing, the connector refuses every webhook with an error that names it. A default in git would let anyone forge signed webhooks.
+- Why: it's how Meta's Tech Provider model works, and it's the only setup that works without business verification today.
+- Considered: one Meta app per customer (customers would need developer accounts and their own app review, which isn't realistic for a no-code product).
+
+## 2026-12-02: The privacy policy is a static page, not an Angular route
+
+- `frontend/public/privacy.html` is served as-is at `/privacy.html`.
+- Why: Meta needs a privacy policy URL before the app can be published, and its crawler doesn't run JavaScript, so an Angular route would look empty to it. A static page also loads without login and without the API.
+
+## 2026-12-03: WhatsApp access tokens are encrypted with AES-256-GCM, with the key in the server's `.env`
+
+- whatsapp-connector encrypts each access token before saving it (`TokenCipher`). Each value gets a random IV, and GCM also catches a stored value that was tampered with. The key is `HATCH_ENCRYPTION_KEY`, 32 random bytes generated into `~/hatch/.env` on the first deploy. It's never in git or the database.
+- Tokens never leave the connector: no API response carries them, not even encrypted, and they're never logged.
+- With no key, connecting a number fails with an error naming `HATCH_ENCRYPTION_KEY`. There's no default, for the same reason as the Meta secrets.
+- Why: the secrets rule says tokens are encrypted at rest and only the service that uses them holds them. A database dump or backup alone then gives nothing away.
+- Cost: losing the key means every number has to be reconnected. Back up `.env` before rebuilding the server.
+- Considered: Postgres `pgcrypto` (the key would travel with every query); a key per workspace (more keys to manage, no real gain at this size); Vault or a cloud KMS (a new service, too much for now).
+
+## 2026-12-03: A WhatsApp number belongs to exactly one workspace
+
+- `phone_number_id` is unique across all of Hatch. Connecting it again in the same workspace (with a new token, say) updates the account. Connecting it from another workspace answers 409 "already connected to another Hatch workspace".
+- Why: Meta sends a number's messages to one webhook, and the connector must know which single workspace they belong to.
+- The check is the database's unique key, not a cross-workspace lookup. The tenant filter hides other workspaces' rows, so the insert failing is how we find out, and it holds even when two requests race.
+
+## 2026-12-05: A Meta simulator stands in for Meta when testing, on its own server
+
+- `meta-simulator` is a small Spring Boot app that answers the Graph API calls the connector makes and sends signed webhooks when a pretend customer types on a pretend phone in its page. It isn't part of Hatch: no Hatch code knows about it, only config (`META_GRAPH_URL`).
+- It runs on its own server with its own HTTPS address, so Hatch reaches it over the internet the same way it reaches Meta, and its webhooks take the same road as Meta's.
+- It grows with Hatch: each feature that calls a new Meta endpoint adds it to the simulator.
+- Why: Meta's test number only reaches five registered phones, every check needs a phone in hand, a second business number takes more Meta setup, and duplicates, retries or old messages can't be produced on purpose. Demos shouldn't depend on whose phone is in the room.
+- Considered: Meta's test number only; WireMock-style stubs (no page to play the customer, no webhooks out); a Node script (outside our stack and tests); a simulator per account inside the connector (test plumbing in production code).
+- Known limit: it only proves Hatch works with what we think Meta does. Each feature still gets one check against real Meta.
+
+## 2026-12-05: The simulator is its own Meta app, with its own app secret
+
+- The simulator signs webhooks with `SIMULATOR_APP_SECRET`, generated on its server. While staging uses the simulator, staging's `META_APP_SECRET` holds that value and `META_GRAPH_URL` points at the simulator. Switching back to Meta is those two lines in `~/hatch/.env` and a redeploy.
+- Why: Meta's real app secret never leaves staging. A copy on another server would be one more place it could leak from, for no gain.
+- Cost: while staging uses the simulator, Meta's real webhooks fail the signature check. It's one or the other.
+- The simulator's page and API need a password (`SIMULATOR_PASSWORD`, HTTP Basic). Its Graph API paths don't: they check the bearer token, like Meta.
+
+## 2026-12-05: Work outside a web request gets its workspace from `WorkspaceScope`; the only cross-workspace read is a named native query
+
+- Event listeners have no `X-Workspace-Id`. They run their work in `WorkspaceScope.run(event.workspaceId(), work)`, a Java 25 `ScopedValue` that the `@TenantId` resolver checks before the request header. The transaction opens inside the scope, so Hibernate's tenant filter applies exactly as it does for a web request.
+- Webhooks can't know the workspace until they've looked it up. That lookup (which workspace owns this `phone_number_id`) is the one read that crosses workspaces: `findWorkspaceIdAcrossWorkspaces`, a native query, because Hibernate's tenant filter doesn't apply to native SQL. The name says what it does, and only `NumberOwners` calls it.
+- Why: the workspace rule says scoping happens through `@TenantId`, never by hand. A `ScopedValue` can't leak into the next message the way a forgotten `ThreadLocal` could, and the scope is visible in the code.
+- Considered: passing `workspaceId` to every repository method (scoping by hand, easy to forget once); turning the tenant filter off for listeners (one missed `WHERE` and a customer sees another's chats).
+
+## 2026-12-05: Contacts live in inbox-service, keyed by WhatsApp ID per workspace
+
+- inbox-service owns `contacts`. A contact is unique per workspace on `wa_id` (the customer's number, digits only). The same person messaging two workspaces is two contacts, so no data is shared between customers.
+- Why: the inbox is the first and main place contacts show up, and it's where their conversations live. Keying by `wa_id` matches what every webhook carries.
+- Open: Meta has started adding `user_id` (business-scoped IDs, for WhatsApp usernames) next to `wa_id`. We'll revisit the key if messages start arriving without a `wa_id`. If flows need custom fields on contacts, flow-engine publishes `contact.updated`.

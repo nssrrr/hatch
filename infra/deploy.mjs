@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs';
 const SERVER = 'claude@62.83.135.66';
 const SSH_KEY = 'claude-kit/ssh/keys/claude_ed25519.pem';
 const SITE = 'https://62-83-135-66.sslip.io';
+const SIGN_IN_SITE = 'https://auth.62-83-135-66.sslip.io';
 const PARTS = ['gateway', 'platform', 'connector', 'engine', 'inbox'];
 const READY_TIMEOUT_MS = 5 * 60 * 1000;
 const CHECK_EVERY_MS = 5000;
@@ -47,7 +48,7 @@ function sendAndBuild(files) {
 async function waitUntilUp() {
     const deadline = Date.now() + READY_TIMEOUT_MS;
     while (Date.now() < deadline) {
-        const states = await Promise.all(PARTS.map(checkPart));
+        const states = await Promise.all([...PARTS.map(checkPart), checkKeycloak()]);
         console.log(`    ${states.join('   ')}`);
         if (states.every((state) => state.endsWith(': UP'))) return;
         await sleep(CHECK_EVERY_MS);
@@ -60,6 +61,16 @@ async function checkPart(part) {
     if (!response) return `${part}: unreachable`;
     const health = await response.json().catch(() => ({ status: `HTTP ${response.status}` }));
     return `${part}: ${health.status}`;
+}
+
+// Keycloak counts as UP when its realm answers over HTTPS and names its public address as the issuer
+async function checkKeycloak() {
+    const response = await fetch(`${SIGN_IN_SITE}/realms/hatch/.well-known/openid-configuration`, { signal: AbortSignal.timeout(4000) }).catch(() => null);
+    if (!response) return 'keycloak: unreachable';
+    if (!response.ok) return `keycloak: HTTP ${response.status}`;
+    const discovery = await response.json();
+    if (discovery.issuer !== `${SIGN_IN_SITE}/realms/hatch`) return `keycloak: wrong issuer ${discovery.issuer}`;
+    return 'keycloak: UP';
 }
 
 function sleep(ms) {

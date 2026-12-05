@@ -1,17 +1,50 @@
 package com.hatch.inbox.messaging;
 
+import com.hatch.events.MessageReceived;
+import org.springframework.amqp.core.Binding;
+import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.Queue;
+import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.core.TopicExchange;
+import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
+import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 public class MessagingConfig {
 
     public static final String EVENTS_EXCHANGE = "hatch.events";
+    public static final String MESSAGE_RECEIVED_QUEUE = "inbox-service.message.received";
+    public static final String MESSAGE_RECEIVED_DEAD_LETTERS = MESSAGE_RECEIVED_QUEUE + ".dlq";
 
     // Every service declares the shared exchange. Declaring is idempotent, so it doesn't matter which service starts first.
     @Bean
     TopicExchange eventsExchange() {
         return new TopicExchange(EVENTS_EXCHANGE);
+    }
+
+    // An event that still fails after the listener's retries (application.yml) is rejected, and RabbitMQ moves it to
+    // the dead-letter queue, where it waits to be looked at instead of blocking the queue or vanishing
+    @Bean
+    Queue messageReceivedQueue() {
+        return QueueBuilder.durable(MESSAGE_RECEIVED_QUEUE).deadLetterExchange("").deadLetterRoutingKey(MESSAGE_RECEIVED_DEAD_LETTERS).build();
+    }
+
+    @Bean
+    Queue messageReceivedDeadLetters() {
+        return QueueBuilder.durable(MESSAGE_RECEIVED_DEAD_LETTERS).build();
+    }
+
+    @Bean
+    Binding messageReceivedBinding() {
+        return BindingBuilder.bind(messageReceivedQueue()).to(eventsExchange()).with(MessageReceived.ROUTING_KEY);
+    }
+
+    // Events travel as JSON, so any service can read them without sharing Java serialisation
+    @Bean
+    MessageConverter jsonMessageConverter(JsonMapper jsonMapper) {
+        return new JacksonJsonMessageConverter(jsonMapper);
     }
 }

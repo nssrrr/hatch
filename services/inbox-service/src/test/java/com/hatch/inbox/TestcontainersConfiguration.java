@@ -9,7 +9,7 @@ import org.testcontainers.utility.DockerImageName;
 
 // Real Postgres and RabbitMQ for tests, the same versions as infra/docker-compose.yml. Needs Docker running.
 @TestConfiguration(proxyBeanMethods = false)
-class TestcontainersConfiguration {
+public class TestcontainersConfiguration {
 
     @Bean
     @ServiceConnection

@@ -2,8 +2,10 @@
 # Builds any one Hatch service. The build context is services/, and SERVICE picks the Maven module:
 #   docker build --build-arg SERVICE=platform-service -t hatch/platform-service services
 # Tests don't run here (they need Docker themselves). Run ./mvnw verify before building images.
+# Base images are named in full (docker.io/library/...): Podman, which builds the Meta simulator on its server, refuses
+# short names that more than one registry could answer. Docker treats both forms as the same image.
 
-FROM eclipse-temurin:25-jdk AS build
+FROM docker.io/library/eclipse-temurin:25-jdk AS build
 ARG SERVICE
 WORKDIR /build
 COPY . .
@@ -12,7 +14,7 @@ RUN chmod +x mvnw
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q -pl "${SERVICE}" -am package -DskipTests
 RUN cp "${SERVICE}/target/${SERVICE}-0.0.1-SNAPSHOT.jar" /build/app.jar
 
-FROM eclipse-temurin:25-jre
+FROM docker.io/library/eclipse-temurin:25-jre
 RUN useradd --system --uid 10001 hatch
 WORKDIR /app
 COPY --from=build /build/app.jar app.jar

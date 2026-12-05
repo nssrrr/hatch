@@ -22,6 +22,7 @@ We integrate with Meta's WhatsApp Cloud API, plus the Business Management API fo
 - Ask me before you add a new service, add a dependency, make a big database schema change, or change anything in the Stack or Architecture sections.
 - Don't touch code that isn't part of the task. No drive-by refactors.
 - Anything bigger than a small fix goes through the feature pipeline below.
+- **Run and check on the staging server, not my laptop.** Write code locally, run the automated tests locally (Testcontainers needs Docker Desktop), then deploy with `node infra/deploy.mjs` and check the slice on `https://62-83-135-66.sslip.io`. Don't leave the Compose stack running on my laptop; stop local containers when the tests are done.
 - If something in this file or the kit is out of date, tell me and update it.
 
 ## Code principles
@@ -86,6 +87,7 @@ Microservices, but not too many. Each one has a clear job. The full details are 
 | `flow-engine` | Runs the chatbots. Matches triggers, runs flows step by step, runs webhook and database steps. Owns customers' database connections. |
 | `inbox-service` | Live chat. Contacts, conversation history, WebSocket updates, human takeover. |
 | `shared-events` | Not a service. A small module holding only the event records. |
+| `meta-simulator` | Not part of Hatch. A stand-in for Meta (Graph API and webhooks) with a pretend phone, for testing without real numbers. Runs on its own server. |
 
 How a message moves through the system:
 
@@ -141,11 +143,13 @@ hatch/
     flow-engine/
     inbox-service/
     shared-events/         event records only
+    meta-simulator/        stand-in for Meta, not part of Hatch
   infra/                   docker-compose and local config (comes with the skeleton)
+    simulator/             install files for the simulator's own server
   docs/report/             FYP report drafts (made by /fyp-report)
 ```
 
-Maven group ID is `com.hatch`. Each service has its own base package: `com.hatch.gateway`, `com.hatch.platform`, `com.hatch.connector`, `com.hatch.engine`, `com.hatch.inbox`, `com.hatch.events`.
+Maven group ID is `com.hatch`. Each service has its own base package: `com.hatch.gateway`, `com.hatch.platform`, `com.hatch.connector`, `com.hatch.engine`, `com.hatch.inbox`, `com.hatch.events`. The simulator's is `com.hatch.simulator`.
 
 Each service folder has a one-line `CLAUDE.md` that loads its knowledge file. Edit the knowledge file, not that stub.
 
@@ -154,7 +158,7 @@ Each service folder has a one-line `CLAUDE.md` that loads its knowledge file. Ed
 Infrastructure, from the project root (needs Docker Desktop running):
 
 ```
-docker compose -f infra/docker-compose.yml up -d --wait                    # Postgres on 5432, RabbitMQ on 5672 (UI on 15672, hatch / hatch)
+docker compose -f infra/docker-compose.yml up -d --wait                    # Postgres on 5432, RabbitMQ on 5672 (UI on 15672, hatch / hatch), Keycloak on 8180 (see infra/keycloak/README.md)
 docker compose -f infra/docker-compose.yml --profile apps up -d --build   # plus all five services on 8080-8084, built from source
 docker compose -f infra/docker-compose.yml --profile apps down            # stop everything; add -v to also wipe the data
 ```
@@ -177,7 +181,7 @@ npx ng test --watch=false      # unit tests (Vitest)
 npx ng build                   # production build
 ```
 
-Ports: gateway 8080, platform-service 8081, whatsapp-connector 8082, flow-engine 8083, inbox-service 8084, frontend 4200. Health through the gateway: `/api/status/{gateway,platform,connector,engine,inbox}`. The app's status page is `localhost:4200/status`.
+Ports: gateway 8080, platform-service 8081, whatsapp-connector 8082, flow-engine 8083, inbox-service 8084, meta-simulator 8090, frontend 4200. Health through the gateway: `/api/status/{gateway,platform,connector,engine,inbox}`. The app's status page is `localhost:4200/status`.
 
 Staging server (`https://62-83-135-66.sslip.io`, details in `claude-kit/features/003-staging-server/technical.md`):
 
@@ -187,8 +191,12 @@ ssh -i claude-kit/ssh/keys/claude_ed25519.pem claude@62.83.135.66               
 cd ~/hatch/app/infra && docker compose --env-file ~/hatch/.env -f docker-compose.yml -f docker-compose.staging.yml --profile apps ps   # on the server
 ```
 
-On the server, `~/hatch/app` is replaced on every deploy, and `~/hatch/.env` holds the staging secrets (never in git, never overwritten).
+On the server, `~/hatch/app` is replaced on every deploy, and `~/hatch/.env` holds the staging secrets (never in git, never overwritten; missing ones are generated on deploy).
+
+Keycloak on staging: sign-in at `https://auth.62-83-135-66.sslip.io`. The admin console is only reachable through an SSH tunnel (`-L 8180:localhost:8180`, then `http://localhost:8180/admin`); details in `infra/keycloak/README.md`.
+
+Meta simulator (`https://92-204-167-137.sslip.io`, its own server, rootless Podman; details in `infra/simulator/README.md`): copy the code over and run `infra/simulator/start.sh` there, as in the README. Log in with `ssh -i claude-kit/ssh/keys/ahmad-claude-hatch_ed25519.pem ahmad-claude-hatch@92.204.167.137`. **That server is shared:** its only job for us is deploying and serving the simulator. Other users run their own services and containers there. Never stop, delete or change anything outside `~/meta-simulator/` and the `meta-simulator` compose project. To point staging at it, set `META_GRAPH_URL=https://<simulator address>` and `META_APP_SECRET=<the app secret on its page>` in `~/hatch/.env` and redeploy. To go back to Meta, restore both.
 
 Root changes on the server go in `infra/server/` scripts that I run myself. `claude` has Docker but no sudo.
 
-If a service fails with `Unable to establish loopback connection`, start it with `-Djdk.net.unixdomain.tmpdir=<some folder outside Temp>`. `run-all.mjs` already does this.
+If a service fails with `Unable to establish loopback connection`, start it with `-Djdk.net.unixdomain.tmpdir=<some folder outside Temp>`. `run-all.mjs` already does this, and so do the Maven tests (`argLine` in `services/pom.xml`).

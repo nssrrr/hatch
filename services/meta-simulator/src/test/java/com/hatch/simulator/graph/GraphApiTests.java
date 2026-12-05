@@ -1,0 +1,80 @@
+package com.hatch.simulator.graph;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.startsWith;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.hatch.simulator.business.Businesses;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+// The calls Hatch's connector makes when a number is connected, with the seeded "Sunny Side Bakery" and "Nest Fitness"
+@SpringBootTest(properties = { "simulator.app-secret=test-app-secret", "simulator.password=test-password" })
+@AutoConfigureMockMvc
+class GraphApiTests {
+
+    private static final String BAKERY_WABA = "102030405060701";
+    private static final String BAKERY_NUMBER = "109876543210001";
+    private static final String BAKERY_TOKEN = "Bearer EAASIMsunnysidebakery0001";
+    private static final String GYM_TOKEN = "Bearer EAASIMnestfitness0002";
+
+    private final MockMvc mockMvc;
+    private final Businesses businesses;
+
+    GraphApiTests(@Autowired MockMvc mockMvc, @Autowired Businesses businesses) {
+        this.mockMvc = mockMvc;
+        this.businesses = businesses;
+    }
+
+    @Test
+    void listsTheBusinessNumberForItsOwnToken() throws Exception {
+        ResultActions result = mockMvc.perform(get("/v27.0/" + BAKERY_WABA + "/phone_numbers").param("fields", "id,display_phone_number,verified_name").header("Authorization", BAKERY_TOKEN));
+        result.andExpect(status().isOk()).andExpect(jsonPath("$.data[0].id").value(BAKERY_NUMBER)).andExpect(jsonPath("$.data[0].display_phone_number").value("+1 555-010-0001"));
+        result.andExpect(jsonPath("$.data[0].verified_name").value("Sunny Side Bakery"));
+    }
+
+    @Test
+    void acceptsAnyGraphApiVersion() throws Exception {
+        mockMvc.perform(get("/v19.0/" + BAKERY_WABA + "/phone_numbers").header("Authorization", BAKERY_TOKEN)).andExpect(status().isOk());
+    }
+
+    @Test
+    void refusesAnUnknownTokenLikeMeta() throws Exception {
+        ResultActions result = mockMvc.perform(get("/v27.0/" + BAKERY_WABA + "/phone_numbers").header("Authorization", "Bearer a-guess"));
+        result.andExpect(status().isUnauthorized()).andExpect(jsonPath("$.error.code").value(190)).andExpect(jsonPath("$.error.type").value("OAuthException"));
+        result.andExpect(jsonPath("$.error.message").value("Invalid OAuth access token - Cannot parse access token"));
+    }
+
+    @Test
+    void refusesACallWithoutAToken() throws Exception {
+        ResultActions result = mockMvc.perform(get("/v27.0/" + BAKERY_WABA + "/phone_numbers"));
+        result.andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value(104));
+    }
+
+    @Test
+    void refusesABusinessAccountTheTokenCannotSee() throws Exception {
+        ResultActions result = mockMvc.perform(get("/v27.0/" + BAKERY_WABA + "/phone_numbers").header("Authorization", GYM_TOKEN));
+        result.andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value(100)).andExpect(jsonPath("$.error.error_subcode").value(33));
+    }
+
+    @Test
+    void refusesAnUnknownBusinessAccount() throws Exception {
+        ResultActions result = mockMvc.perform(post("/v27.0/999999999999999/subscribed_apps").header("Authorization", BAKERY_TOKEN));
+        result.andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.message").value(startsWith("Unsupported post request. Object with ID '999999999999999'")));
+    }
+
+    @Test
+    @DirtiesContext
+    void subscribesTheAppToTheBusinessAccount() throws Exception {
+        mockMvc.perform(post("/v27.0/" + BAKERY_WABA + "/subscribed_apps").header("Authorization", BAKERY_TOKEN)).andExpect(status().isOk()).andExpect(jsonPath("$.success").value(true));
+        assertThat(businesses.isSubscribed(businesses.getByPhoneNumberId(BAKERY_NUMBER))).isTrue();
+    }
+}

@@ -1,0 +1,9 @@
+<button class="workspace-switch" type="button" (click)="toggle()" [attr.aria-expanded]="open()" aria-haspopup="menu" title="Switch workspace">{{ current()?.name }}</button>
+
+<ul class="workspace-menu" role="menu" aria-label="Workspaces" [hidden]="!open()">
+  @for (workspace of workspaces(); track workspace.id) {
+    <li>
+      <button type="button" role="menuitemradio" [attr.aria-checked]="isCurrent(workspace.id)" (click)="choose(workspace.id)">{{ workspace.name }}</button>
+    </li>
+  }
+</ul>

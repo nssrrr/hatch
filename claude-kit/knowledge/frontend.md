@@ -1,6 +1,6 @@
 # frontend
 
-> **Status:** shell running: layout, theme, placeholders, status page (001) · **Port:** 4200 in development (proxies `/api` and `/ws` to the gateway on 8080)
+> **Status:** shell, theme, placeholders, status page (001), sign-in, account chip and workspace menu (002), live on staging · **Port:** 4200 in development (proxies `/api` and `/ws` to the gateway on 8080)
 > Loaded automatically when working in `frontend/`. Keep it short and true. Run `/sync-knowledge frontend` if it drifts from the code.
 
 ## What it does
@@ -12,7 +12,9 @@ The Angular app (Angular 22, standalone components, signals, zoneless). Everythi
 | Path | What it is |
 |---|---|
 | `src/app/app.*` | The shell: a left rail with navigation, which becomes a top bar plus bottom tabs under 760px. Also the theme toggle. |
-| `src/app/app.routes.ts` | Routes. The five sections use `ComingSoonPage` with their text in route `data`. |
+| `src/app/app.routes.ts` | Routes. `/status` is public. The five sections sit under one parent route guarded by `signedInGuard`, so new sections are protected by default. They use `ComingSoonPage` with their text in route `data`. |
+| `src/app/auth/` | `AuthService` (current user signal, sign in, sign out by form POST with CSRF), `signedInGuard` on the five sections, avatar initials. |
+| `src/app/workspace/` | `WorkspaceService` (current workspace signal, remembered in `localStorage`), `workspaceInterceptor` (adds `X-Workspace-Id` to every `/api/` call), `WorkspaceMenu` (the workspace name in the account chip, which opens the switcher) and `workspace.models.ts`. |
 | `src/app/coming-soon/` | Placeholder page (title, mascot, one line). |
 | `src/app/status/` | Status page, `StatusService` and models. Checks `/api/status/<id>` for all five parts every 5 seconds, with a 4-second timeout per check. |
 | `src/app/shared/mascot/` | The bird as inline SVG, in three poses: `hatched`, `egg` (wobbles), `cracked`. |
@@ -56,3 +58,4 @@ The Angular app (Angular 22, standalone components, signals, zoneless). Everythi
 ## Features
 
 - [001-project-skeleton](../features/001-project-skeleton/technical.md): shell, theme, placeholders, status page.
+- [002-login-and-workspaces](../features/002-login-and-workspaces/technical.md): sign-in guard, account chip, sign out, current workspace and its header, workspace menu.

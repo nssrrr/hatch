@@ -1,0 +1,20 @@
+package com.hatch.connector.account;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+// Workspace-scoped by @TenantId: every method here only sees the current workspace's numbers, except the one named
+// "AcrossWorkspaces".
+interface WhatsAppAccountRepository extends JpaRepository<WhatsAppAccount, UUID> {
+
+    Optional<WhatsAppAccount> findByPhoneNumberId(String phoneNumberId);
+
+    List<WhatsAppAccount> findAllByOrderByConnectedAtAsc();
+
+    // Native SQL on purpose: Hibernate's @TenantId filter doesn't apply to it. Only for NumberOwners.
+    @Query(value = "SELECT workspace_id FROM whatsapp_accounts WHERE phone_number_id = :phoneNumberId", nativeQuery = true)
+    Optional<UUID> findWorkspaceIdAcrossWorkspaces(String phoneNumberId);
+}

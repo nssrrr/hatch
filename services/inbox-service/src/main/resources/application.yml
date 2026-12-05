@@ -21,6 +21,21 @@ spring:
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USER:hatch}
     password: ${RABBITMQ_PASSWORD:hatch}
+    listener:
+      simple:
+        # A failing event is tried 3 times in all, then rejected without requeueing, so it goes to its dead-letter queue
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-retries: 2
+          initial-interval: 1s
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Keys come from Keycloak over the internal network; the issuer check uses the public address the browser sees
+          issuer-uri: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180}/realms/hatch
+          jwk-set-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180}/realms/hatch/protocol/openid-connect/certs
 
 management:
   endpoint:
