@@ -189,3 +189,9 @@ Format for a new entry:
 - inbox-service owns `contacts`. A contact is unique per workspace on `wa_id` (the customer's number, digits only). The same person messaging two workspaces is two contacts, so no data is shared between customers.
 - Why: the inbox is the first and main place contacts show up, and it's where their conversations live. Keying by `wa_id` matches what every webhook carries.
 - Open: Meta has started adding `user_id` (business-scoped IDs, for WhatsApp usernames) next to `wa_id`. We'll revisit the key if messages start arriving without a `wa_id`. If flows need custom fields on contacts, flow-engine publishes `contact.updated`.
+
+## 2026-12-06: Messages are ordered by Meta's time, with ties broken by when Hatch stored them
+
+- A chat orders its messages by `sent_at` (Meta's timestamp), then `stored_at` (when inbox-service stored the message, to the microsecond). The inbox list orders conversations by their newest message, the same way.
+- Why: Meta's timestamps are whole seconds, so two quick messages share a `sent_at` (seen on staging in 004 slice 3). Arrival order is the best tiebreaker we have. `sent_at` still comes first, so a message Meta delivers late still lands where it was sent.
+- Considered: arrival time alone (wrong when Meta delivers out of order); the row's UUID (random, so the order would be too); a database sequence (works, but `stored_at` also says when a message reached us, which helps when debugging delays).

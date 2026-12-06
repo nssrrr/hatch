@@ -1,0 +1,172 @@
+.page-title {
+  font-size: clamp(2rem, 4vw, 2.6rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.error {
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  background: var(--ember-soft);
+  color: var(--ember);
+  font-weight: 600;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: clamp(32px, 10vh, 96px);
+  text-align: center;
+}
+
+.empty-art {
+  width: 120px;
+}
+
+.empty-heading {
+  margin-top: 20px;
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.empty-body {
+  max-width: 42ch;
+  margin-top: 8px;
+  color: var(--ink-soft);
+  font-size: 1.05rem;
+}
+
+.empty-link {
+  margin-top: 20px;
+  padding: 11px 22px;
+  border-radius: var(--radius-pill);
+  background: var(--yolk);
+  color: var(--on-yolk);
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform 150ms ease;
+}
+
+.empty-link:hover {
+  transform: translateY(-2px);
+}
+
+// A messaging app: chats on the left, the open chat on the right
+.inbox {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  height: max(420px, calc(100dvh - 190px));
+  margin-top: 24px;
+  overflow: hidden;
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+}
+
+.conversations {
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  list-style: none;
+  border-right: 1px solid var(--line);
+}
+
+.conversation {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.conversation:hover {
+  background: var(--mist);
+}
+
+.conversation.is-selected {
+  background: var(--yolk-soft);
+}
+
+.conversation-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.conversation-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.conversation-name {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversation-time {
+  flex: none;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+}
+
+.conversation-preview {
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat {
+  min-height: 0;
+}
+
+.pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  background: var(--surface-sunken);
+}
+
+.pick-art {
+  width: 88px;
+}
+
+.pick-text {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+// Phones: the list and the open chat take turns
+@media (max-width: 760px) {
+  .inbox {
+    grid-template-columns: minmax(0, 1fr);
+    height: calc(100dvh - 230px);
+    margin-top: 16px;
+  }
+
+  .conversations {
+    border-right: 0;
+  }
+
+  .inbox.has-selection .conversations,
+  .inbox:not(.has-selection) .chat {
+    display: none;
+  }
+}

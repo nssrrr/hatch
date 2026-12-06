@@ -56,4 +56,12 @@ class Conversation {
     UUID getId() {
         return id;
     }
+
+    Contact getContact() {
+        return contact;
+    }
+
+    String getPhoneNumberId() {
+        return phoneNumberId;
+    }
 }

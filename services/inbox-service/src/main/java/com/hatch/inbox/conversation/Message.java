@@ -14,6 +14,7 @@ import java.util.UUID;
 import org.hibernate.annotations.TenantId;
 
 // One message in a conversation. text is null for anything but a text message.
+// sentAt is Meta's time, in whole seconds; storedAt breaks the tie between messages sent in the same second.
 @Entity
 @Table(name = "messages")
 class Message {
@@ -38,6 +39,7 @@ class Message {
     private String type;
     private String text;
     private Instant sentAt;
+    private Instant storedAt;
 
     protected Message() {
     }
@@ -50,9 +52,34 @@ class Message {
         this.type = type;
         this.text = text;
         this.sentAt = sentAt;
+        this.storedAt = Instant.now();
     }
 
     static Message incoming(Conversation conversation, MessageReceived event) {
         return new Message(conversation, event.wamid(), Direction.INCOMING, event.type(), event.text(), event.sentAt());
+    }
+
+    UUID getId() {
+        return id;
+    }
+
+    Conversation getConversation() {
+        return conversation;
+    }
+
+    Direction getDirection() {
+        return direction;
+    }
+
+    String getType() {
+        return type;
+    }
+
+    String getText() {
+        return text;
+    }
+
+    Instant getSentAt() {
+        return sentAt;
     }
 }

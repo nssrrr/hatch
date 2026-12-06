@@ -1,0 +1,31 @@
+<header class="chat-header">
+  <button class="back" type="button" (click)="back.emit()" aria-label="Back to all chats">‹</button>
+  <hatch-contact-avatar [conversation]="conversation()" />
+  <div class="chat-title">
+    <h2 class="chat-name">{{ label() }}</h2>
+    <p class="chat-number">+{{ conversation().contactWaId }}</p>
+  </div>
+</header>
+
+<ol class="messages" #scroller aria-label="Messages">
+  @for (item of items(); track item.key) {
+    @if (item.kind === 'day') {
+      <li class="day">
+        <span>{{ item.day | date: 'EEEE d MMMM' }}</span>
+      </li>
+    }
+    @if (item.kind === 'message') {
+      <li class="bubble" [class.is-outgoing]="item.message.direction === 'OUTGOING'">
+        @if (isSupported(item.message)) {
+          <p class="bubble-text">{{ item.message.text }}</p>
+        }
+        @if (!isSupported(item.message)) {
+          <p class="bubble-unsupported">{{ nonTextLabel(item.message) }} · not supported yet</p>
+        }
+        <time class="bubble-time" [attr.datetime]="item.message.sentAt">{{ item.message.sentAt | date: 'HH:mm' }}</time>
+      </li>
+    }
+  }
+</ol>
+
+<p class="composer-note">Replying from Hatch is coming next. For now, chats are read-only.</p>

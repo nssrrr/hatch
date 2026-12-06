@@ -42,5 +42,8 @@ grep -q "^META_APP_SECRET=." "$ENV_FILE" || echo "==> WARNING: META_APP_SECRET i
 cd "$HOME/hatch/app/infra"
 echo "==> Building images and starting containers"
 "${COMPOSE[@]}" up -d --build --remove-orphans
+# ~/hatch/app is replaced on every deploy, but a running container keeps the Caddyfile it started with (the bind mount
+# holds on to the deleted file). Compose only recreates Caddy when its image changes, so recreate it every time.
+"${COMPOSE[@]}" up -d --no-deps --force-recreate caddy
 docker image prune -f > /dev/null
 "${COMPOSE[@]}" ps --format "{{.Service}}: {{.Status}}"

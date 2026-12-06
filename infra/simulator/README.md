@@ -47,3 +47,4 @@ Then redeploy staging (`node infra/deploy.mjs`). To go back to Meta, restore bot
 
 1. In Hatch's Settings, connect "Sunny Side Bakery" with the WABA ID, phone number ID and access token from the simulator's page. The simulator's page now shows it as subscribed.
 2. On the simulator's pretend phone, send a message to Sunny Side Bakery. The delivery log shows `200`, the connector logs `Verified webhook: 1 messages, 0 statuses` and `Published message wamid…`, and inbox-service logs `Stored message wamid…`.
+3. Open Hatch's Inbox (signed in to the workspace that connected the number). Within 5 seconds the chat shows up at the top of the list, with the message in it.

@@ -87,7 +87,7 @@ Replies, live WebSocket updates, status ticks and the 24-hour window are feature
    - The connector resolves the workspace, dedupes by `wamid` and publishes `message.received`.
    - inbox-service stores contact, conversation and message under the right workspace.
    - Check (tests): duplicates stored once, other workspaces see nothing. On staging, a message from my phone shows up in inbox's database.
-4. [ ] **The inbox screen.**
+4. [x] **The inbox screen.** Done 2026-12-06: a message from the simulator's phone showed up in the Hatch inbox on staging, in its own chat (see Testing).
    - Conversation list and chat view, polling every 5 seconds.
    - Non-text messages show "not supported yet".
    - Check: on staging, a message from my phone appears in the Hatch inbox within a few seconds, in the right conversation.
@@ -207,6 +207,30 @@ Replies, live WebSocket updates, status ticks and the 24-hour window are feature
   - `WorkspaceScope` is only in inbox-service for now. The connector's webhook touches no workspace-scoped entity (the owner lookup is the named native query), so it doesn't need one yet. It comes with the `message.send` listener in 005.
   - `messages` has `direction` but no `sender` yet. Every message so far comes from the contact; 005 adds who sent an outgoing one (an agent or the bot).
   - No `processed_events` table in inbox-service. `wamid` on `messages` is a better dedupe key than the event ID, because a Meta retry after a failed commit arrives as a new event with the same `wamid`.
+
+### Slice 4: The inbox screen
+
+- **inbox-service Flyway V2:** `messages.stored_at` (when inbox-service stored the message, set in `Message`'s constructor), the tiebreaker for Meta's whole-second `sent_at`. Rows already there got the migration's time. The index is now `(conversation_id, sent_at, stored_at)`.
+- **inbox-service, `conversation` package:**
+  - `ConversationController`:
+    - `GET /api/inbox/conversations`: every conversation, newest first, with its contact and last message.
+    - `GET /api/inbox/conversations/{id}/messages`: the history, oldest first.
+  - `ConversationService` (read-only transactions) maps to `ConversationDto(id, contactWaId, contactName, phoneNumberId, lastMessage)` and `MessageDto(id, direction, type, text, sentAt)`.
+  - `MessageRepository.findLastMessageOfEachConversation` builds the whole list in one HQL query: each conversation's newest message (a correlated subquery with `limit 1`), with its conversation and contact fetched. `findHistoryOf` orders by `sent_at`, then `stored_at`.
+  - Another workspace's conversation isn't found, because `existsById` runs through the `@TenantId` filter. That's `ConversationNotFoundException`, which `ApiExceptionHandler` (inbox-service's first) turns into a 404.
+  - No paging yet: the whole list and the whole history. Fine at this size; paging comes when inboxes get long.
+- **Frontend, `src/app/inbox/`:**
+  - `InboxPage`:
+    - Chats on the left, the open chat on the right. On phones they take turns, with a back button.
+    - Polls both resources every 5 seconds (`INBOX_REFRESH_MS`) with `reload()`, which keeps the current value while it loads, so nothing flickers.
+    - A failed refresh keeps the last list on screen (`linkedSignal`) and shows a banner.
+    - While there are no chats, the egg mascot and a link to Settings.
+  - `ChatView`: bubbles (customer left, us right), day dividers, and times. Non-text messages say what they are ("📷 Photo · not supported yet"). It scrolls to the bottom only when the last message changes, not on every poll.
+  - `ContactAvatar`: initials, or the number's last two digits when there's no profile name, in one of four colours picked from the number.
+  - `inbox-display.ts`: plain functions for the contact's label, previews and "5 min ago".
+  - `InboxService.messages` takes a signal of the conversation ID, not the conversation. Each poll makes new conversation objects, and a new object would restart the messages request every 5 seconds.
+  - The read-only chat says replying comes next (005).
+- **Differs from the plan:** `stored_at` is new. The plan didn't know Meta's timestamps tie, which slice 3's staging check found.
 
 ## Problems faced
 
@@ -347,6 +371,37 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
   - Two messages from a pretend customer to Sunny Side Bakery on the simulator's phone: both webhooks answered 200. The connector logged "Published message" for each. inbox-service logged "Stored message" for each, into one contact (`wa_id` and name) and one conversation, under the workspace that connected the number.
   - **Found:** Meta's timestamps are whole seconds, so both messages, sent a moment apart, have the same `sent_at`. Ordering by `sent_at` alone can show them in the wrong order. Slice 4 needs a tiebreaker for the chat view.
 
+### Slice 4
+
+- **Automated:**
+  - inbox-service `ConversationApiTests` (9), through MockMvc with a token and the workspace header:
+    - lists conversations newest first;
+    - previews the newest message even when it arrived first;
+    - shows the contact's profile name and the number it wrote to;
+    - lists a conversation's messages oldest first;
+    - orders messages sent in the same second by arrival;
+    - sends a non-text message with its type and no text;
+    - shows a workspace no other workspace's conversations;
+    - 404 for another workspace's conversation;
+    - 401 without a token.
+  - `InboxPage` spec (6): the empty state links to Settings; the request carries the workspace; the list shows the contact and a preview; opening a chat shows its messages in order, with a photo as "not supported yet"; it asks again every 5 seconds; a failed refresh keeps the list and shows the banner.
+  - `inbox-display` spec (8): "just now", minutes, hours, then a date; a contact without a name shows as their number, with the last two digits as an avatar; previews for text and for a type with no label.
+  - inbox-service 17 and frontend 42 tests pass.
+- **On staging (2026-12-06):**
+  - Deployed with everything UP, and Flyway applied inbox V2.
+  - `/api/inbox/conversations` without a login answers 401, and the new inbox is in the served bundle.
+  - The two messages from slice 3's check tie exactly: the same `sent_at`, and V2 gave both the migration's time as `stored_at`. Nothing recorded their arrival order, so only rows from before V2 can tie like this. New ones get their real time.
+  - I sent "helloo" from a new pretend customer, Robin Fields, on the simulator's phone. The connector published it and inbox-service stored it in the same second (13:18:25 UTC).
+  - In Brave, signed in to the workspace that connected Sunny Side Bakery:
+    - Robin Fields is at the top of the list ("just now"), above Lina Haddad.
+    - Opening Robin's chat shows the message under a "Sunday 6 December" divider, at 15:18 local time.
+    - Lina's chat shows both messages under Saturday's divider.
+    - The network log shows `/api/inbox/conversations` every 5 seconds, all 200, and "just now" turned into "3 min ago" without a reload.
+  - **Found, fixed:**
+    - Brave was still running an earlier deploy's bundle, so the first look showed old styles. Two staging bugs were behind it, both logged in 003's Bugs fixed: `index.html` was served without `Cache-Control`, and a Caddyfile-only change never reached the running Caddy.
+    - In dark mode, the open chat's background was the page colour (`--mist`), so the inbox card looked cut in half. The chat area is now `--surface-sunken`.
+  - **Seen, left as is:** Lina's preview shows "Hi! Do you have croissants today?", but her chat ends with "And can I pick them up at 8?". That's the V2 tie above: with the same `sent_at` and `stored_at`, the list's "newest" and the chat's order each pick one. Only those two old rows are affected.
+
 ## Decisions
 
 Logged in `claude-kit/decisions.md`:
@@ -358,6 +413,7 @@ Logged in `claude-kit/decisions.md`:
 
 - 2026-12-05: Work outside a web request gets its workspace from `WorkspaceScope`; the only cross-workspace read is a named native query
 - 2026-12-05: Contacts live in inbox-service, keyed by WhatsApp ID per workspace
+- 2026-12-06: Messages are ordered by Meta's time, with ties broken by when Hatch stored them
 
 ## Follow-ups
 

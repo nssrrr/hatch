@@ -37,4 +37,12 @@ class Contact {
         if (profileName == null) return;
         this.name = profileName;
     }
+
+    String getWaId() {
+        return waId;
+    }
+
+    String getName() {
+        return name;
+    }
 }

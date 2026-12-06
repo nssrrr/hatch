@@ -1,0 +1,31 @@
+:host {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+
+:host(.tone-0) {
+  background: var(--robin-soft);
+  color: var(--robin);
+}
+
+:host(.tone-1) {
+  background: var(--yolk-soft);
+  color: var(--beak);
+}
+
+// Not ember: that colour means something is wrong
+:host(.tone-2) {
+  background: var(--shell);
+  color: var(--beak);
+}
+
+:host(.tone-3) {
+  background: var(--surface-sunken);
+  color: var(--focus);
+}

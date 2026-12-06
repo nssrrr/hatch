@@ -1,0 +1,47 @@
+<h1 class="page-title">Inbox</h1>
+
+@if (refreshFailed()) {
+  <p class="error" role="alert">Couldn’t refresh your chats. Hatch keeps trying every few seconds.</p>
+}
+
+@if (isEmpty()) {
+  <section class="empty" aria-labelledby="empty-heading">
+    <hatch-mascot class="empty-art" pose="egg" />
+    <h2 id="empty-heading" class="empty-heading">No chats yet</h2>
+    <p class="empty-body">When customers message your connected WhatsApp number, their chats land here within a few seconds.</p>
+    <a class="empty-link" routerLink="/settings">Connect a number in Settings</a>
+  </section>
+}
+
+@if (!isEmpty()) {
+  <div class="inbox" [class.has-selection]="selected()">
+    <ul class="conversations" aria-label="Chats">
+      @for (conversation of conversationList(); track conversation.id) {
+        <li>
+          <button class="conversation" type="button" [class.is-selected]="conversation.id === selected()?.id" [attr.aria-current]="conversation.id === selected()?.id" (click)="open(conversation)">
+            <hatch-contact-avatar [conversation]="conversation" />
+            <span class="conversation-text">
+              <span class="conversation-top">
+                <span class="conversation-name">{{ contactLabel(conversation) }}</span>
+                <span class="conversation-time">{{ sentAgo(conversation) }}</span>
+              </span>
+              <span class="conversation-preview">{{ previewOf(conversation.lastMessage) }}</span>
+            </span>
+          </button>
+        </li>
+      }
+    </ul>
+
+    <section class="chat" aria-label="Chat">
+      @if (selected(); as conversation) {
+        <hatch-chat-view [conversation]="conversation" [messages]="messageList()" (back)="close()" />
+      }
+      @if (!selected()) {
+        <div class="pick">
+          <hatch-mascot class="pick-art" />
+          <p class="pick-text">Pick a chat to read it</p>
+        </div>
+      }
+    </section>
+  </div>
+}

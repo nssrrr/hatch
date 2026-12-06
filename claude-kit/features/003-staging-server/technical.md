@@ -126,6 +126,18 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
 **Test:** the test that now covers it.
 -->
 
+### 2026-12-06: Browsers kept running the previous deploy's frontend
+**Symptom:** Found while checking 004 slice 4 on staging. After several deploys, Brave still loaded `main-SA36BOGV.js` from an earlier deploy, while staging served `main-AXPW2EHX.js`, so the inbox showed old styles. A plain reload didn't help.
+**Cause:** Caddy's `file_server` sent `index.html` with an `ETag` and `Last-Modified`, but no `Cache-Control`. Browsers then cache it on their own, typically for a tenth of the file's age, without checking back. That cached `index.html` names the previous deploy's bundles.
+**Fix:** The Caddyfile sets `Cache-Control: no-cache` on everything it serves from `/srv`, so browsers check the `ETag` before using a stored copy, and get a cheap 304 when nothing changed. A copy cached before the fix stays until its own heuristic runs out, or until a hard reload.
+**Test:** none automated (it's Caddy config). `curl -sI` on `/inbox`, a bundle and `/privacy.html` shows `Cache-Control: no-cache`. The API keeps the gateway's own headers. After one hard reload, Brave loads the current bundle.
+
+### 2026-12-06: A change to the Caddyfile alone never reached the running Caddy
+**Symptom:** Found while fixing the bug above. After deploying the new Caddyfile, `~/hatch/app/infra/staging/Caddyfile` had the change, but the running container's `/etc/caddy/Caddyfile` didn't, and the headers stayed the same.
+**Cause:** Every deploy deletes and recreates `~/hatch/app`. A bind-mounted file stays the file the container started with, now deleted, not the new one at the same path. Compose recreates Caddy only when its image changes, and the frontend hadn't changed. Earlier Caddyfile changes only landed because the frontend image changed in the same deploy.
+**Fix:** `remote-deploy.sh` recreates Caddy on every deploy (`up -d --no-deps --force-recreate caddy`). That's about a second of downtime per deploy; the certificates stay in the `caddy-data` volume.
+**Test:** none automated. After the next deploy, the container's Caddyfile has the change, and the headers are there.
+
 ## Testing
 
 **By hand, slice 1:**

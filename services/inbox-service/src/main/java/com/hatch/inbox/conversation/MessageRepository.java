@@ -1,10 +1,20 @@
 package com.hatch.inbox.conversation;
 
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
-// Workspace-scoped by @TenantId, like every repository here
+// Workspace-scoped by @TenantId, like every repository here. Messages are ordered by Meta's time, then by when we stored
+// them, because Meta's times are whole seconds.
 interface MessageRepository extends JpaRepository<Message, UUID> {
 
     boolean existsByWamid(String wamid);
+
+    // One query for the whole inbox list: each conversation's newest message, with its conversation and contact
+    @Query("select m from Message m join fetch m.conversation c join fetch c.contact where m.id = (select newest.id from Message newest where newest.conversation = c order by newest.sentAt desc, newest.storedAt desc limit 1) order by m.sentAt desc, m.storedAt desc")
+    List<Message> findLastMessageOfEachConversation();
+
+    @Query("select m from Message m where m.conversation.id = :conversationId order by m.sentAt, m.storedAt")
+    List<Message> findHistoryOf(UUID conversationId);
 }

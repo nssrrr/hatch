@@ -9,8 +9,11 @@
 		reverse_proxy gateway:8080
 	}
 
+	# no-cache: browsers check with us (ETag) before using a stored copy. Without it they keep index.html for a while
+	# on their own, and it names the previous deploy's bundles, so the old app keeps running.
 	handle {
 		root * /srv
+		header Cache-Control no-cache
 		try_files {path} /index.html
 		file_server
 	}
