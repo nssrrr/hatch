@@ -4,7 +4,7 @@ import com.hatch.connector.account.AccessTokens;
 import com.hatch.connector.messaging.MessagingConfig;
 import com.hatch.connector.meta.MetaGraphClient;
 import com.hatch.connector.meta.MetaRejectedException;
-import com.hatch.connector.window.CustomerWindows;
+import com.hatch.connector.window.ReplyWindows;
 import com.hatch.events.MessageSend;
 import com.hatch.events.MessageSent;
 import com.hatch.events.MessageStatus;
@@ -36,15 +36,15 @@ class OutgoingMessageService {
 
     private final SentMessageRepository sentMessages;
     private final AccessTokens accessTokens;
-    private final CustomerWindows customerWindows;
+    private final ReplyWindows replyWindows;
     private final MetaGraphClient meta;
     private final RabbitTemplate events;
     private final RetryTemplate retry = new RetryTemplate(whileMetaIsUnreachable());
 
-    OutgoingMessageService(SentMessageRepository sentMessages, AccessTokens accessTokens, CustomerWindows customerWindows, MetaGraphClient meta, RabbitTemplate events) {
+    OutgoingMessageService(SentMessageRepository sentMessages, AccessTokens accessTokens, ReplyWindows replyWindows, MetaGraphClient meta, RabbitTemplate events) {
         this.sentMessages = sentMessages;
         this.accessTokens = accessTokens;
-        this.customerWindows = customerWindows;
+        this.replyWindows = replyWindows;
         this.meta = meta;
         this.events = events;
     }
@@ -60,8 +60,8 @@ class OutgoingMessageService {
             return;
         }
         String accessToken = accessTokens.of(request.phoneNumberId());
-        if (!customerWindows.isOpen(request.phoneNumberId(), request.to(), Instant.now())) {
-            log.warn("Refused message {}: the customer's 24-hour window on phone number ID {} is closed", request.messageId(), request.phoneNumberId());
+        if (!replyWindows.isOpen(request.phoneNumberId(), request.to(), Instant.now())) {
+            log.warn("Refused message {}: the 24-hour reply window on phone number ID {} is closed", request.messageId(), request.phoneNumberId());
             publishFailed(request, WINDOW_CLOSED);
             return;
         }

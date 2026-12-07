@@ -103,7 +103,7 @@ class IncomingMessageTests {
         String phoneNumberId = connectedNumber(ours);
         deliver(textMessage(phoneNumberId, newWamid())).andExpect(status().isOk());
         assertThat(lastIncomingAt(phoneNumberId)).isEqualTo(Instant.ofEpochSecond(SENT_AT_SECONDS));
-        assertThat(jdbc.queryForObject("SELECT workspace_id FROM customer_windows WHERE phone_number_id = ?", UUID.class, phoneNumberId)).isEqualTo(ours);
+        assertThat(jdbc.queryForObject("SELECT workspace_id FROM reply_windows WHERE phone_number_id = ?", UUID.class, phoneNumberId)).isEqualTo(ours);
     }
 
     @Test
@@ -115,7 +115,7 @@ class IncomingMessageTests {
     }
 
     private Instant lastIncomingAt(String phoneNumberId) {
-        return jdbc.queryForObject("SELECT last_incoming_at FROM customer_windows WHERE phone_number_id = ? AND wa_id = ?", Timestamp.class, phoneNumberId, CUSTOMER_WA_ID).toInstant();
+        return jdbc.queryForObject("SELECT last_incoming_at FROM reply_windows WHERE phone_number_id = ? AND wa_id = ?", Timestamp.class, phoneNumberId, CUSTOMER_WA_ID).toInstant();
     }
 
     // Exclusive but not auto-delete: receiving with a timeout subscribes and unsubscribes, and an auto-delete queue would

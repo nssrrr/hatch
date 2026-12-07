@@ -5,7 +5,7 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 // Workspace-scoped by @TenantId: only sees the current workspace's windows
-interface CustomerWindowRepository extends JpaRepository<CustomerWindow, UUID> {
+interface ReplyWindowRepository extends JpaRepository<ReplyWindow, UUID> {
 
-    Optional<CustomerWindow> findByPhoneNumberIdAndWaId(String phoneNumberId, String waId);
+    Optional<ReplyWindow> findByPhoneNumberIdAndWaId(String phoneNumberId, String waId);
 }

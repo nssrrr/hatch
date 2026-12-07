@@ -14,7 +14,7 @@ The only service that talks to Meta. It receives Meta's webhooks, turns them int
 - `templates` (planned, milestone 3): synced copies of the customer's Meta templates, with their approval status
 - `processed_messages` (built): IDs (`wamid`) of incoming messages already published, for dedupe. Not workspace-scoped. Statuses don't use it: they need no dedupe, because consumers only move a status forward.
 - `sent_messages` (built, 005): one row per message Meta accepted, `message_id` → `wamid`, workspace-scoped. It's the send dedupe and the map statuses use to find our message.
-- `customer_windows` (built, 005): when each customer last wrote to each number (`phone_number_id`, `wa_id`, `last_incoming_at`), workspace-scoped, moved forward by every incoming message. The 24-hour window.
+- `reply_windows` (built, 005; `customer_windows` until V5 and V6 renamed it and its constraints): when each customer last wrote to each number (`phone_number_id`, `wa_id`, `last_incoming_at`), workspace-scoped, moved forward by every incoming message. The 24-hour reply window, the same name the inbox and the UI use.
 
 ## Talks to
 
@@ -41,7 +41,7 @@ The only service that talks to Meta. It receives Meta's webhooks, turns them int
 - **Sending (`OutgoingMessageService`):** skip a message ID already in `sent_messages`; look up the number's token through `@TenantId` (`AccessTokens`), so another workspace's number is "not connected"; refuse a closed window; send; store `sent_messages`; publish `message.sent`.
 - **Meta's answers:** a 4xx (`MetaRejectedException`) publishes `message.status` FAILED with Meta's message, straight away. No answer or a 5xx is retried in code (Spring's `RetryTemplate`, 3 tries, 1 s then 2 s), then FAILED with "WhatsApp couldn't be reached…". Listener retry and the dead-letter queue are only for our own failures: database, RabbitMQ, a number not connected in the workspace (decisions.md, 2026-12-06).
 - **Statuses (`StatusUpdateService`):** owner by `NumberOwners`, then message ID by `wamid` through `SentMessages`. A `wamid` we didn't send is logged and dropped with a 200 (decisions.md, 2026-12-06). `deleted` and `warning` are skipped. A failure's reason is Meta's `error_data.details`, else the error title.
-- **24-hour window:** this is the last line of defence. `CustomerWindows.isOpen` is checked before every free-form send; outside the window, publish `message.status` FAILED, worded like the inbox's 409, and never call Meta (decisions.md, 2026-12-07).
+- **24-hour window:** this is the last line of defence. `ReplyWindows.isOpen` is checked before every free-form send; outside the window, publish `message.status` FAILED, worded like the inbox's 409, and never call Meta (decisions.md, 2026-12-07).
 - Keep the Graph API version in one config property.
 - The Graph API's address is `META_GRAPH_URL` (`hatch.meta.graph-url`), Meta's by default. An environment that uses the [Meta simulator](meta-simulator.md) points it there and sets `META_APP_SECRET` to the simulator's app secret. Never special-case the simulator in code.
 - `META_APP_SECRET` and `META_VERIFY_TOKEN` (`hatch.meta.*`) have no defaults. While one is empty, webhook calls fail with an error naming it. Never add a default: it would let anyone sign webhooks.
@@ -62,9 +62,9 @@ The only service that talks to Meta. It receives Meta's webhooks, turns them int
 - Templates have a category (marketing, utility, authentication) and a status (`APPROVED`, `PENDING`, `REJECTED`, `PAUSED`, `DISABLED`). Only `APPROVED` ones can be sent.
 - Interactive messages allow at most 3 reply buttons. List messages allow up to 10 rows.
 - Incoming media arrives as a media ID. You download it with the access token, and the download URL expires.
-- Two first messages from the same customer at the same instant: the second fails `customer_windows`' unique key. The insert is flushed before the publish, so that webhook answers 500 and Meta's retry finds the row.
-- Customers who wrote before `customer_windows` existed (or before a number was connected) have no window, so replies to them are refused until they write again.
-- Disconnecting a number (not built yet) must delete its `customer_windows` rows, or the next workspace to connect it collides with rows it can't see.
+- Two first messages from the same customer at the same instant: the second fails `reply_windows`' unique key. The insert is flushed before the publish, so that webhook answers 500 and Meta's retry finds the row.
+- Customers who wrote before `reply_windows` existed (or before a number was connected) have no window, so replies to them are refused until they write again.
+- Disconnecting a number (not built yet) must delete its `reply_windows` rows, or the next workspace to connect it collides with rows it can't see.
 - WhatsApp's API has no idempotency key. If our commit fails after Meta accepted a message, the retry sends it again. Rare, accepted.
 
 ## Open questions
@@ -77,4 +77,4 @@ The only service that talks to Meta. It receives Meta's webhooks, turns them int
 - [002-login-and-workspaces](../features/002-login-and-workspaces/technical.md): resource server: every request needs a valid Keycloak token (health stays public).
 - [004-connect-and-receive](../features/004-connect-and-receive/technical.md): the webhook (slice 1), connecting a number with its token encrypted (slice 2), `message.received` with dedupe and the owner lookup (slice 3).
 - [006-meta-simulator](../features/006-meta-simulator/technical.md): the Graph API's address comes from `META_GRAPH_URL`.
-- [005-live-chat-and-replies](../features/005-live-chat-and-replies/technical.md): sending with `sent_messages` and `message.sent` (slice 1), statuses and Meta's refusals as `message.status` (slice 2), `customer_windows` (slice 3).
+- [005-live-chat-and-replies](../features/005-live-chat-and-replies/technical.md): sending with `sent_messages` and `message.sent` (slice 1), statuses and Meta's refusals as `message.status` (slice 2), `reply_windows` (slice 3).

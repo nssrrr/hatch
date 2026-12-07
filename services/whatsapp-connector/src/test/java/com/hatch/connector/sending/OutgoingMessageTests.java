@@ -188,7 +188,7 @@ class OutgoingMessageTests {
 
     // Straight into the table: incoming messages are IncomingMessageTests' job, and need a signed webhook
     private void customerWrote(MessageSend request, Instant sentAt) {
-        jdbc.update("INSERT INTO customer_windows (id, workspace_id, phone_number_id, wa_id, last_incoming_at) VALUES (?, ?, ?, ?, ?)", UUID.randomUUID(), request.workspaceId(), request.phoneNumberId(), request.to(), Timestamp.from(sentAt));
+        jdbc.update("INSERT INTO reply_windows (id, workspace_id, phone_number_id, wa_id, last_incoming_at) VALUES (?, ?, ?, ?, ?)", UUID.randomUUID(), request.workspaceId(), request.phoneNumberId(), request.to(), Timestamp.from(sentAt));
     }
 
     private FakeMeta.SentText sentFrom(String phoneNumberId) {

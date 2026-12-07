@@ -3,7 +3,7 @@ package com.hatch.connector.webhook;
 import com.hatch.connector.account.NumberOwners;
 import com.hatch.connector.messaging.MessagingConfig;
 import com.hatch.connector.tenancy.WorkspaceScope;
-import com.hatch.connector.window.CustomerWindows;
+import com.hatch.connector.window.ReplyWindows;
 import com.hatch.events.MessageReceived;
 import java.util.Optional;
 import java.util.UUID;
@@ -22,14 +22,14 @@ class IncomingMessageService {
 
     private final NumberOwners numberOwners;
     private final ProcessedMessages processedMessages;
-    private final CustomerWindows customerWindows;
+    private final ReplyWindows replyWindows;
     private final TransactionTemplate transaction;
     private final RabbitTemplate events;
 
-    IncomingMessageService(NumberOwners numberOwners, ProcessedMessages processedMessages, CustomerWindows customerWindows, TransactionTemplate transaction, RabbitTemplate events) {
+    IncomingMessageService(NumberOwners numberOwners, ProcessedMessages processedMessages, ReplyWindows replyWindows, TransactionTemplate transaction, RabbitTemplate events) {
         this.numberOwners = numberOwners;
         this.processedMessages = processedMessages;
-        this.customerWindows = customerWindows;
+        this.replyWindows = replyWindows;
         this.transaction = transaction;
         this.events = events;
     }
@@ -55,7 +55,7 @@ class IncomingMessageService {
             log.info("Skipped message {}: already received", message.wamid());
             return;
         }
-        customerWindows.customerWrote(message.phoneNumberId(), message.contactWaId(), message.sentAt());
+        replyWindows.customerWrote(message.phoneNumberId(), message.contactWaId(), message.sentAt());
         events.convertAndSend(MessagingConfig.EVENTS_EXCHANGE, MessageReceived.ROUTING_KEY, message.toEvent(workspaceId));
         log.info("Published message {} for workspace {}", message.wamid(), workspaceId);
     }

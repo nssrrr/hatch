@@ -131,6 +131,7 @@ Each one is explained in its slice below.
 - `sent_messages.wamid` is `NOT NULL`, and the connector's send dedupe is check-then-insert.
 - `failure_reason` arrived in its own migration (V4) in slice 2, not in V3.
 - `customer_windows` has a UUID key plus a unique `(phone_number_id, wa_id)`, not a composite key, and is upserted through `@TenantId`, not `ON CONFLICT`.
+- At close, the connector's `CustomerWindow` / `customer_windows` became `ReplyWindow` / `reply_windows` (V5, V6), the name the inbox and the UI already used.
 - `ConversationDto` gives `replyWindowClosesAt`, not `lastIncomingAt`, so the 24-hour rule lives only in `Conversation`.
 - The simulator mimics Meta's 24-hour error (131047). The plan had left that out.
 - No WebSocket heartbeat: a dropped socket reconnects and catches up.
@@ -141,7 +142,7 @@ Each one is explained in its slice below.
 |---|---|
 | shared-events | `MessageSend`, `MessageSent`, `MessageStatus` |
 | inbox-service | `conversation/ReplyService`, `ReplyRequest`, `Agent`, `MessageSentListener`, `MessageStatusListener`, `Message.statusChanged`, `Conversation.replyWindowClosesAt`; `live/InboxSockets`, `ConversationChanged`, `WebSocketConfig`; migrations V3, V4 |
-| whatsapp-connector | `sending/OutgoingMessageService`, `MessageSendListener`, `SentMessages`; `webhook/StatusUpdateService`; `window/CustomerWindows`; `account/AccessTokens`; `tenancy/WorkspaceScope`; `meta/MetaGraphClient.sendText`; migrations V3, V4 |
+| whatsapp-connector | `sending/OutgoingMessageService`, `MessageSendListener`, `SentMessages`; `webhook/StatusUpdateService`; `window/ReplyWindows`; `account/AccessTokens`; `tenancy/WorkspaceScope`; `meta/MetaGraphClient.sendText`; migrations V3 to V6 |
 | gateway | `workspace/WorkspaceMembershipFilter` (`?workspace=` on `/ws/**`); `DnsConfig` (003's DNS bug, found during slice 1) |
 | frontend | `inbox/composer.*`, `inbox/message-ticks.*`, `inbox/inbox-page.ts`, `inbox/inbox-display.ts` (`replyTimeLeft`); `live/live-updates.ts` |
 | meta-simulator | `graph/GraphController` (send), `OutgoingMessage`, `AcceptedMessages`; `phone/Phone` and `ChatMessage` (statuses, read, 131047); `static/app.js` |
@@ -189,6 +190,7 @@ Each one is explained in its slice below.
 - **whatsapp-connector** (`com.hatch.connector.window`):
   - `V4__customer_windows.sql`: one row per number and customer, with `last_incoming_at`. **Changed from the plan:** a UUID primary key plus `UNIQUE (phone_number_id, wa_id)`, not a composite key. Every entity here has a UUID ID, and a composite ID next to `@TenantId` is fiddly in Hibernate for no gain.
   - `CustomerWindows` (public): `customerWrote` (find, then insert or move forward) and `isOpen`, both through `@TenantId`. Not the native `ON CONFLICT` upsert the plan hinted at, because that would set `workspace_id` by hand. The cost: when a customer's first two messages arrive at the same instant, the second fails on the unique key. The insert is flushed before the publish, so that webhook answers 500 and Meta's retry finds the row.
+  - Renamed at close, after the principles review: `ReplyWindow`, `ReplyWindows` and `reply_windows` (`V5__rename_customer_windows_to_reply_windows.sql`, which renames the table and its key, unique and check constraints, so their indexes too). V5 missed the five NOT NULL constraints, which Postgres 18 also names after the table: found on staging after the deploy, and renamed by `V6__rename_reply_windows_not_null_constraints.sql`. The names below and in Testing are the ones in use at the time.
   - `IncomingMessageService` now opens `WorkspaceScope` first and the transaction inside it (`TransactionTemplate`), since the window is workspace-scoped. The dedupe mark, the window and the publish stay in one transaction.
   - `OutgoingMessageService`: after the token lookup (a number not connected in the workspace is still our own failure, so it still dead-letters), a closed or missing window publishes `message.status` FAILED, worded like the inbox's 409. Nothing reaches Meta.
 - **inbox-service:** **changed from the plan:** `ConversationDto` gains `replyWindowClosesAt` instead of `lastIncomingAt`, so the 24-hour rule lives in one place (`Conversation.replyWindowClosesAt`) and the browser only compares it with the clock.
@@ -247,6 +249,11 @@ Log these as they happen, newest last. A problem is anything that cost real time
 **Problem:** found while closing the feature. In four `decisions.md` entries from this feature (2026-12-06 and 2026-12-07), every word that had been in backticks was missing: "a UUID () before posting it", "becomes  FAILED", "Spring Framework 7's own , no new dependency".
 **Why:** they were appended through a shell heredoc without quotes, so the shell ran each backtick span as a command and put its (empty) output in its place. The same thing happened to the principles hook earlier in this feature: shell writes skip the tools that would have caught it.
 **What we did:** restored the words from this file's implementation notes. Docs, like code, are written with the edit tools, never through a heredoc. A heredoc that can't be avoided gets a quoted delimiter (`<<'EOF'`).
+
+### 2026-12-07: Renaming a table left five constraints with its old name
+**Problem:** V5 renamed `customer_windows` to `reply_windows` with its primary key, unique and check constraints. On staging, `pg_constraint` still listed five `customer_windows_…_not_null` constraints.
+**Why:** since Postgres 18, every NOT NULL is a named constraint too, named after the table when it was created. Renaming the table doesn't rename them.
+**What we did:** V6 renames the five. V5 couldn't be edited, because staging had already applied it and Flyway would refuse the changed checksum. Next time a table is renamed, list its constraints first (`SELECT conname FROM pg_constraint WHERE conrelid = '<table>'::regclass`).
 
 ## Bugs fixed
 
@@ -332,7 +339,7 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
 
 - Fixed: the reply's error is read through the typed `ProblemDetail` (moved to `shared/problem-detail.ts` from settings); `ReplyTests.neverMovesAReplyBackwards` split in two (a late FAILED after READ is its own test); the socket payload has a named type (`InboxPush`); the window-closed text is one constant in inbox-service (`ReplyWindowClosedException.FOR_THE_AGENT`); clearer names (`publishSent`, `publishFailed`, `receiveOnce`, `events` for the `RabbitTemplate`); the retry count is one constant; the simulator's read call warns when it fails instead of failing silently (reaches the simulator's server with its next deploy).
 - Kept: `SentMessages` as a public class over a package-private repository, the same pattern as `NumberOwners`. `InboxPage` holds the pending replies; fine at its size, split out if it grows.
-- Open: the connector calls the window `CustomerWindow` / `customer_windows`, while the inbox and the UI say "reply window". See Follow-ups.
+- Fixed after asking: the connector called the window `CustomerWindow` / `customer_windows`, while the inbox and the UI said "reply window". Now `ReplyWindow` / `reply_windows`, with migrations V5 and V6. The connector's 44 tests pass on them. On staging, Flyway is at V6, every constraint on `reply_windows` has the new name, the one existing window row is still there, and the connector starts with `ddl-auto: validate`, so the entity matches the renamed table.
 
 **At close, 2026-12-07:** `./mvnw verify` over every module passes: gateway 21, platform-service 19, whatsapp-connector 44, flow-engine 1, inbox-service 32, meta-simulator 29. `npx ng test`: 64 in 9 files. After the review fixes, inbox-service has 33.
 
@@ -350,11 +357,10 @@ Logged in `claude-kit/decisions.md`:
 
 ## Follow-ups
 
-- When disconnecting a number gets built, it must delete that number's `customer_windows` rows. Otherwise the next workspace to connect it can't record its customers' messages, because the unique key on `(phone_number_id, wa_id)` would collide with rows it can't see.
+- When disconnecting a number gets built, it must delete that number's `reply_windows` rows. Otherwise the next workspace to connect it can't record its customers' messages, because the unique key on `(phone_number_id, wa_id)` would collide with rows it can't see.
 - Milestone 3: send a template from a closed chat to reopen it. The closed-window card is where that button goes.
 - Milestone 4: `message.sent` gains what was sent and to whom, so the inbox can show bot messages it didn't create. Takeover and releasing a chat come with bots.
 - More than one inbox-service instance needs a RabbitMQ fanout, so every instance pushes to its own sockets. One instance is fine for now.
 - `sent_messages` grows by one row per reply, forever, like `processed_messages` (004's follow-up). Clean them up together; statuses stop coming a few days after a send.
 - Mark customers' messages as read on WhatsApp (Meta's mark-as-read call) when an agent opens the chat, plus unread counts.
 - Text replies only. Media, reactions and replying to a specific message are later.
-- Naming: one concept, two names. The connector's `CustomerWindow` / `customer_windows` is the inbox's and the UI's "reply window". Renaming it means a V5 migration that renames the table on staging. Decide before milestone 3 adds templates, which also care about the window.

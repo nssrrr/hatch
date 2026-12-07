@@ -221,6 +221,7 @@ Format for a new entry:
 - `customer_windows` records when each customer last wrote to each number, moved forward with every incoming message. A free-form message outside the window ends as `message.status` FAILED with a clear reason and never reaches Meta. The inbox checks the same rule first, so agents see it before sending.
 - Why: the connector is the one place every message goes through. Bots (milestone 4) will send through `message.send` without the inbox, so the inbox's check alone wouldn't cover them. Meta would refuse too, but later and with an error code.
 - It goes through `@TenantId` like everything else, not a native upsert that would set `workspace_id` by hand.
+- Renamed at 005's close to `reply_windows` (`ReplyWindows`, migrations V5 and V6), so the connector, the inbox and the UI all call it the reply window.
 
 ## 2026-12-07: The inbox socket pushes conversation IDs only, and accepts any origin
 

@@ -8,11 +8,11 @@ import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.TenantId;
 
-// When a customer last wrote to one of the workspace's numbers. WhatsApp allows free-form messages for 24 hours after
+// When a customer last wrote to one of the workspace's numbers. WhatsApp allows free-form replies for 24 hours after
 // that; outside the window, only approved templates.
 @Entity
-@Table(name = "customer_windows")
-class CustomerWindow {
+@Table(name = "reply_windows")
+class ReplyWindow {
 
     static final Duration LENGTH = Duration.ofHours(24);
 
@@ -26,18 +26,18 @@ class CustomerWindow {
     private String waId;
     private Instant lastIncomingAt;
 
-    protected CustomerWindow() {
+    protected ReplyWindow() {
     }
 
-    private CustomerWindow(String phoneNumberId, String waId, Instant lastIncomingAt) {
+    private ReplyWindow(String phoneNumberId, String waId, Instant lastIncomingAt) {
         this.id = UUID.randomUUID();
         this.phoneNumberId = phoneNumberId;
         this.waId = waId;
         this.lastIncomingAt = lastIncomingAt;
     }
 
-    static CustomerWindow opened(String phoneNumberId, String waId, Instant sentAt) {
-        return new CustomerWindow(phoneNumberId, waId, sentAt);
+    static ReplyWindow opened(String phoneNumberId, String waId, Instant sentAt) {
+        return new ReplyWindow(phoneNumberId, waId, sentAt);
     }
 
     // Meta can deliver messages out of order, so the window only ever moves forward
