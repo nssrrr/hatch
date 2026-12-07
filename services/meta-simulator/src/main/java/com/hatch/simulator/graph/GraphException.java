@@ -27,6 +27,10 @@ public class GraphException extends RuntimeException {
         return new GraphException(HttpStatus.UNAUTHORIZED, "Invalid OAuth access token - Cannot parse access token", "OAuthException", 190, null);
     }
 
+    static GraphException invalidParameter(String message) {
+        return new GraphException(HttpStatus.BAD_REQUEST, message, "OAuthException", 100, null);
+    }
+
     // Meta answers this both for an object that doesn't exist and for one the token can't see
     static GraphException unsupported(String method, String objectId) {
         String message = "Unsupported " + method + " request. Object with ID '" + objectId + "' does not exist, cannot be loaded due to missing permissions, or does not support this operation. Please read the Graph API documentation at https://developers.facebook.com/docs/graph-api";

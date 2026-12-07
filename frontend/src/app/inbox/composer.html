@@ -1,0 +1,15 @@
+@if (timeLeft(); as left) {
+  <p class="composer-window">Reply window: {{ left }} left</p>
+  <form class="composer" (submit)="submitted($event)">
+    <textarea class="composer-input" rows="1" placeholder="Write a reply…" aria-label="Reply" [attr.maxlength]="maxLength" [value]="text()" (input)="typed($event)" (keydown)="keyPressed($event)"></textarea>
+    <button class="composer-send" type="submit" [disabled]="!canSend()" aria-label="Send reply">
+      <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-7z" /><path d="m12 13 8-9" /></svg>
+    </button>
+  </form>
+}
+@if (!timeLeft()) {
+  <div class="composer-closed" role="status">
+    <p class="composer-closed-title">The 24-hour window has closed</p>
+    <p class="composer-closed-body">It’s been more than 24 hours since this customer last wrote, so WhatsApp only allows templates. You can reply freely once they write again.</p>
+  </div>
+}

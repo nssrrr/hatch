@@ -118,7 +118,7 @@ this.showDraftBadge();
 - Mapping is plain code. A static `from(...)` method on the DTO works well. No mapping libraries.
 - One global exception handler per service.
 - Config in `application.yml`, secrets from environment variables.
-- Every query that touches customer data takes a `workspaceId`.
+- Every query that touches customer data is scoped by workspace through `@TenantId`, never by hand. The one exception is a native query named `...AcrossWorkspaces`, used only where the workspace isn't known yet (decisions.md, 2026-12-05).
 
 ## Angular conventions
 

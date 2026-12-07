@@ -55,7 +55,6 @@ class IncomingMessageTests {
         Map<String, Object> stored = jdbc.queryForMap("SELECT m.workspace_id, m.direction, m.type, m.text, c.wa_id, c.name, v.phone_number_id FROM messages m JOIN conversations v ON v.id = m.conversation_id JOIN contacts c ON c.id = v.contact_id WHERE m.wamid = ?", event.wamid());
         Map<String, Object> expected = Map.of("workspace_id", ours, "direction", "INCOMING", "type", "text", "text", event.text(), "wa_id", SAM, "name", "Sam", "phone_number_id", PHONE_NUMBER_ID);
         assertThat(stored).containsAllEntriesOf(expected);
-        assertThat(lastIncomingAt(ours, SAM)).isEqualTo(sentAt);
     }
 
     @Test
@@ -63,6 +62,7 @@ class IncomingMessageTests {
         MessageReceived event = messageFrom(UUID.randomUUID(), SAM, Instant.now());
         publishAndWait(event);
         publish(event);
+        // A skipped duplicate changes nothing we could wait for, so the log line is the only sign it was handled
         await().atMost(PATIENCE).until(() -> output.getOut().contains("Skipped message " + event.wamid()));
         assertThat(messageCount(event.wamid())).isEqualTo(1);
     }

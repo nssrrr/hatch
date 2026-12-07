@@ -9,6 +9,7 @@ import com.hatch.connector.messaging.MessagingConfig;
 import com.hatch.events.MessageReceived;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.UUID;
@@ -96,6 +97,27 @@ class IncomingMessageTests {
         assertThat(output).contains("no workspace has connected phone number ID " + phoneNumberId);
     }
 
+    @Test
+    void opensTheCustomersReplyWindowInTheWorkspaceThatOwnsTheNumber() throws Exception {
+        UUID ours = UUID.randomUUID();
+        String phoneNumberId = connectedNumber(ours);
+        deliver(textMessage(phoneNumberId, newWamid())).andExpect(status().isOk());
+        assertThat(lastIncomingAt(phoneNumberId)).isEqualTo(Instant.ofEpochSecond(SENT_AT_SECONDS));
+        assertThat(jdbc.queryForObject("SELECT workspace_id FROM customer_windows WHERE phone_number_id = ?", UUID.class, phoneNumberId)).isEqualTo(ours);
+    }
+
+    @Test
+    void keepsTheReplyWindowWhenAnOlderMessageArrivesLate() throws Exception {
+        String phoneNumberId = connectedNumber(UUID.randomUUID());
+        deliver(textMessage(phoneNumberId, newWamid(), SENT_AT_SECONDS)).andExpect(status().isOk());
+        deliver(textMessage(phoneNumberId, newWamid(), SENT_AT_SECONDS - 600)).andExpect(status().isOk());
+        assertThat(lastIncomingAt(phoneNumberId)).isEqualTo(Instant.ofEpochSecond(SENT_AT_SECONDS));
+    }
+
+    private Instant lastIncomingAt(String phoneNumberId) {
+        return jdbc.queryForObject("SELECT last_incoming_at FROM customer_windows WHERE phone_number_id = ? AND wa_id = ?", Timestamp.class, phoneNumberId, CUSTOMER_WA_ID).toInstant();
+    }
+
     // Exclusive but not auto-delete: receiving with a timeout subscribes and unsubscribes, and an auto-delete queue would
     // disappear after the first message
     private Queue listenForReceivedMessages() {
@@ -123,8 +145,12 @@ class IncomingMessageTests {
     }
 
     private static String textMessage(String phoneNumberId, String wamid) {
+        return textMessage(phoneNumberId, wamid, SENT_AT_SECONDS);
+    }
+
+    private static String textMessage(String phoneNumberId, String wamid, long sentAtSeconds) {
         return """
-                {"object":"whatsapp_business_account","entry":[{"id":"100000000000001","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"%s"},"contacts":[{"profile":{"name":"Sam"},"wa_id":"%s"}],"messages":[{"from":"%s","id":"%s","timestamp":"%d","type":"text","text":{"body":"Do you have this in green?"}}]}}]}]}""".formatted(phoneNumberId, CUSTOMER_WA_ID, CUSTOMER_WA_ID, wamid, SENT_AT_SECONDS);
+                {"object":"whatsapp_business_account","entry":[{"id":"100000000000001","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"%s"},"contacts":[{"profile":{"name":"Sam"},"wa_id":"%s"}],"messages":[{"from":"%s","id":"%s","timestamp":"%d","type":"text","text":{"body":"Do you have this in green?"}}]}}]}]}""".formatted(phoneNumberId, CUSTOMER_WA_ID, CUSTOMER_WA_ID, wamid, sentAtSeconds);
     }
 
     private static String newWamid() {

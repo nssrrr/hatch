@@ -1,6 +1,6 @@
 # 004 Connect a number and receive messages
 
-> **Status:** in progress · Technical side: [technical.md](technical.md)
+> **Status:** done · Technical side: [technical.md](technical.md)
 
 ## The problem
 
@@ -28,7 +28,7 @@ A business connects its WhatsApp Business number to its Hatch workspace. From th
 1. Go to Settings and choose "Connect your WhatsApp Business account".
 2. Enter the details from Meta's WhatsApp setup page (the phone number ID, the business account ID and an access token). Hatch checks them with Meta, then shows the connected number with its name.
 3. A customer sends a WhatsApp message to that number.
-4. Open the Inbox: the customer's conversation appears at the top with their name, the message and the time. Open it to read the whole conversation.
+4. Open the Inbox: within five seconds the customer's conversation is at the top, with their name, the latest message and how long ago it came in. Open it to read the whole conversation as chat bubbles, grouped by day. For now it's read-only: replying comes in 005.
 
 ## Business value
 
@@ -39,7 +39,8 @@ A business connects its WhatsApp Business number to its Hatch workspace. From th
 ## The fun part
 
 - Connecting a number is a small celebration: "Your number is connected 🐣" with the mascot.
-- Conversations look like a messaging app: avatars with initials, the latest message, and how long ago it arrived.
+- Conversations look like a messaging app: coloured avatars with initials (the same customer always gets the same colour), the latest message, how long ago it arrived, and chat bubbles with day dividers.
+- An empty inbox shows the egg mascot and points to Settings to connect a number.
 
 ## How we'll know it works
 
@@ -59,10 +60,18 @@ These come in 005 (live chat and replies):
 
 Later:
 
-- Pictures, voice notes, documents and other non-text messages. They show as "not supported yet" for now.
+- Pictures, voice notes, documents and other non-text messages. For now Hatch says what they are and that they're not supported yet ("📷 Photo · not supported yet").
 - Connecting with one click through Meta's own sign-up popup (Embedded Signup).
 - Disconnecting or replacing a number.
 
 ## Demo
 
-Fill this in when the feature is done.
+Two minutes on staging, with the Meta simulator standing in for Meta and a customer's phone (staging points at it, see `infra/simulator/README.md`). Have two windows side by side: Hatch (`https://62-83-135-66.sslip.io`, signed in) and the simulator (`https://92-204-167-137.sslip.io`, user `hatch`).
+
+1. **Connect.** In Hatch, open Settings and choose "Connect another number" (or use the form a new workspace shows straight away). Copy Sunny Side Bakery's phone number ID, WhatsApp Business Account ID and access token from the simulator's page, then press "Connect number". The chick celebrates: "Your number is connected 🐣", and the number's card appears. Connecting it again only refreshes the token.
+2. **Show the safety net.** Change one digit of the token and connect: Hatch shows Meta's own reason ("Invalid OAuth access token") and nothing is saved.
+3. **Receive.** Open Hatch's Inbox. On the simulator's pretend phone, as a new customer, write to Sunny Side Bakery: "Do you have croissants today?"
+4. Within five seconds the customer appears at the top of Hatch's inbox with the message and "just now". Open the chat: the bubble is there, under today's date.
+5. Send a second message from the phone and watch it land in the same chat, under the first.
+
+With real Meta instead: switch staging back (two lines in `~/hatch/.env`, then a redeploy), and send a WhatsApp message from a registered phone to the test number. Everything after step 3 is the same.

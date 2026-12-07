@@ -9,10 +9,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-// Tells Hibernate's @TenantId filter which workspace the current request is for. It comes from X-Workspace-Id, which only
-// the gateway can send, and only after checking the user belongs to that workspace (see decisions.md).
-// Every entity with a @TenantId workspace_id is then filtered and stamped automatically: no query scopes it by hand.
-// Same as platform-service's. Slice 3 adds a second source for webhooks, which arrive without a workspace.
+// Tells Hibernate's @TenantId filter which workspace the current work is for. Every entity with a @TenantId workspace_id
+// is then filtered and stamped automatically: no query scopes it by hand. Two sources, in this order:
+// - WorkspaceScope, which event listeners set from the event they're handling;
+// - X-Workspace-Id, which only the gateway can send, and only after checking the user belongs to that workspace.
+// Same as inbox-service's. Webhooks don't come through here: NumberOwners finds their workspace from the phone number ID.
 @Component
 public class WorkspaceTenantResolver implements CurrentTenantIdentifierResolver<UUID>, HibernatePropertiesCustomizer {
 
@@ -24,6 +25,7 @@ public class WorkspaceTenantResolver implements CurrentTenantIdentifierResolver<
 
     @Override
     public UUID resolveCurrentTenantIdentifier() {
+        if (WorkspaceScope.isSet()) return WorkspaceScope.current();
         String header = currentWorkspaceHeader();
         if (header == null) return NO_WORKSPACE;
         return UUID.fromString(header);

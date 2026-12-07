@@ -12,7 +12,7 @@ interface MessageRepository extends JpaRepository<Message, UUID> {
     boolean existsByWamid(String wamid);
 
     // One query for the whole inbox list: each conversation's newest message, with its conversation and contact
-    @Query("select m from Message m join fetch m.conversation c join fetch c.contact where m.id = (select newest.id from Message newest where newest.conversation = c order by newest.sentAt desc, newest.storedAt desc limit 1) order by m.sentAt desc, m.storedAt desc")
+    @Query("select m from Message m join fetch m.conversation c join fetch c.contact where m.id = (select newest.id from Message newest where newest.conversation = c order by newest.sentAt desc, newest.storedAt desc limit 1) order by c.lastMessageAt desc, m.storedAt desc")
     List<Message> findLastMessageOfEachConversation();
 
     @Query("select m from Message m where m.conversation.id = :conversationId order by m.sentAt, m.storedAt")

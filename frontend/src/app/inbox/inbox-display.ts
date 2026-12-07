@@ -17,8 +17,13 @@ const NON_TEXT_LABELS: Record<string, string> = {
   contacts: '👤 Contact card',
 };
 
+// WhatsApp IDs are the number without the "+"
+export function contactNumber(conversation: Conversation): string {
+  return `+${conversation.contactWaId}`;
+}
+
 export function contactLabel(conversation: Conversation): string {
-  return conversation.contactName ?? `+${conversation.contactWaId}`;
+  return conversation.contactName ?? contactNumber(conversation);
 }
 
 // Without a profile name, the last two digits of the number tell chats apart better than a "+"
@@ -45,6 +50,21 @@ export function nonTextLabel(message: InboxMessage): string {
 export function previewOf(message: InboxMessage): string {
   if (isSupported(message)) return message.text ?? '';
   return nonTextLabel(message);
+}
+
+// How long the agent can still reply freely: "5 hours", "1 minute", "less than a minute". Rounded down, so it never
+// promises more time than there is. Null once WhatsApp's 24-hour window has closed.
+export function replyTimeLeft(closesAt: string | null, now: number): string | null {
+  if (!closesAt) return null;
+  const left = Date.parse(closesAt) - now;
+  if (left <= 0) return null;
+  if (left >= HOUR_MS) return countOf(Math.floor(left / HOUR_MS), 'hour');
+  if (left >= MINUTE_MS) return countOf(Math.floor(left / MINUTE_MS), 'minute');
+  return 'less than a minute';
+}
+
+function countOf(count: number, unit: string): string {
+  return count === 1 ? `1 ${unit}` : `${count} ${unit}s`;
 }
 
 // "just now", "5 min ago", "3 h ago", then the date

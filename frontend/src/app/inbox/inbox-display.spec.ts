@@ -1,12 +1,41 @@
-import { avatarText, contactLabel, previewOf, timeAgo } from './inbox-display';
+import { avatarText, contactLabel, previewOf, replyTimeLeft, timeAgo } from './inbox-display';
 import { Conversation, InboxMessage } from './inbox.models';
 
 const SENT_AT = '2026-12-06T10:00:00Z';
 const SENT = Date.parse(SENT_AT);
 const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const WINDOW_CLOSES_AT = '2026-12-07T10:00:00Z';
+const WINDOW_CLOSES = Date.parse(WINDOW_CLOSES_AT);
 
-const TEXT: InboxMessage = { id: 'm1', direction: 'INCOMING', type: 'text', text: 'Hi!', sentAt: SENT_AT };
-const NAMELESS: Conversation = { id: 'c1', contactWaId: '15550002222', contactName: null, phoneNumberId: '109876543210001', lastMessage: TEXT };
+const TEXT: InboxMessage = { id: 'm1', direction: 'INCOMING', type: 'text', text: 'Hi!', sentAt: SENT_AT, status: null, failureReason: null, sentByName: null };
+const NAMELESS: Conversation = { id: 'c1', contactWaId: '15550002222', contactName: null, phoneNumberId: '109876543210001', replyWindowClosesAt: WINDOW_CLOSES_AT, lastMessage: TEXT };
+
+describe('replyTimeLeft', () => {
+  it('counts whole hours, rounded down', () => {
+    expect(replyTimeLeft(WINDOW_CLOSES_AT, WINDOW_CLOSES - 5.9 * HOUR)).toBe('5 hours');
+  });
+
+  it('says one hour without a plural', () => {
+    expect(replyTimeLeft(WINDOW_CLOSES_AT, WINDOW_CLOSES - 90 * MINUTE)).toBe('1 hour');
+  });
+
+  it('counts minutes in the last hour', () => {
+    expect(replyTimeLeft(WINDOW_CLOSES_AT, WINDOW_CLOSES - 40 * MINUTE)).toBe('40 minutes');
+  });
+
+  it('says less than a minute at the very end', () => {
+    expect(replyTimeLeft(WINDOW_CLOSES_AT, WINDOW_CLOSES - 30_000)).toBe('less than a minute');
+  });
+
+  it('gives nothing once the window has closed', () => {
+    expect(replyTimeLeft(WINDOW_CLOSES_AT, WINDOW_CLOSES)).toBeNull();
+  });
+
+  it('gives nothing when the customer never wrote', () => {
+    expect(replyTimeLeft(null, SENT)).toBeNull();
+  });
+});
 
 describe('timeAgo', () => {
   it('says just now within the first minute', () => {

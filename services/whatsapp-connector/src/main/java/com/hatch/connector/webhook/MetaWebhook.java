@@ -29,6 +29,14 @@ record MetaWebhook(List<Entry> entry) {
         return incoming;
     }
 
+    List<StatusUpdate> statusUpdates() {
+        List<StatusUpdate> updates = new ArrayList<>();
+        for (Value value : values()) {
+            updates.addAll(value.statusUpdates());
+        }
+        return updates;
+    }
+
     int messageCount() {
         int count = 0;
         for (Value value : values()) {
@@ -82,6 +90,16 @@ record MetaWebhook(List<Entry> entry) {
             return incoming;
         }
 
+        List<StatusUpdate> statusUpdates() {
+            if (statuses.isEmpty()) return List.of();
+            if (metadata == null) throw new IllegalArgumentException("Meta sent " + statuses.size() + " statuses without metadata, so there's no phone number ID to route them by");
+            List<StatusUpdate> updates = new ArrayList<>();
+            for (Status status : statuses) {
+                updates.add(status.toUpdate(metadata.phoneNumberId()));
+            }
+            return updates;
+        }
+
         // The sender's profile sits in contacts[], matched by WhatsApp ID. Meta can leave it out.
         private String nameOf(String waId) {
             for (Contact contact : contacts) {
@@ -117,6 +135,29 @@ record MetaWebhook(List<Entry> entry) {
     record Text(String body) {
     }
 
-    record Status(String id, String status) {
+    // Where a message we sent is now. id is its wamid; timestamp is Unix seconds, as a string. errors only when it failed.
+    record Status(String id, String status, String timestamp, List<Error> errors) {
+
+        Status {
+            errors = errors == null ? List.of() : errors;
+        }
+
+        StatusUpdate toUpdate(String phoneNumberId) {
+            return new StatusUpdate(phoneNumberId, id, status, Instant.ofEpochSecond(Long.parseLong(timestamp)), reason());
+        }
+
+        // Meta's details are the explanation meant for people; the title is the short name of the error
+        private String reason() {
+            if (errors.isEmpty()) return null;
+            Error error = errors.getFirst();
+            if (error.errorData() != null && error.errorData().details() != null) return error.errorData().details();
+            return error.title();
+        }
+    }
+
+    record Error(Integer code, String title, @JsonProperty("error_data") ErrorData errorData) {
+    }
+
+    record ErrorData(String details) {
     }
 }

@@ -16,11 +16,13 @@ class MetaWebhookService {
     private final MetaProperties meta;
     private final JsonMapper jsonMapper;
     private final IncomingMessageService incomingMessages;
+    private final StatusUpdateService statusUpdates;
 
-    MetaWebhookService(MetaProperties meta, JsonMapper jsonMapper, IncomingMessageService incomingMessages) {
+    MetaWebhookService(MetaProperties meta, JsonMapper jsonMapper, IncomingMessageService incomingMessages, StatusUpdateService statusUpdates) {
         this.meta = meta;
         this.jsonMapper = jsonMapper;
         this.incomingMessages = incomingMessages;
+        this.statusUpdates = statusUpdates;
     }
 
     // Meta's one-time check when the callback URL is saved in the app dashboard
@@ -30,13 +32,16 @@ class MetaWebhookService {
         return MessageDigest.isEqual(meta.verifyToken().getBytes(StandardCharsets.UTF_8), verifyToken.getBytes(StandardCharsets.UTF_8));
     }
 
-    // Only called after the signature checked out. Statuses are counted and ignored until 005.
-    // The work is a lookup, an insert and a publish, so Meta still gets its answer in milliseconds.
+    // Only called after the signature checked out. The work per item is a lookup or two, maybe an insert, and a publish,
+    // so Meta still gets its answer in milliseconds.
     void handle(byte[] body) {
         MetaWebhook webhook = jsonMapper.readValue(body, MetaWebhook.class);
         log.info("Verified webhook: {} messages, {} statuses", webhook.messageCount(), webhook.statusCount());
         for (IncomingMessage message : webhook.incomingMessages()) {
             incomingMessages.receive(message);
+        }
+        for (StatusUpdate update : webhook.statusUpdates()) {
+            statusUpdates.update(update);
         }
     }
 }

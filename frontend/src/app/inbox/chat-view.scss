@@ -80,25 +80,51 @@
   overflow-wrap: anywhere;
 }
 
-.bubble-unsupported {
+.bubble-text.is-unsupported {
   color: var(--ink-soft);
   font-style: italic;
 }
 
-.bubble-time {
-  display: block;
+// Who sent it, when, and how far it got
+.bubble-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
   margin-top: 2px;
   color: var(--ink-soft);
   font-size: 0.75rem;
-  text-align: right;
 }
 
-.composer-note {
-  padding: 14px 20px;
-  border-top: 1px solid var(--line);
+.bubble.is-outgoing .bubble-meta {
+  color: var(--on-yolk);
+  opacity: 0.75;
+}
+
+// Plain robin almost disappears on yolk (005, Bugs fixed)
+.bubble.is-outgoing hatch-message-ticks.is-read {
+  color: var(--robin-on-yolk);
+}
+
+.bubble-sender {
+  font-weight: 700;
+}
+
+.bubble.is-failed {
+  background: var(--ember-soft);
+  color: var(--ink);
+}
+
+.bubble.is-failed .bubble-meta {
   color: var(--ink-soft);
-  font-size: 0.9rem;
-  text-align: center;
+  opacity: 1;
+}
+
+.bubble-failure {
+  margin-top: 4px;
+  color: var(--ember);
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
 @media (max-width: 760px) {

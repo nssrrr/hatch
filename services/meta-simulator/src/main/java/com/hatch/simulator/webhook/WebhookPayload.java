@@ -3,15 +3,26 @@ package com.hatch.simulator.webhook;
 import com.hatch.simulator.business.Business;
 import java.util.List;
 
-// The body of a Meta webhook (snake_case once serialised): entry[].changes[].value holds the business number's metadata,
-// who wrote, and what they wrote. Shaped like the "messages" sample in Meta's Cloud API docs.
+// The body of a Meta webhook (snake_case once serialised, nulls left out): entry[].changes[].value holds the business
+// number's metadata and either what a customer wrote or how the business's own message is getting on. Shaped like the
+// "messages" and "statuses" samples in Meta's Cloud API docs.
 public record WebhookPayload(String object, List<Entry> entry) {
 
     public static WebhookPayload messages(Business business, Contact contact, Message message) {
-        Metadata metadata = new Metadata(business.phoneNumberDigits(), business.phoneNumberId());
-        Value value = new Value("whatsapp", metadata, List.of(contact), List.of(message));
+        return of(business, new Value("whatsapp", metadataOf(business), List.of(contact), List.of(message), null));
+    }
+
+    public static WebhookPayload statuses(Business business, Status status) {
+        return of(business, new Value("whatsapp", metadataOf(business), null, null, List.of(status)));
+    }
+
+    private static WebhookPayload of(Business business, Value value) {
         Entry entry = new Entry(business.wabaId(), List.of(new Change(value, "messages")));
         return new WebhookPayload("whatsapp_business_account", List.of(entry));
+    }
+
+    private static Metadata metadataOf(Business business) {
+        return new Metadata(business.phoneNumberDigits(), business.phoneNumberId());
     }
 
     public record Entry(String id, List<Change> changes) {
@@ -20,7 +31,7 @@ public record WebhookPayload(String object, List<Entry> entry) {
     public record Change(Value value, String field) {
     }
 
-    public record Value(String messagingProduct, Metadata metadata, List<Contact> contacts, List<Message> messages) {
+    public record Value(String messagingProduct, Metadata metadata, List<Contact> contacts, List<Message> messages, List<Status> statuses) {
     }
 
     public record Metadata(String displayPhoneNumber, String phoneNumberId) {
@@ -36,5 +47,21 @@ public record WebhookPayload(String object, List<Entry> entry) {
     }
 
     public record Text(String body) {
+    }
+
+    // status is sent, delivered, read or failed. errors is only there when it failed.
+    public record Status(String id, String status, String timestamp, String recipientId, List<Error> errors) {
+    }
+
+    public record Error(int code, String title, String message, ErrorData errorData, String href) {
+
+        // Meta's error for a free-form message to a customer who hasn't written in the last 24 hours, word for word
+        public static Error reEngagementMessage() {
+            ErrorData data = new ErrorData("Message failed to send because more than 24 hours have passed since the customer last replied to this number.");
+            return new Error(131047, "Re-engagement message", "Re-engagement message", data, "https://developers.facebook.com/docs/whatsapp/cloud-api/support/error-codes/");
+        }
+    }
+
+    public record ErrorData(String details) {
     }
 }

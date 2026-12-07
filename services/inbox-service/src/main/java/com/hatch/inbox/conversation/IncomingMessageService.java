@@ -1,8 +1,10 @@
 package com.hatch.inbox.conversation;
 
 import com.hatch.events.MessageReceived;
+import com.hatch.inbox.live.ConversationChanged;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,11 +17,13 @@ class IncomingMessageService {
     private final ContactRepository contacts;
     private final ConversationRepository conversations;
     private final MessageRepository messages;
+    private final ApplicationEventPublisher changes;
 
-    IncomingMessageService(ContactRepository contacts, ConversationRepository conversations, MessageRepository messages) {
+    IncomingMessageService(ContactRepository contacts, ConversationRepository conversations, MessageRepository messages, ApplicationEventPublisher changes) {
         this.contacts = contacts;
         this.conversations = conversations;
         this.messages = messages;
+        this.changes = changes;
     }
 
     // Must run inside WorkspaceScope for the event's workspace. Idempotent by wamid: RabbitMQ can redeliver an event, and
@@ -32,6 +36,7 @@ class IncomingMessageService {
         }
         Conversation conversation = conversationFor(contactFor(event), event);
         messages.save(Message.incoming(conversation, event));
+        changes.publishEvent(new ConversationChanged(event.workspaceId(), conversation.getId()));
         log.info("Stored message {} in conversation {}", event.wamid(), conversation.getId());
     }
 

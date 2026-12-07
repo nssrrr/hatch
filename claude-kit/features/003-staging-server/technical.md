@@ -138,6 +138,12 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
 **Fix:** `remote-deploy.sh` recreates Caddy on every deploy (`up -d --no-deps --force-recreate caddy`). That's about a second of downtime per deploy; the certificates stay in the `caddy-data` volume.
 **Test:** none automated. After the next deploy, the container's Caddyfile has the change, and the headers are there.
 
+### 2026-12-06: After a deploy, the gateway called the wrong containers for up to 10 minutes
+**Symptom:** Found while deploying 005 slice 1. `deploy.mjs` timed out with `platform: 500` and `inbox: 500`, while every container was up. The gateway logged `Connection refused: inbox-service/172.18.0.7:8084` and `platform-service/172.18.0.9:8081`, but Docker's DNS gave inbox-service `.9` and platform-service `.7`: the two had swapped addresses when they were recreated.
+**Cause:** Docker's embedded DNS answers with a 600-second TTL, and Reactor Netty's resolver caches each answer for that long. The gateway wasn't recreated (its image hadn't changed), so it kept the old addresses until they expired. Only services recreated in the same deploy and given each other's old IP get refused; a service whose IP changes to a free one would time out instead.
+**Fix:** `DnsConfig` registers an `HttpClientCustomizer` that caps the DNS cache at 5 seconds for Spring Cloud Gateway's routing client (WebSockets too). `MembershipClient` builds its WebClient on the same capped `HttpClient`. The Keycloak client (`KeycloakClientConfig`) keeps the default cache: Keycloak is only recreated when its image changes.
+**Test:** not practical as an automated test, since it needs Docker to hand out new addresses. Checked on staging after deploying the fix. Simply recreating the two services isn't enough, because Docker handed back the same addresses. So: removed inbox-service, started a throwaway `sleep` container that took its old address (`.9`), and started inbox-service again, which got `.11`. The first status call through the gateway after inbox-service started returned 200, with no `Connection refused`. Before the fix, it would have gone to `.9` for up to 10 minutes.
+
 ## Testing
 
 **By hand, slice 1:**

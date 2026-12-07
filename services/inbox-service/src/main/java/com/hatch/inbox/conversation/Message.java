@@ -15,11 +15,15 @@ import org.hibernate.annotations.TenantId;
 
 // One message in a conversation. text is null for anything but a text message.
 // sentAt is Meta's time, in whole seconds; storedAt breaks the tie between messages sent in the same second.
+// Replies from the inbox also have a status and who sent them, and no wamid until Meta accepts them.
 @Entity
 @Table(name = "messages")
 class Message {
 
     enum Direction { INCOMING, OUTGOING }
+
+    // In the order a reply moves through them. FAILED is the exception: see statusChanged.
+    enum Status { SENDING, SENT, DELIVERED, READ, FAILED }
 
     @Id
     private UUID id;
@@ -41,11 +45,18 @@ class Message {
     private Instant sentAt;
     private Instant storedAt;
 
+    @Enumerated(EnumType.STRING)
+    private Status status;
+
+    private String failureReason;
+    private String sentBy;
+    private String sentByName;
+
     protected Message() {
     }
 
-    private Message(Conversation conversation, String wamid, Direction direction, String type, String text, Instant sentAt) {
-        this.id = UUID.randomUUID();
+    private Message(UUID id, Conversation conversation, String wamid, Direction direction, String type, String text, Instant sentAt) {
+        this.id = id;
         this.conversation = conversation;
         this.wamid = wamid;
         this.direction = direction;
@@ -56,7 +67,41 @@ class Message {
     }
 
     static Message incoming(Conversation conversation, MessageReceived event) {
-        return new Message(conversation, event.wamid(), Direction.INCOMING, event.type(), event.text(), event.sentAt());
+        return new Message(UUID.randomUUID(), conversation, event.wamid(), Direction.INCOMING, event.type(), event.text(), event.sentAt());
+    }
+
+    // The browser picks the ID, so the same reply sent twice is one message
+    static Message reply(UUID id, Conversation conversation, String text, Agent agent) {
+        Message reply = new Message(id, conversation, null, Direction.OUTGOING, "text", text, Instant.now());
+        reply.status = Status.SENDING;
+        reply.sentBy = agent.id();
+        reply.sentByName = agent.name();
+        return reply;
+    }
+
+    // Meta accepted it. Setting the same wamid again is harmless, and a status that already moved past SENT stays.
+    void acceptedByMeta(String wamid) {
+        this.wamid = wamid;
+        if (status == Status.SENDING) status = Status.SENT;
+    }
+
+    // Statuses arrive twice and out of order, so a reply only ever moves forward. FAILED ends it, unless the customer
+    // already has the message: then the failure came late, or was about something else.
+    void statusChanged(Status newStatus, String reason) {
+        if (direction != Direction.OUTGOING) throw new IllegalStateException("Message " + id + " is a customer's message, so it has no status to change to " + newStatus);
+        if (status == Status.FAILED) return;
+        if (newStatus == Status.FAILED) {
+            failed(reason);
+            return;
+        }
+        if (newStatus.compareTo(status) <= 0) return;
+        status = newStatus;
+    }
+
+    private void failed(String reason) {
+        if (status == Status.DELIVERED || status == Status.READ) return;
+        status = Status.FAILED;
+        failureReason = reason;
     }
 
     UUID getId() {
@@ -81,5 +126,17 @@ class Message {
 
     Instant getSentAt() {
         return sentAt;
+    }
+
+    Status getStatus() {
+        return status;
+    }
+
+    String getFailureReason() {
+        return failureReason;
+    }
+
+    String getSentByName() {
+        return sentByName;
     }
 }

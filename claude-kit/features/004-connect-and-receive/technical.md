@@ -1,6 +1,6 @@
 # 004 Connect a number and receive messages: technical
 
-> **Status:** in progress · **Services:** whatsapp-connector, inbox-service, shared-events, gateway (routes only), frontend, staging · **Started:** 2026-12-02 · **Done:** –
+> **Status:** done · **Services:** whatsapp-connector, inbox-service, shared-events, gateway (routes only), frontend, staging · **Started:** 2026-12-02 · **Done:** 2026-12-06
 > Business side: [product.md](product.md)
 
 ## Summary
@@ -79,7 +79,7 @@ Replies, live WebSocket updates, status ticks and the 24-hour window are feature
    - `GET /webhooks/meta` verification and `POST` with signature checking. Signed messages are logged as "verified webhook: N messages" and nothing more.
    - Staging gets `META_VERIFY_TOKEN` (generated) and `META_APP_SECRET` (I add it myself).
    - Check: Meta's "Verify and save" succeeds; a WhatsApp message to the test number logs a verified webhook; a forged signature gets 401 and isn't processed.
-2. [ ] **Connect a number.**
+2. [x] **Connect a number.** Done 2026-12-06: connected on staging through the simulator, token stored only as ciphertext, wrong details explained. The second-workspace check is covered by tests only (see Testing).
    - Encrypted `whatsapp_accounts`, `POST`/`GET /api/whatsapp/accounts` with Meta validation and WABA subscription.
    - Settings form and connected card.
    - Check: connect the test number on staging; the database holds only ciphertext; wrong details give a clear error; a second workspace doesn't see the account.
@@ -216,7 +216,7 @@ Replies, live WebSocket updates, status ticks and the 24-hour window are feature
     - `GET /api/inbox/conversations`: every conversation, newest first, with its contact and last message.
     - `GET /api/inbox/conversations/{id}/messages`: the history, oldest first.
   - `ConversationService` (read-only transactions) maps to `ConversationDto(id, contactWaId, contactName, phoneNumberId, lastMessage)` and `MessageDto(id, direction, type, text, sentAt)`.
-  - `MessageRepository.findLastMessageOfEachConversation` builds the whole list in one HQL query: each conversation's newest message (a correlated subquery with `limit 1`), with its conversation and contact fetched. `findHistoryOf` orders by `sent_at`, then `stored_at`.
+  - `MessageRepository.findLastMessageOfEachConversation` builds the whole list in one HQL query: each conversation's newest message (a correlated subquery with `limit 1`), with its conversation and contact fetched, ordered by the conversation's `last_message_at` (its index). `findHistoryOf` orders by `sent_at`, then `stored_at`.
   - Another workspace's conversation isn't found, because `existsById` runs through the `@TenantId` filter. That's `ConversationNotFoundException`, which `ApiExceptionHandler` (inbox-service's first) turns into a 404.
   - No paging yet: the whole list and the whole history. Fine at this size; paging comes when inboxes get long.
 - **Frontend, `src/app/inbox/`:**
@@ -348,6 +348,11 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
   - `HATCH_ENCRYPTION_KEY` was generated (64 hex characters), and only the connector has it.
   - Flyway applied V1.
   - `postgres-setup` no longer gets any `META_*` or encryption key.
+- **On staging, with the Meta simulator (2026-12-05 and 06):**
+  - I connected Sunny Side Bakery from Settings on 2026-12-05. Its card shows the verified name, the display number and "Connected". Its messages reach the inbox (slices 3 and 4).
+  - `whatsapp_accounts` holds one row, for that workspace. The token is 72 base64 characters: a 12-byte IV, 25 bytes of ciphertext (the simulator's token is 25 characters) and a 16-byte GCM tag. The plain token isn't in the row, and it isn't anywhere in the logs of any service.
+  - Wrong details (made-up IDs and a dummy token) show "Meta didn't accept these details: Invalid OAuth access token - Cannot parse access token". The simulator answered the way Meta does, and the connector passed its message on. Nothing was saved, and the dummy token isn't in the logs.
+  - **Not checked on staging:** a second workspace not seeing the account. Staging has one workspace, and a second one needs a second Keycloak user. Covered by `WhatsAppAccountTests`: a number is listed only in its own workspace, and another workspace gets 409 for it.
 
 ### Slice 3
 
@@ -402,6 +407,12 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
     - In dark mode, the open chat's background was the page colour (`--mist`), so the inbox card looked cut in half. The chat area is now `--surface-sunken`.
   - **Seen, left as is:** Lina's preview shows "Hi! Do you have croissants today?", but her chat ends with "And can I pick them up at 8?". That's the V2 tie above: with the same `sent_at` and `stored_at`, the list's "newest" and the chat's order each pick one. Only those two old rows are affected.
 
+### At feature-done (2026-12-06)
+
+- All 106 backend tests (six modules, `./mvnw verify`) and 42 frontend tests pass, after the principles review's fixes.
+- Checked by hand only, on staging: Meta's real webhooks (slice 1), the simulator end to end (slices 2 to 4), and how the inbox looks in Brave, light and dark.
+- Not checked on staging: a second workspace's view (see slice 2).
+
 ## Decisions
 
 Logged in `claude-kit/decisions.md`:
@@ -421,3 +432,7 @@ Logged in `claude-kit/decisions.md`:
 - Pictures, voice notes and documents (download media with the token).
 - Embedded Signup for one-click connecting.
 - Disconnect and replace a number.
+- Paging for the inbox list and a chat's history, plus unread counts. Both endpoints return everything for now.
+- Clean up `processed_messages`: it grows by one row per message, forever. Meta stops retrying a webhook after a few days, so rows older than about a week can go.
+- Check on staging that a second workspace doesn't see another's number and chats, once a second user exists. Tests cover it today.
+- The inbox is capped by the shell's 1040px content width. A messaging screen could use the full width on big screens.

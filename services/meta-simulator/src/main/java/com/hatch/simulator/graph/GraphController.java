@@ -2,10 +2,13 @@ package com.hatch.simulator.graph;
 
 import com.hatch.simulator.business.Business;
 import com.hatch.simulator.business.Businesses;
+import com.hatch.simulator.phone.ChatMessage;
+import com.hatch.simulator.phone.Phone;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -13,37 +16,49 @@ import org.springframework.web.bind.annotation.RestController;
 // The Graph API calls Hatch's connector makes, answered the way Meta answers them. Any API version is accepted
 // (/v27.0/..., /v28.0/...), so moving Hatch to a newer version never breaks the simulator.
 @RestController
-@RequestMapping("/{version:v\\d+\\.\\d+}/{wabaId}")
+@RequestMapping("/{version:v\\d+\\.\\d+}")
 class GraphController {
 
     private static final String BEARER = "Bearer ";
 
     private final Businesses businesses;
+    private final Phone phone;
 
-    GraphController(Businesses businesses) {
+    GraphController(Businesses businesses, Phone phone) {
         this.businesses = businesses;
+        this.phone = phone;
     }
 
-    @GetMapping("/phone_numbers")
+    @GetMapping("/{wabaId}/phone_numbers")
     PhoneNumbers phoneNumbers(@PathVariable String wabaId, @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        Business business = authorise(authorization, wabaId, "get");
+        Business business = authorise(authorization);
+        if (!business.wabaId().equals(wabaId)) throw GraphException.unsupported("get", wabaId);
         return PhoneNumbers.of(business);
     }
 
-    @PostMapping("/subscribed_apps")
+    @PostMapping("/{wabaId}/subscribed_apps")
     Success subscribe(@PathVariable String wabaId, @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        Business business = authorise(authorization, wabaId, "post");
+        Business business = authorise(authorization);
+        if (!business.wabaId().equals(wabaId)) throw GraphException.unsupported("post", wabaId);
         businesses.subscribe(business);
         return new Success(true);
     }
 
-    // Like Meta: the token is checked first, then whether that token can see the business account
-    private Business authorise(String authorization, String wabaId, String method) {
+    // The business writes to a customer: the message lands on the pretend phone
+    @PostMapping("/{phoneNumberId}/messages")
+    AcceptedMessages sendMessage(@PathVariable String phoneNumberId, @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization, @RequestBody OutgoingMessage request) {
+        Business business = authorise(authorization);
+        if (!business.phoneNumberId().equals(phoneNumberId)) throw GraphException.unsupported("post", phoneNumberId);
+        request.check();
+        ChatMessage message = phone.receive(business, request.to(), request.text().body());
+        return AcceptedMessages.of(request.to(), message);
+    }
+
+    // Like Meta: the token is checked first, then (by each call) whether that token can see the object it asks about
+    private Business authorise(String authorization) {
         if (authorization == null || !authorization.startsWith(BEARER)) throw GraphException.missingToken();
         String token = authorization.substring(BEARER.length()).strip();
-        Business business = businesses.findByAccessToken(token).orElseThrow(GraphException::invalidToken);
-        if (!business.wabaId().equals(wabaId)) throw GraphException.unsupported(method, wabaId);
-        return business;
+        return businesses.findByAccessToken(token).orElseThrow(GraphException::invalidToken);
     }
 
     record Success(boolean success) {

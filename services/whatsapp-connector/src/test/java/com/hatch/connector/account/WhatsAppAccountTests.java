@@ -70,7 +70,13 @@ class WhatsAppAccountTests {
         String phoneNumberId = meta.addNumber(wabaId);
         ResultActions result = connect(UUID.randomUUID(), wabaId, phoneNumberId, FakeMeta.VALID_TOKEN);
         result.andExpect(status().isOk()).andExpect(jsonPath("$.displayNumber").value(FakeMeta.DISPLAY_NUMBER)).andExpect(jsonPath("$.verifiedName").value(FakeMeta.VERIFIED_NAME));
-        result.andExpect(content().string(not(containsString(FakeMeta.VALID_TOKEN))));
+    }
+
+    @Test
+    void neverReturnsTheAccessToken() throws Exception {
+        String wabaId = meta.addBusinessAccount();
+        ResultActions result = connect(UUID.randomUUID(), wabaId, meta.addNumber(wabaId), FakeMeta.VALID_TOKEN);
+        result.andExpect(status().isOk()).andExpect(content().string(not(containsString(FakeMeta.VALID_TOKEN))));
     }
 
     @Test

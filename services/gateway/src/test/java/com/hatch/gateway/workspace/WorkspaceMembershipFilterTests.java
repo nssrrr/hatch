@@ -99,6 +99,30 @@ class WorkspaceMembershipFilterTests {
     }
 
     @Test
+    void takesAWebSocketsWorkspaceFromTheQueryAndPassesItOnAsTheHeader() {
+        givenMember(true);
+        filter.filter(webSocketFor(WORKSPACE.toString()), chain).block();
+        assertThat(forwardedWorkspaceHeader()).isEqualTo(WORKSPACE.toString());
+    }
+
+    @Test
+    void refusesAWebSocketForAWorkspaceTheUserIsNotIn() {
+        givenMember(false);
+        MockServerWebExchange exchange = webSocketFor(WORKSPACE.toString());
+        filter.filter(exchange, chain).block();
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(forwarded.get()).isNull();
+    }
+
+    @Test
+    void ignoresTheWorkspaceParameterOutsideWebSockets() {
+        MockServerHttpRequest request = MockServerHttpRequest.get("/api/flows").queryParam(WorkspaceMembershipFilter.WORKSPACE_PARAMETER, WORKSPACE.toString()).build();
+        filter.filter(MockServerWebExchange.builder(request).principal(signedInUser()).build(), chain).block();
+        assertThat(forwardedWorkspaceHeader()).isNull();
+        verify(memberships, never()).isMember(any(), any(), any());
+    }
+
+    @Test
     void treatsAFailingPlatformAsAnErrorNotAsNotAMember() {
         given(memberships.isMember(any(), any(), any())).willReturn(Mono.error(new IllegalStateException("platform-service is down")));
         MockServerWebExchange exchange = requestFor("/api/flows", WORKSPACE.toString());
@@ -112,6 +136,12 @@ class WorkspaceMembershipFilterTests {
 
     private String forwardedWorkspaceHeader() {
         return forwarded.get().getRequest().getHeaders().getFirst(WorkspaceMembershipFilter.WORKSPACE_HEADER);
+    }
+
+    // A browser opening the inbox socket: it can't set headers, so the workspace comes as a query parameter
+    private static MockServerWebExchange webSocketFor(String workspace) {
+        MockServerHttpRequest request = MockServerHttpRequest.get("/ws/inbox").queryParam(WorkspaceMembershipFilter.WORKSPACE_PARAMETER, workspace).build();
+        return MockServerWebExchange.builder(request).principal(signedInUser()).build();
     }
 
     private static MockServerWebExchange requestFor(String path, String workspaceHeader) {

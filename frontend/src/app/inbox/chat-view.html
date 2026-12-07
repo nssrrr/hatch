@@ -3,7 +3,7 @@
   <hatch-contact-avatar [conversation]="conversation()" />
   <div class="chat-title">
     <h2 class="chat-name">{{ label() }}</h2>
-    <p class="chat-number">+{{ conversation().contactWaId }}</p>
+    <p class="chat-number">{{ number() }}</p>
   </div>
 </header>
 
@@ -11,21 +11,27 @@
   @for (item of items(); track item.key) {
     @if (item.kind === 'day') {
       <li class="day">
-        <span>{{ item.day | date: 'EEEE d MMMM' }}</span>
+        <span>{{ item.date | date: 'EEEE d MMMM' }}</span>
       </li>
     }
     @if (item.kind === 'message') {
-      <li class="bubble" [class.is-outgoing]="item.message.direction === 'OUTGOING'">
-        @if (isSupported(item.message)) {
-          <p class="bubble-text">{{ item.message.text }}</p>
+      <li class="bubble" [class.is-outgoing]="item.outgoing" [class.is-failed]="item.message.failureReason">
+        <p class="bubble-text" [class.is-unsupported]="item.unsupported">{{ item.body }}</p>
+        <p class="bubble-meta">
+          @if (item.message.sentByName) {
+            <span class="bubble-sender">{{ item.message.sentByName }}</span>
+          }
+          <time [attr.datetime]="item.message.sentAt">{{ item.message.sentAt | date: 'HH:mm' }}</time>
+          @if (item.message.status; as status) {
+            <hatch-message-ticks [status]="status" />
+          }
+        </p>
+        @if (item.message.failureReason) {
+          <p class="bubble-failure" role="alert">Not sent: {{ item.message.failureReason }}</p>
         }
-        @if (!isSupported(item.message)) {
-          <p class="bubble-unsupported">{{ nonTextLabel(item.message) }} · not supported yet</p>
-        }
-        <time class="bubble-time" [attr.datetime]="item.message.sentAt">{{ item.message.sentAt | date: 'HH:mm' }}</time>
       </li>
     }
   }
 </ol>
 
-<p class="composer-note">Replying from Hatch is coming next. For now, chats are read-only.</p>
+<hatch-composer [windowClosesAt]="conversation().replyWindowClosesAt" [now]="now()" (reply)="reply.emit($event)" />

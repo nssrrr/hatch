@@ -74,4 +74,8 @@ public class WhatsAppAccount {
     Instant getConnectedAt() {
         return connectedAt;
     }
+
+    String getAccessTokenEncrypted() {
+        return accessTokenEncrypted;
+    }
 }

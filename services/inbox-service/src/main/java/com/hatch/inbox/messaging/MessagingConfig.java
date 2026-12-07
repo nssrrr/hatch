@@ -1,6 +1,8 @@
 package com.hatch.inbox.messaging;
 
 import com.hatch.events.MessageReceived;
+import com.hatch.events.MessageSent;
+import com.hatch.events.MessageStatus;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Queue;
@@ -18,6 +20,10 @@ public class MessagingConfig {
     public static final String EVENTS_EXCHANGE = "hatch.events";
     public static final String MESSAGE_RECEIVED_QUEUE = "inbox-service.message.received";
     public static final String MESSAGE_RECEIVED_DEAD_LETTERS = MESSAGE_RECEIVED_QUEUE + ".dlq";
+    public static final String MESSAGE_SENT_QUEUE = "inbox-service.message.sent";
+    public static final String MESSAGE_SENT_DEAD_LETTERS = MESSAGE_SENT_QUEUE + ".dlq";
+    public static final String MESSAGE_STATUS_QUEUE = "inbox-service.message.status";
+    public static final String MESSAGE_STATUS_DEAD_LETTERS = MESSAGE_STATUS_QUEUE + ".dlq";
 
     // Every service declares the shared exchange. Declaring is idempotent, so it doesn't matter which service starts first.
     @Bean
@@ -40,6 +46,36 @@ public class MessagingConfig {
     @Bean
     Binding messageReceivedBinding() {
         return BindingBuilder.bind(messageReceivedQueue()).to(eventsExchange()).with(MessageReceived.ROUTING_KEY);
+    }
+
+    @Bean
+    Queue messageSentQueue() {
+        return QueueBuilder.durable(MESSAGE_SENT_QUEUE).deadLetterExchange("").deadLetterRoutingKey(MESSAGE_SENT_DEAD_LETTERS).build();
+    }
+
+    @Bean
+    Queue messageSentDeadLetters() {
+        return QueueBuilder.durable(MESSAGE_SENT_DEAD_LETTERS).build();
+    }
+
+    @Bean
+    Binding messageSentBinding() {
+        return BindingBuilder.bind(messageSentQueue()).to(eventsExchange()).with(MessageSent.ROUTING_KEY);
+    }
+
+    @Bean
+    Queue messageStatusQueue() {
+        return QueueBuilder.durable(MESSAGE_STATUS_QUEUE).deadLetterExchange("").deadLetterRoutingKey(MESSAGE_STATUS_DEAD_LETTERS).build();
+    }
+
+    @Bean
+    Queue messageStatusDeadLetters() {
+        return QueueBuilder.durable(MESSAGE_STATUS_DEAD_LETTERS).build();
+    }
+
+    @Bean
+    Binding messageStatusBinding() {
+        return BindingBuilder.bind(messageStatusQueue()).to(eventsExchange()).with(MessageStatus.ROUTING_KEY);
     }
 
     // Events travel as JSON, so any service can read them without sharing Java serialisation

@@ -6,6 +6,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.TenantId;
@@ -14,6 +15,8 @@ import org.hibernate.annotations.TenantId;
 @Entity
 @Table(name = "conversations")
 class Conversation {
+
+    static final Duration REPLY_WINDOW = Duration.ofHours(24);
 
     @Id
     private UUID id;
@@ -48,6 +51,22 @@ class Conversation {
         this.lastIncomingAt = later(lastIncomingAt, sentAt);
     }
 
+    void replied(Instant sentAt) {
+        this.lastMessageAt = later(lastMessageAt, sentAt);
+    }
+
+    // WhatsApp only allows free-form replies within 24 hours of the customer's last message. Null if they never wrote.
+    Instant replyWindowClosesAt() {
+        if (lastIncomingAt == null) return null;
+        return lastIncomingAt.plus(REPLY_WINDOW);
+    }
+
+    boolean isOpenForRepliesAt(Instant now) {
+        Instant closesAt = replyWindowClosesAt();
+        if (closesAt == null) return false;
+        return now.isBefore(closesAt);
+    }
+
     private static Instant later(Instant current, Instant candidate) {
         if (current == null) return candidate;
         return candidate.isAfter(current) ? candidate : current;
@@ -55,6 +74,10 @@ class Conversation {
 
     UUID getId() {
         return id;
+    }
+
+    UUID getWorkspaceId() {
+        return workspaceId;
     }
 
     Contact getContact() {

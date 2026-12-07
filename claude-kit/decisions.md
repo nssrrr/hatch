@@ -195,3 +195,35 @@ Format for a new entry:
 - A chat orders its messages by `sent_at` (Meta's timestamp), then `stored_at` (when inbox-service stored the message, to the microsecond). The inbox list orders conversations by their newest message, the same way.
 - Why: Meta's timestamps are whole seconds, so two quick messages share a `sent_at` (seen on staging in 004 slice 3). Arrival order is the best tiebreaker we have. `sent_at` still comes first, so a message Meta delivers late still lands where it was sent.
 - Considered: arrival time alone (wrong when Meta delivers out of order); the row's UUID (random, so the order would be too); a database sequence (works, but `stored_at` also says when a message reached us, which helps when debugging delays).
+
+## 2026-12-06: A reply is sent once: the browser picks its ID, and each step dedupes on it
+
+- The browser gives each reply a UUID (`crypto.randomUUID()`) before posting it. inbox-service stores the reply under that ID, and a request with an ID it already has returns the stored reply instead of sending again. The connector records each message ID it sent (`sent_messages`) and skips a `message.send` it has seen.
+- Why: double clicks, retried requests and RabbitMQ redeliveries all happen, and a customer must never get the same reply twice.
+- Known limit: WhatsApp's API has no idempotency key. If the connector's commit fails after Meta accepted a message, the retry sends it again. That needs a database failure in a window of milliseconds, so we accept it.
+- Considered: a server-made ID (a retried POST can't tell it's a retry); an outbox table for `message.send` (more machinery than one publish inside the request's transaction warrants at this size).
+
+## 2026-12-06: Meta's refusals end a reply as failed; only our own failures are retried by the listener
+
+- A 4xx from Meta becomes `message.status` FAILED with Meta's own reason, straight away. No answer or a 5xx is retried in the connector, 3 tries a second and then two seconds apart (Spring Framework 7's own `RetryTemplate`, no new dependency), then FAILED with "WhatsApp couldn't be reached…". Listener retry and the dead-letter queue are only for our own failures: database, RabbitMQ, a number not connected in the workspace.
+- Statuses only move forward (sending, sent, delivered, read). FAILED is final, and is ignored once a reply was delivered or read.
+- Why: a refused message would only be refused again, and an agent needs to see why at once. A failed reply stays failed; sending it again is a new message, which the agent decides.
+- Considered: listener retry for everything (4xx retried for nothing, and the bubble stuck on "sending" when it gave up).
+
+## 2026-12-06: Status webhooks for a message Hatch didn't send are dropped with a 200
+
+- The connector maps a status's `wamid` to our message through `sent_messages`. A `wamid` it doesn't know is logged and dropped, and Meta gets its 200.
+- Why: such a status is almost always for a message sent from the same number outside Hatch. In theory it could be ours, overtaking the commit that stored its `wamid`, but Meta reports statuses seconds after a send and our commit follows Meta's answer within milliseconds. Losing that race costs one tick.
+- Considered: answering 500 so Meta retries (Meta would retry for days for every message sent outside Hatch); holding unknown statuses for a while (a table and a sweeper for one tick).
+
+## 2026-12-07: The connector keeps its own 24-hour window per customer
+
+- `customer_windows` records when each customer last wrote to each number, moved forward with every incoming message. A free-form message outside the window ends as `message.status` FAILED with a clear reason and never reaches Meta. The inbox checks the same rule first, so agents see it before sending.
+- Why: the connector is the one place every message goes through. Bots (milestone 4) will send through `message.send` without the inbox, so the inbox's check alone wouldn't cover them. Meta would refuse too, but later and with an error code.
+- It goes through `@TenantId` like everything else, not a native upsert that would set `workspace_id` by hand.
+
+## 2026-12-07: The inbox socket pushes conversation IDs only, and accepts any origin
+
+- `/ws/inbox` only ever sends `{"conversationId": "…"}`. The browser reloads that conversation over REST, where the token and the workspace membership are checked again. A socket that outlives its user's token or membership leaks nothing.
+- inbox-service accepts the handshake from any origin. The gateway rewrites `Host`, so Spring's same-origin check would refuse every browser. What stops another site from opening a signed-in socket is the gateway's session cookie, `SameSite=Lax` (checked on staging), which browsers don't send on a cross-site WebSocket. The gateway also checks the user belongs to the workspace in `?workspace=`.
+- Considered: STOMP topics (a protocol and a frontend library for one kind of hint); server-sent events (the gateway, Caddy and the dev proxy were already set up for WebSocket); pushing whole messages (two ways to get the same data, and content reaching a socket that has lost access); an allowed-origin setting per environment (one more value to keep in step with Caddy, for no gain while the cookie does the job).

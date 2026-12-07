@@ -60,10 +60,17 @@ class ConversationApiTests {
     }
 
     @Test
-    void showsTheContactsProfileName() throws Exception {
+    void showsWhoWroteAndToWhichNumber() throws Exception {
         UUID ours = UUID.randomUUID();
         store(ours, textFrom(SAM, "Hi", NOON));
         listConversations(ours).andExpect(jsonPath("$[0].contactName").value("Sam")).andExpect(jsonPath("$[0].phoneNumberId").value(PHONE_NUMBER_ID));
+    }
+
+    @Test
+    void saysWhenTheReplyWindowCloses() throws Exception {
+        UUID ours = UUID.randomUUID();
+        store(ours, textFrom(SAM, "Hi", NOON));
+        listConversations(ours).andExpect(jsonPath("$[0].replyWindowClosesAt").value("2026-12-07T12:00:00Z"));
     }
 
     @Test
@@ -108,8 +115,10 @@ class ConversationApiTests {
         mockMvc.perform(get("/api/inbox/conversations")).andExpect(status().isUnauthorized());
     }
 
+    // Like MessageReceivedListener: the event's own workspace, which also says whose browsers to tell
     private void store(UUID workspaceId, MessageReceived event) {
-        WorkspaceScope.run(workspaceId, () -> incomingMessages.store(event));
+        MessageReceived inWorkspace = new MessageReceived(event.eventId(), workspaceId, event.occurredAt(), event.wamid(), event.phoneNumberId(), event.contactWaId(), event.contactName(), event.type(), event.text(), event.sentAt());
+        WorkspaceScope.run(workspaceId, () -> incomingMessages.store(inWorkspace));
     }
 
     private ResultActions listConversations(UUID workspaceId) throws Exception {

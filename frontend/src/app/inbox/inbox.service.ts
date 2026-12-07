@@ -1,14 +1,16 @@
-import { httpResource, HttpResourceRef } from '@angular/common/http';
+import { HttpClient, httpResource, HttpResourceRef } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
 import { WORKSPACE_HEADER } from '../workspace/workspace.interceptor';
 import { WorkspaceService } from '../workspace/workspace.service';
-import { Conversation, InboxMessage } from './inbox.models';
+import { Conversation, InboxMessage, ReplyRequest } from './inbox.models';
 
 const CONVERSATIONS_URL = '/api/inbox/conversations';
 
-// Call these from a component's constructor or field. The workspace is part of each request, so switching workspace reloads.
+// Call the resources from a component's constructor or field. The workspace is part of each request, so switching workspace reloads.
 @Injectable({ providedIn: 'root' })
 export class InboxService {
+  private readonly http = inject(HttpClient);
   private readonly workspace = inject(WorkspaceService);
 
   conversations(): HttpResourceRef<Conversation[]> {
@@ -19,6 +21,10 @@ export class InboxService {
   // object would restart the request every time
   messages(conversationId: () => string | undefined): HttpResourceRef<InboxMessage[]> {
     return httpResource<InboxMessage[]>(() => this.messagesRequest(conversationId()), { defaultValue: [] });
+  }
+
+  reply(conversationId: string, reply: ReplyRequest): Observable<InboxMessage> {
+    return this.http.post<InboxMessage>(`${CONVERSATIONS_URL}/${conversationId}/messages`, reply);
   }
 
   private messagesRequest(conversationId: string | undefined) {

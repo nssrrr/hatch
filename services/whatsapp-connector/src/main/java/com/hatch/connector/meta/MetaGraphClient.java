@@ -1,7 +1,11 @@
 package com.hatch.connector.meta;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.List;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
@@ -13,12 +17,23 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class MetaGraphClient {
 
+    // Meta answers in well under a second. Without limits, a call that hangs would hold a listener thread for good.
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
+
     private final RestClient graph;
 
     MetaGraphClient(MetaProperties meta, JsonMapper jsonMapper) {
-        RestClient.Builder builder = RestClient.builder().baseUrl(meta.graphUrl() + "/" + meta.graphApiVersion());
+        RestClient.Builder builder = RestClient.builder().baseUrl(meta.graphUrl() + "/" + meta.graphApiVersion()).requestFactory(withTimeouts());
         builder.configureMessageConverters((converters) -> converters.withJsonConverter(new JacksonJsonHttpMessageConverter(jsonMapper)));
         this.graph = builder.build();
+    }
+
+    // The JDK's HttpClient, as RestClient picks by default, with timeouts added
+    private static JdkClientHttpRequestFactory withTimeouts() {
+        JdkClientHttpRequestFactory requests = new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
+        requests.setReadTimeout(READ_TIMEOUT);
+        return requests;
     }
 
     // Looking the number up in the business account's own list proves all three details belong together: the token can
@@ -37,6 +52,14 @@ public class MetaGraphClient {
         RestClient.RequestHeadersSpec<?> request = graph.post().uri("/{wabaId}/subscribed_apps", wabaId);
         Success result = send(request, accessToken, Success.class);
         if (!result.success()) throw new MetaRejectedException("Meta didn't subscribe Hatch to WhatsApp Business Account " + wabaId);
+    }
+
+    // Returns Meta's ID for the message (wamid), which its status webhooks refer to
+    public String sendText(String phoneNumberId, String to, String text, String accessToken) {
+        TextMessage message = new TextMessage("whatsapp", "individual", to, "text", new Text(text));
+        RestClient.RequestBodySpec request = graph.post().uri("/{phoneNumberId}/messages", phoneNumberId);
+        AcceptedMessages accepted = send(request.body(message), accessToken, AcceptedMessages.class);
+        return accepted.messages().getFirst().id();
     }
 
     private static <T> T send(RestClient.RequestHeadersSpec<?> request, String accessToken, Class<T> responseType) {
@@ -60,9 +83,21 @@ public class MetaGraphClient {
     private record Success(boolean success) {
     }
 
-    private record ErrorResponse(Error error) {
+    private record TextMessage(@JsonProperty("messaging_product") String messagingProduct, @JsonProperty("recipient_type") String recipientType, String to, String type, Text text) {
     }
 
-    private record Error(String message) {
+    private record Text(String body) {
+    }
+
+    private record AcceptedMessages(List<AcceptedMessage> messages) {
+    }
+
+    private record AcceptedMessage(String id) {
+    }
+
+    private record ErrorResponse(MetaError error) {
+    }
+
+    private record MetaError(String message) {
     }
 }

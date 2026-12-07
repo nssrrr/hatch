@@ -3,7 +3,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal, WritableSignal } from '@angular/core';
 import { initialsOf } from '../auth/auth.models';
 import { Mascot } from '../shared/mascot/mascot';
-import { ConnectAccountRequest, ProblemDetail, WhatsAppAccount } from './whatsapp-account.models';
+import { ProblemDetail } from '../shared/problem-detail';
+import { ConnectAccountRequest, WhatsAppAccount } from './whatsapp-account.models';
 import { WhatsAppAccountsService } from './whatsapp-accounts.service';
 
 const META_ID = /^\d+$/;
@@ -31,7 +32,7 @@ export class SettingsPage {
   // The form is the empty state: it shows by itself once we know no number is connected
   protected readonly showForm = computed(() => this.accounts.status() === 'resolved' && (this.formOpened() || !this.hasNumbers()));
   protected readonly showConnectAnother = computed(() => this.hasNumbers() && !this.showForm());
-  protected readonly idsTyped = computed(() => this.phoneNumberId().trim() !== '' && this.wabaId().trim() !== '');
+  private readonly idsTyped = computed(() => this.phoneNumberId().trim() !== '' && this.wabaId().trim() !== '');
   protected readonly showIdsHint = computed(() => typedButWrong(this.phoneNumberId()) || typedButWrong(this.wabaId()));
   protected readonly canConnect = computed(() => this.idsTyped() && !this.showIdsHint() && this.accessToken().trim() !== '' && !this.connecting());
   protected readonly connectLabel = computed(() => (this.connecting() ? 'Checking with Meta…' : 'Connect number'));

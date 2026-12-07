@@ -20,13 +20,17 @@ import reactor.core.publisher.Mono;
 // The SPA sends the current workspace as X-Workspace-Id. On calls that reach a service, the gateway checks the signed-in
 // user belongs to it (403 if not, 400 if it isn't a workspace ID). Everywhere else the header is removed, so a service
 // can trust any X-Workspace-Id it receives. See decisions.md, "The gateway checks workspace membership".
+// Browsers can't set headers on a WebSocket, so on /ws/** the SPA sends ?workspace= instead. It becomes the header before
+// the check, so services only ever see one way of passing it.
 @Component
 public class WorkspaceMembershipFilter implements WebFilter {
 
     public static final String WORKSPACE_HEADER = "X-Workspace-Id";
+    public static final String WORKSPACE_PARAMETER = "workspace";
 
     private static final List<PathPattern> WORKSPACE_SCOPED = patterns("/api/**", "/ws/**");
     private static final List<PathPattern> NOT_WORKSPACE_SCOPED = patterns("/api/me", "/api/status/**", "/api/auth/**");
+    private static final List<PathPattern> WEBSOCKETS = patterns("/ws/**");
 
     private final MembershipClient memberships;
     private final MembershipCache cache;
@@ -43,7 +47,8 @@ public class WorkspaceMembershipFilter implements WebFilter {
     }
 
     @Override
-    public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+    public Mono<Void> filter(ServerWebExchange original, WebFilterChain chain) {
+        ServerWebExchange exchange = withWebSocketWorkspaceAsHeader(original);
         String workspaceHeader = exchange.getRequest().getHeaders().getFirst(WORKSPACE_HEADER);
         if (workspaceHeader == null) return chain.filter(exchange);
         if (!isWorkspaceScoped(exchange)) return chain.filter(withoutWorkspaceHeader(exchange));
@@ -72,6 +77,17 @@ public class WorkspaceMembershipFilter implements WebFilter {
         PathContainer path = exchange.getRequest().getPath().pathWithinApplication();
         if (matchesAny(NOT_WORKSPACE_SCOPED, path)) return false;
         return matchesAny(WORKSPACE_SCOPED, path);
+    }
+
+    // A header the SPA did send wins over the parameter
+    private static ServerWebExchange withWebSocketWorkspaceAsHeader(ServerWebExchange exchange) {
+        ServerHttpRequest request = exchange.getRequest();
+        String workspace = request.getQueryParams().getFirst(WORKSPACE_PARAMETER);
+        if (workspace == null) return exchange;
+        if (request.getHeaders().getFirst(WORKSPACE_HEADER) != null) return exchange;
+        if (!matchesAny(WEBSOCKETS, request.getPath().pathWithinApplication())) return exchange;
+        ServerHttpRequest withHeader = request.mutate().header(WORKSPACE_HEADER, workspace).build();
+        return exchange.mutate().request(withHeader).build();
     }
 
     private static ServerWebExchange withoutWorkspaceHeader(ServerWebExchange exchange) {

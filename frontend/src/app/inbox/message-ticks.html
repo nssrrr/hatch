@@ -1,0 +1,18 @@
+<svg viewBox="0 0 24 16" focusable="false" aria-hidden="true">
+  @switch (status()) {
+    @case ('SENDING') {
+      <circle cx="12" cy="8" r="6" />
+      <path d="M12 5v3l2 1.5" />
+    }
+    @case ('SENT') {
+      <path d="m6 8.5 3.5 3.5L17 4.5" />
+    }
+    @case ('FAILED') {
+      <circle cx="12" cy="8" r="6.5" />
+      <path d="M12 4.8v3.8M12 11.2v.1" />
+    }
+    @default {
+      <path d="m2 8.5 3.5 3.5L13 4.5M10.5 11.5l.5.5L18.5 4.5" />
+    }
+  }
+</svg>

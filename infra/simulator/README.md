@@ -28,7 +28,14 @@ If something already uses 443, drop the `caddy` service and point the existing p
    bash ~/meta-simulator/app/infra/simulator/start.sh 92-204-167-137.sslip.io
    ```
 
-   Later updates: copy again, then run `start.sh` with no argument.
+   Later updates: copy again, then run `start.sh` with no argument. The build takes a few minutes, and a dropped SSH connection kills it halfway, so from the laptop run it detached and follow its log:
+
+   ```
+   ssh -i claude-kit/ssh/keys/ahmad-claude-hatch_ed25519.pem ahmad-claude-hatch@92.204.167.137 "nohup bash ~/meta-simulator/app/infra/simulator/start.sh > ~/meta-simulator/deploy.log 2>&1 < /dev/null &"
+   ssh -i claude-kit/ssh/keys/ahmad-claude-hatch_ed25519.pem ahmad-claude-hatch@92.204.167.137 "tail -f ~/meta-simulator/deploy.log"
+   ```
+
+   A restart forgets which businesses subscribed Hatch and the phone's messages (both are kept in memory). After an update, connect the number again in Hatch's Settings, or nothing from the simulator reaches Hatch. Like Meta, the simulator fails a reply to a customer who hasn't written in the last 24 hours (error 131047), and after a restart that's every customer until they write again.
 3. `start.sh` writes `~/meta-simulator/.env` the first time: `SITE_ADDRESS`, a generated `SIMULATOR_PASSWORD` and `SIMULATOR_APP_SECRET`, and `SIMULATOR_WEBHOOK_URL` (staging's `/webhooks/meta`). Later runs keep them.
 4. Open `https://<address>` and sign in as `hatch` with `SIMULATOR_PASSWORD`.
 

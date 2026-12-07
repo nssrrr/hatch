@@ -14,8 +14,3 @@ export interface ConnectAccountRequest {
   wabaId: string;
   accessToken: string;
 }
-
-// Spring's ProblemDetail: the connector writes `detail` for the customer to read
-export interface ProblemDetail {
-  detail?: string;
-}

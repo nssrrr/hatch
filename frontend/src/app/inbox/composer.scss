@@ -1,0 +1,92 @@
+:host {
+  display: block;
+  border-top: 1px solid var(--line);
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 6px 16px 12px;
+}
+
+// How long WhatsApp still allows free-form replies
+.composer-window {
+  padding: 8px 20px 0;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+}
+
+.composer-closed {
+  margin: 12px 16px;
+  padding: 12px 16px;
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+}
+
+.composer-closed-title {
+  font-weight: 700;
+}
+
+.composer-closed-body {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+// Grows with what's typed, up to a few lines, then scrolls
+.composer-input {
+  flex: 1;
+  min-height: 44px;
+  max-height: 140px;
+  padding: 11px 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.4;
+  resize: none;
+  field-sizing: content;
+}
+
+.composer-input:focus {
+  border-color: var(--focus);
+  outline: none;
+}
+
+.composer-send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--yolk);
+  color: var(--on-yolk);
+  cursor: pointer;
+  transition: transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.composer-send:hover:not(:disabled) {
+  transform: scale(1.08);
+}
+
+.composer-send:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.composer-send:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.composer-send svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

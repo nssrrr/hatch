@@ -181,6 +181,14 @@ select, input {
   animation: pop 160ms ease-out;
 }
 
+.bubble.from-business {
+  align-self: flex-start;
+  border-radius: 18px 18px 18px 4px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+
 .bubble.bad { outline: 2px solid var(--bad); }
 .bubble-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .bubble-meta { display: block; margin-top: 2px; font-size: 11px; opacity: 0.8; text-align: right; }

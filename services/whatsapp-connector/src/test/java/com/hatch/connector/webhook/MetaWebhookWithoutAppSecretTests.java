@@ -17,8 +17,11 @@ import org.springframework.context.annotation.Import;
 @Import(TestcontainersConfiguration.class)
 class MetaWebhookWithoutAppSecretTests {
 
-    @LocalServerPort
-    private int port;
+    private final int port;
+
+    MetaWebhookWithoutAppSecretTests(@LocalServerPort int port) {
+        this.port = port;
+    }
 
     @Test
     void answersWithAServerErrorWhenTheAppSecretIsMissing() throws Exception {

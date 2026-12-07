@@ -1,5 +1,6 @@
 package com.hatch.gateway.workspace;
 
+import com.hatch.gateway.DnsConfig;
 import com.hatch.gateway.security.KeycloakClientConfig;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
@@ -10,10 +11,12 @@ import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.ReactiveOAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.stereotype.Component;
+import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
+import reactor.netty.http.client.HttpClient;
 
 // Asks platform-service whether the signed-in user belongs to a workspace, using the user's own access token
 @Component
@@ -24,7 +27,9 @@ public class MembershipClient {
 
     // Spring Boot 4 only provides a WebClient.Builder bean with its separate WebClient module, which the gateway doesn't need otherwise
     public MembershipClient(@Value("${hatch.services.platform}") String platformUrl, ReactiveOAuth2AuthorizedClientManager authorizedClients) {
-        this.platform = WebClient.builder().baseUrl(platformUrl).build();
+        ReactorClientHttpConnector connector = new ReactorClientHttpConnector(DnsConfig.withShortDnsCache(HttpClient.create()));
+        WebClient.Builder builder = WebClient.builder().clientConnector(connector);
+        this.platform = builder.baseUrl(platformUrl).build();
         this.authorizedClients = authorizedClients;
     }
 

@@ -4,6 +4,8 @@
 
 const POLL_MS = 2000;
 const COPIED_MS = 1200;
+const BUSINESS_TICKS = { ACCEPTED: '…', SENT: '✓ sent', DELIVERED: '✓✓ delivered', READ: '✓✓ read', FAILED: '⚠ failed' };
+const WINDOW_CLOSED = 'Failed: this customer hasn’t written to the business in the last 24 hours (Meta error 131047)';
 const page = { state: null, secretShown: false, drawn: {} };
 
 document.addEventListener('DOMContentLoaded', start);
@@ -28,6 +30,7 @@ async function refresh() {
   if (changed('businesses', page.state.businesses)) drawBusinesses();
   if (changed('deliveries', page.state.deliveries)) drawDeliveries();
   drawPhone();
+  readOpenChat();
 }
 
 // --- Meta side ---
@@ -120,7 +123,10 @@ function drawPhone() {
 // Everyone who has written to this business number, newest name per number, so switching customer is one click
 function customersOf(messages) {
   const byNumber = new Map();
-  for (const message of messages) byNumber.set(message.customer_wa_id, message.customer_name);
+  for (const message of messages) {
+    if (message.sender !== 'CUSTOMER') continue;
+    byNumber.set(message.customer_wa_id, message.customer_name);
+  }
   return [...byNumber].map(([number, name]) => ({ number, name }));
 }
 
@@ -141,9 +147,33 @@ function switchCustomer(customer) {
   drawPhone();
 }
 
+// The customer's own messages sit on the right with their webhook delivery; the business's replies on the left
 function bubbleOf(message) {
+  if (message.sender === 'BUSINESS') return businessBubbleOf(message);
   const delivery = page.state.deliveries.find((item) => item.wamid === message.wamid);
-  return { text: message.text, time: timeOf(message.sent_at), tick: tickOf(delivery), outcome: delivery ? outcomeOf(delivery) : '', detail: delivery ? delivery.result : 'No delivery recorded' };
+  return { side: 'from-customer', text: message.text, time: timeOf(message.sent_at), tick: tickOf(delivery), outcome: delivery ? outcomeOf(delivery) : '', detail: delivery ? delivery.result : 'No delivery recorded' };
+}
+
+// A reply shows what Meta reports to the business about it, with status webhooks
+function businessBubbleOf(message) {
+  const failed = message.status === 'FAILED';
+  const detail = failed ? WINDOW_CLOSED : 'Sent by the business through the Graph API';
+  return { side: 'from-business', text: message.text, time: timeOf(message.sent_at), tick: BUSINESS_TICKS[message.status], outcome: failed ? 'bad' : '', detail };
+}
+
+// WhatsApp marks a chat read while it's on screen, and Meta then tells the business. A failed call is tried again on
+// the next poll.
+function readOpenChat() {
+  if (document.visibilityState !== 'visible') return;
+  const chat = { phone_number_id: byId('business-select').value, customer_wa_id: digitsOf(byId('customer-number').value) };
+  const unread = page.state.messages.filter((message) => message.phone_number_id === chat.phone_number_id && message.customer_wa_id === chat.customer_wa_id && message.status === 'DELIVERED');
+  if (unread.length === 0) return;
+  fetch('sim/api/chats/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(chat) }).then(warnIfRefused).catch((error) => console.warn('Couldn’t mark the chat read; trying again on the next poll.', error));
+}
+
+function warnIfRefused(response) {
+  if (response.ok) return;
+  console.warn(`Marking the chat read was refused with ${response.status}; trying again on the next poll.`);
 }
 
 function drawThread(bubbles) {
@@ -154,9 +184,9 @@ function drawThread(bubbles) {
 }
 
 function bubbleItem(bubble) {
-  const meta = element('span', 'bubble-meta', `${bubble.time} · ${bubble.tick}`);
+  const meta = element('span', 'bubble-meta', bubble.tick ? `${bubble.time} · ${bubble.tick}` : bubble.time);
   meta.title = bubble.detail;
-  const item = element('li', `bubble ${bubble.outcome}`);
+  const item = element('li', `bubble ${bubble.side} ${bubble.outcome}`);
   item.append(element('p', 'bubble-text', bubble.text), meta);
   return item;
 }

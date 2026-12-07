@@ -1,7 +1,7 @@
 <h1 class="page-title">Inbox</h1>
 
 @if (refreshFailed()) {
-  <p class="error" role="alert">Couldn’t refresh your chats. Hatch keeps trying every few seconds.</p>
+  <p class="error" role="alert">Couldn’t refresh your chats. Hatch tries again with the next update.</p>
 }
 
 @if (isEmpty()) {
@@ -18,7 +18,7 @@
     <ul class="conversations" aria-label="Chats">
       @for (conversation of conversationList(); track conversation.id) {
         <li>
-          <button class="conversation" type="button" [class.is-selected]="conversation.id === selected()?.id" [attr.aria-current]="conversation.id === selected()?.id" (click)="open(conversation)">
+          <button class="conversation" type="button" [class.is-selected]="isSelected(conversation)" [attr.aria-current]="isSelected(conversation)" (click)="open(conversation)">
             <hatch-contact-avatar [conversation]="conversation" />
             <span class="conversation-text">
               <span class="conversation-top">
@@ -34,7 +34,7 @@
 
     <section class="chat" aria-label="Chat">
       @if (selected(); as conversation) {
-        <hatch-chat-view [conversation]="conversation" [messages]="messageList()" (back)="close()" />
+        <hatch-chat-view [conversation]="conversation" [messages]="shownMessages()" [now]="now()" (back)="close()" (reply)="reply(conversation, $event)" />
       }
       @if (!selected()) {
         <div class="pick">
