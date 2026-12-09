@@ -1,0 +1,181 @@
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.page-title {
+  font-size: clamp(2rem, 4vw, 2.6rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.page-hint {
+  max-width: 60ch;
+  margin-top: 6px;
+  color: var(--ink-soft);
+}
+
+.button-primary {
+  padding: 11px 22px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--yolk);
+  color: var(--on-yolk);
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 150ms ease;
+}
+
+.button-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.button-primary:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.sync-summary,
+.error {
+  max-width: 720px;
+  margin-top: 20px;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  font-weight: 600;
+  animation: pop-in 300ms ease-out;
+}
+
+.sync-summary {
+  background: var(--robin-soft);
+  color: var(--robin);
+}
+
+.error {
+  background: var(--ember-soft);
+  color: var(--ember);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: clamp(32px, 10vh, 96px);
+  text-align: center;
+}
+
+.empty-art {
+  width: 120px;
+}
+
+.empty-heading {
+  margin-top: 20px;
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.empty-body {
+  max-width: 42ch;
+  margin-top: 8px;
+  color: var(--ink-soft);
+  font-size: 1.05rem;
+}
+
+.empty-link {
+  margin-top: 20px;
+  padding: 11px 22px;
+  border-radius: var(--radius-pill);
+  background: var(--yolk);
+  color: var(--on-yolk);
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform 150ms ease;
+}
+
+.empty-link:hover {
+  transform: translateY(-2px);
+}
+
+.templates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.template-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  animation: pop-in 300ms ease-out;
+}
+
+.template-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.template-name {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.template-meta {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+// Shaped like a chat bubble: it's the message the customer will get
+.template-body {
+  margin-top: 4px;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  border-top-left-radius: 4px;
+  background: var(--mist);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pill {
+  flex: none;
+  padding: 3px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.pill[data-tone='good'] {
+  background: var(--robin-soft);
+  color: var(--robin);
+}
+
+.pill[data-tone='waiting'] {
+  background: var(--yolk-soft);
+  color: var(--ink);
+}
+
+.pill[data-tone='bad'] {
+  background: var(--ember-soft);
+  color: var(--ember);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}

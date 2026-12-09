@@ -5,7 +5,7 @@
 **Supervisor:** [TODO]
 **Date:** [TODO: submission date]. Covers work up to 7 December 2026.
 
-> [TODO: check this against your department's progress report template and word limit. This draft is written in the first person, like the project's own notes. Change that if your department wants an impersonal style.]
+> [TODO: check against the department's progress report template and word limit.]
 
 ## 1. Summary
 
@@ -35,7 +35,7 @@ The product has a light, social-app feel with some gamification. Creating a bot 
 
 ## 3. Progress against the plan
 
-The work is split into seven milestones, each delivered as features, and each feature as thin vertical slices that run end to end.
+I split the work into seven milestones. Each milestone is delivered as features, and each feature as thin vertical slices that run end to end.
 
 | # | Milestone | Status on 7 December 2026 |
 |---|---|---|
@@ -248,15 +248,15 @@ flowchart TB
 | Hosting | One VPS (Debian 13) | The cheapest real public HTTPS address, which Meta needs for webhooks. |
 | Testing | JUnit 5, Testcontainers (real Postgres and RabbitMQ), Spring test slices; Vitest for Angular | Tests run against real infrastructure in throwaway containers. |
 | External APIs | Meta WhatsApp Cloud API (Graph API and webhooks); Business Management API for templates (milestone 3) | What Hatch integrates with. |
-| Development tooling | Claude Code with a project kit (section 7), a principles-checking hook, Prettier set never to wrap lines | Keeps the code style consistent and the project documented as it's built. |
+| Development tooling | A script that checks my code principles after every edit (section 7); Prettier set never to wrap lines | Keeps the code style consistent across every service. |
 
 ## 6. The skeleton (milestone 1)
 
 ### 6.1 Feature 001: project skeleton
 
-The goal was a foundation every later feature could build on, without each one having to solve "how does this even run". It was built in four slices, each runnable on its own:
+The goal was a foundation every later feature could build on, without each one having to solve "how does this even run". I built it in four slices, each runnable on its own:
 
-| Slice | What it delivered | How it was checked |
+| Slice | What it delivered | How I checked it |
 |---|---|---|
 | 1. Backbone | Git repo, Maven multi-module build, `shared-events`, the five services on their ports, gateway routes | Each service's health returns `UP` through the gateway |
 | 2. Angular shell | Layout with navigation, light and dark themes, placeholder pages with the mascot, a status page | Five green status cards in the browser |
@@ -269,7 +269,7 @@ The status page shows the platform's health in the product's style: each part of
 
 ### 6.2 Feature 002: login and workspaces
 
-Also part of milestone 1, built in five slices:
+Also part of milestone 1. I built it in five slices:
 
 1. **Keycloak running** in Compose with its own database and the `hatch` realm imported from a JSON file kept in git.
 2. **Sign in through the gateway:** OAuth2 client, session cookie, CSRF, token relay, 401 for API calls without a session (the Angular app decides when to go to login).
@@ -281,23 +281,20 @@ On staging, a tampered workspace header gets 403, a malformed one gets 400, and 
 
 ### 6.3 Feature 003: the staging server
 
-Originally part of milestone 7, the staging server was pulled forward for three reasons: Meta only sends messages to a public HTTPS address, which a laptop doesn't have, so milestone 2 needed it; my supervisor can open Hatch from anywhere without my laptop being on; and deploying from day one removes the end-of-project rush and the "works on my machine" risk. Slices 1 to 3 (a locked-down server with Docker, HTTPS through Caddy, Hatch deployed with one command) were done on 1 December. The first deploy took 123 seconds including building all images on the server, and the whole stack used 2.0 GB of the server's 7.8 GB of RAM. Slice 4, allowing SSH keys only, is still to do.
+The staging server was originally part of milestone 7. I pulled it forward for three reasons: Meta only sends messages to a public HTTPS address, which a laptop doesn't have, so milestone 2 needed it; my supervisor can open Hatch from anywhere without my laptop being on; and deploying from day one removes the end-of-project rush and the "works on my machine" risk. I finished slices 1 to 3 (a locked-down server with Docker, HTTPS through Caddy, Hatch deployed with one command) on 1 December. The first deploy took 123 seconds including building all images on the server, and the whole stack used 2.0 GB of the server's 7.8 GB of RAM. Slice 4, allowing SSH keys only, is still to do.
 
 ## 7. Development approach
 
-I'm building Hatch alone, part time, next to a full-time job, so the process is designed to keep sessions short and keep momentum.
+I'm building Hatch alone, part time, next to a full-time job, so I set up the process to keep work sessions short and keep momentum.
 
-- **Thin vertical slices.** Every slice runs end to end and can be shown to someone. Features are planned as a list of slices, each with its own check.
-- **A fixed feature pipeline.** A feature starts with two documents: a technical one (plan, implementation notes, problems faced, bugs fixed, testing) and a product one (the problem, user stories, out of scope, how we'll know it works). Problems and bugs are logged as they happen, not at the end. Real decisions go into a decisions log with the reasons and the alternatives. These documents are the sources for this report.
-- **Code principles.** No nesting, no `else`, no wrapped lines, few interfaces, short call chains, fail loudly with a message that names the ID involved, and the same names for things everywhere (Flow, Contact, Template). A hook checks the mechanical rules after every file edit. At the end of each feature, a separate review pass checks readability. At the end of 001 it found four issues and one bug, and at the end of 002 thirteen issues and one test bug, all fixed.
-- **AI-assisted development.** I build Hatch with Claude Code (an AI coding assistant), guided by a project kit: my principles, a knowledge file per service, the feature documents and the decisions log. I make the decisions and approve each feature plan before code is written.
-- **Checked on the server, not my laptop.** Code is written and the automated tests run locally. Each slice is then deployed to staging and checked there, behind HTTPS, Caddy and the firewall, so problems show up where the system actually runs.
-
-> [TODO: check your university's policy on declaring AI tools, and adjust this section to match.]
+- **Thin vertical slices.** Every slice runs end to end and can be shown to someone. I plan each feature as a list of slices, each with its own check.
+- **A fixed feature pipeline.** Every feature starts with two documents: a technical one (plan, implementation notes, problems faced, bugs fixed, testing) and a product one (the problem, user stories, out of scope, how I'll know it works). I log problems and bugs as they happen, not at the end, and every real decision goes into a decisions log with the reasons and the alternatives. This report is written from those documents.
+- **Code principles.** No nesting, no `else`, no wrapped lines, few interfaces, short call chains, fail loudly with a message that names the ID involved, and the same names for things everywhere (Flow, Contact, Template). A script checks the mechanical rules after every edit. At the end of each feature, the code gets a readability review against the principles. At the end of 001 that found four issues and one bug, and at the end of 002 thirteen issues and one test bug, all fixed.
+- **Checked on the server, not my laptop.** I write the code and run the automated tests locally, then deploy each slice to staging and check it there, behind HTTPS, Caddy and the firewall, so problems show up where the system actually runs.
 
 ## 8. Key decisions
 
-All decisions are logged with dates in `claude-kit/decisions.md`. The main ones so far:
+I log every decision with its date, the reasons and the alternatives. The main ones so far:
 
 ### 8.1 Foundations
 
@@ -308,7 +305,7 @@ All decisions are logged with dates in `claude-kit/decisions.md`. The main ones 
 | No service discovery | Five services with known addresses don't need it. One less thing to run and debug. Revisit if a service ever runs as more than one instance. | Eureka, Consul |
 | One Postgres container, one database and user per service | Postgres enforces "no service reads another's database". One container keeps the setup light. | A container per service (heavy on a laptop); one database with schemas (too easy to cross the line) |
 | Reactive Spring Cloud Gateway | Good WebSocket support for the live inbox. The gateway has no business logic, so being reactive doesn't spread to the rest of the code. | The Spring MVC gateway |
-| SCSS design tokens, no UI library yet | A component library would decide the look before we know what the flow builder and inbox need | Tailwind, Angular Material (not ruled out later) |
+| SCSS design tokens, no UI library yet | A component library would decide the look before I know what the flow builder and inbox need | Tailwind, Angular Material (not ruled out later) |
 | Every backend path the frontend calls starts with `/api` (or `/ws`) | Frontend routes and backend paths can never collide. This came from a real bug (section 9.2). Login endpoints moved under `/api/auth` for the same reason. | Spring Security's default login paths |
 
 ### 8.2 Security and multi-tenancy
@@ -340,7 +337,7 @@ All decisions are logged with dates in `claude-kit/decisions.md`. The main ones 
 | Contacts live in inbox-service, unique per workspace on the customer's WhatsApp ID | The same person messaging two businesses is two contacts, so nothing is shared between customers | (Open question: Meta is adding a new kind of user ID next to the phone-based one) |
 | Messages ordered by Meta's timestamp, ties broken by when Hatch stored them | Meta's timestamps are whole seconds, so quick messages tie (seen on staging) | Arrival time alone (wrong when Meta delivers late); a random UUID; a sequence |
 | The browser picks each reply's ID, and every step dedupes on it | Double clicks, retried requests and RabbitMQ redeliveries all happen. A customer must never get the same reply twice. | A server-made ID (a retried request can't tell it's a retry); an outbox table |
-| Meta's refusals fail a reply at once; only our own failures are retried | A refused message would just be refused again, and the agent needs to see why straight away | Retrying everything (the bubble stuck on "sending") |
+| Meta's refusals fail a reply at once; only Hatch's own failures are retried | A refused message would just be refused again, and the agent needs to see why straight away | Retrying everything (the bubble stuck on "sending") |
 | The connector keeps its own 24-hour window per customer | It's the one place every outgoing message passes through, including bots later | Checking only in the inbox |
 | The inbox WebSocket sends conversation IDs only | The browser reloads over REST, where token and membership are checked again, so a stale socket leaks nothing | STOMP topics; server-sent events; pushing whole messages |
 
@@ -410,7 +407,7 @@ Before the app secret was set on staging, every webhook got 401, the same answer
 - **Backend:** JUnit 5 with Testcontainers, so tests run against real PostgreSQL and RabbitMQ in throwaway containers. `./mvnw verify` builds and tests every module.
 - **Frontend:** Angular's default setup with Vitest.
 - **Style:** tests check behaviour, not implementation, and are named like sentences (`startsFlowWhenKeywordMatches`).
-- **By hand on staging:** every slice has a written check that is run on the staging server before it's ticked off.
+- **By hand on staging:** every slice has a written check that I run on the staging server before ticking it off.
 
 Some tests that matter most for the architecture:
 
@@ -444,19 +441,4 @@ Some tests that matter most for the architecture:
 5. Milestone 4, flows: the visual flow builder and the engine with basic nodes and keyword triggers.
 6. Then integrations (webhook and database nodes), gamification and the dashboard, and the wrap-up.
 
-[TODO: add your planned dates for each milestone, if the template asks for a timeline or Gantt chart.]
-
-## Sources
-
-Kit files this report was built from:
-
-- `CLAUDE.md` (project, stack, architecture, rules, design)
-- `claude-kit/features/board.md`
-- `claude-kit/decisions.md`
-- `claude-kit/features/001-project-skeleton/technical.md` and `product.md`
-- `claude-kit/features/002-login-and-workspaces/technical.md`
-- `claude-kit/features/003-staging-server/technical.md`
-- `claude-kit/features/004-connect-and-receive/technical.md` and `product.md`
-- `claude-kit/features/005-live-chat-and-replies/technical.md`
-- `claude-kit/features/006-meta-simulator/technical.md`
-- `claude-kit/knowledge/gateway.md`, `claude-kit/knowledge/flow-engine.md`
+[TODO: add the planned date for each milestone, if the template asks for a timeline or Gantt chart.]

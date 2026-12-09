@@ -1,4 +1,4 @@
-# Caddy gets and renews the HTTPS certificates for both addresses by itself.
+# Caddy gets and renews the HTTPS certificates for every address by itself.
 
 # The app. API, WebSocket and webhook calls go to the gateway. Everything else is the Angular app.
 {$SITE_ADDRESS} {
@@ -29,4 +29,12 @@ auth.{$SITE_ADDRESS} {
 	handle {
 		reverse_proxy keycloak:8180
 	}
+}
+
+# The Meta simulator (infra/simulator), its own compose project on this server. Hatch reaches it through this public
+# address, as it would reach Meta. Until the simulator is started, this answers 502.
+# Its Graph API paths check bearer tokens; everything else asks for the page password.
+sim.{$SITE_ADDRESS} {
+	encode zstd gzip
+	reverse_proxy meta-simulator:8090
 }

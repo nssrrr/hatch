@@ -43,7 +43,8 @@ services:
     ports: !reset []
     restart: unless-stopped
 
-  # Serves the Angular build and forwards /api, /ws and /webhooks to the gateway
+  # Serves the Angular build and forwards /api, /ws and /webhooks to the gateway. Also serves the Meta simulator at
+  # sim.<address>, over the simulator network.
   caddy:
     build: ../frontend
     image: hatch/web
@@ -58,9 +59,18 @@ services:
       - ./staging/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
+    networks:
+      - default
+      - simulator
     depends_on:
       - gateway
 
 volumes:
   caddy-data:
   caddy-config:
+
+networks:
+  # Shared with the Meta simulator, which runs on this server as its own compose project (infra/simulator), so Hatch
+  # deploys never restart it. Only Caddy joins it from Hatch's side: the simulator can't reach Hatch's internals.
+  simulator:
+    name: hatch-simulator

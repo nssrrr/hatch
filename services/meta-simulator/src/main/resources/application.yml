@@ -20,14 +20,119 @@ simulator:
   webhook-url: ${SIMULATOR_WEBHOOK_URL:https://62-83-135-66.sslip.io/webhooks/meta}
   # Fixed, so they survive restarts: Hatch stores the phone number ID when a number is connected.
   # The tokens are fake and only open these pretend businesses.
+  # Templates mix every status and the component kinds Hatch has to show. Like Meta, a template that isn't rejected has
+  # rejected-reason NONE, and the same name in another language is a separate template with its own ID.
   businesses:
     - name: Sunny Side Bakery
       waba-id: "102030405060701"
       phone-number-id: "109876543210001"
       display-phone-number: "+1 555-010-0001"
       access-token: EAASIMsunnysidebakery0001
+      templates:
+        - id: "1240000000000101"
+          name: hello_world
+          language: en_US
+          status: APPROVED
+          category: UTILITY
+          rejected-reason: NONE
+          components:
+            - type: HEADER
+              format: TEXT
+              text: Hello World
+            - type: BODY
+              text: Welcome! This is a sample message from Sunny Side Bakery's WhatsApp number.
+            - type: FOOTER
+              text: Sent through the Meta simulator
+        - id: "1240000000000102"
+          name: order_ready
+          language: en_US
+          status: APPROVED
+          category: UTILITY
+          rejected-reason: NONE
+          components:
+            - type: HEADER
+              format: TEXT
+              text: Your order is ready
+            - type: BODY
+              text: "Hi {{1}}, your order {{2}} is ready for pickup at Sunny Side Bakery. See you soon!"
+              example:
+                body-text: [["Robin", "#1042"]]
+            - type: FOOTER
+              text: Reply STOP to stop these messages
+            - type: BUTTONS
+              buttons:
+                - type: QUICK_REPLY
+                  text: On my way
+                - type: QUICK_REPLY
+                  text: Need more time
+        - id: "1240000000000103"
+          name: order_ready
+          language: es
+          status: APPROVED
+          category: UTILITY
+          rejected-reason: NONE
+          components:
+            - type: BODY
+              text: "Hola {{1}}, tu pedido {{2}} está listo para recoger en Sunny Side Bakery. ¡Hasta pronto!"
+              example:
+                body-text: [["Robin", "#1042"]]
+        - id: "1240000000000104"
+          name: weekend_offer
+          language: en_US
+          status: PENDING
+          category: MARKETING
+          rejected-reason: NONE
+          components:
+            - type: HEADER
+              format: IMAGE
+              example:
+                header-handle: ["4::aW1hZ2UvanBlZw==:ARZsimulatorSourdough"]
+            - type: BODY
+              text: "This weekend only: {{1}} off every sourdough loaf. Show this message at the till."
+              example:
+                body-text: [["20%"]]
+            - type: BUTTONS
+              buttons:
+                - type: URL
+                  text: See the menu
+                  url: https://example.com/menu
+        - id: "1240000000000105"
+          name: free_bread
+          language: en_US
+          status: REJECTED
+          category: UTILITY
+          rejected-reason: PROMOTIONAL
+          components:
+            - type: BODY
+              text: Free bread for everyone who visits today!
     - name: Nest Fitness
       waba-id: "102030405060702"
       phone-number-id: "109876543210002"
       display-phone-number: "+1 555-010-0002"
       access-token: EAASIMnestfitness0002
+      templates:
+        - id: "1240000000000201"
+          name: hello_world
+          language: en_US
+          status: APPROVED
+          category: UTILITY
+          rejected-reason: NONE
+          components:
+            - type: BODY
+              text: Welcome! This is a sample message from Nest Fitness's WhatsApp number.
+        - id: "1240000000000202"
+          name: class_reminder
+          language: en_US
+          status: APPROVED
+          category: UTILITY
+          rejected-reason: NONE
+          components:
+            - type: BODY
+              text: "Hi {{1}}, your {{2}} class starts at {{3}}. See you there!"
+              example:
+                body-text: [["Sam", "Spin", "6 pm"]]
+            - type: BUTTONS
+              buttons:
+                - type: PHONE_NUMBER
+                  text: Call the gym
+                  phone-number: "15550100002"

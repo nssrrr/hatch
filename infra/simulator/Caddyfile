@@ -1,6 +1,0 @@
-# HTTPS for the Meta simulator. Caddy gets and renews the certificate by itself.
-# Everything goes to the simulator: its Graph API paths check bearer tokens, everything else asks for the page password.
-{$SITE_ADDRESS} {
-	encode zstd gzip
-	reverse_proxy meta-simulator:8090
-}

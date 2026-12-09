@@ -5,7 +5,7 @@
 **Supervisor:** [TODO]
 **Date:** [TODO: submission date]. Covers work up to 7 December 2026.
 
-> [TODO: check this against your department's progress report template and word limit.]
+> [TODO: check against the department's progress report template and word limit.]
 
 ## 1. Summary
 
@@ -16,7 +16,7 @@ So I built a **Meta simulator**: a small Spring Boot application that Hatch can'
 Status on 7 December 2026:
 
 - **Slice 1 is done (5 December):** two pretend businesses, the Graph API calls for connecting a number, signed message webhooks, and a password-protected page with a pretend phone. A message typed on the pretend phone reached Hatch's staging server end to end.
-- **It grew with feature 005 (6 and 7 December):** Hatch can now send replies to the pretend phone, and the simulator sends back "sent", "delivered" and "read" status webhooks, and enforces WhatsApp's 24-hour rule. Every slice of 005 was checked on staging with the simulator, without a real phone.
+- **It grew with feature 005 (6 and 7 December):** Hatch can now send replies to the pretend phone, and the simulator sends back "sent", "delivered" and "read" status webhooks, and enforces WhatsApp's 24-hour rule. I checked every slice of 005 on staging with the simulator, without a real phone.
 - **Slice 2 is still to do:** state that survives restarts, and Meta's awkward behaviour on demand (duplicates, retries, old messages).
 
 ## 2. Background: how Hatch talks to Meta
@@ -48,7 +48,7 @@ From the feature's product document:
 - As a developer, I want Meta's awkward behaviour (duplicates, retries, old messages) on a button, so that I can prove Hatch handles it.
 - As a presenter, I want a demo that works the same every time, whoever's phone is in the room.
 
-How we'll know it works:
+How I'll know it works:
 
 1. A message typed on the pretend phone shows up in Hatch within a few seconds, every time.
 2. Connecting a pretend number in Hatch works, and wrong details give the same kind of error real Meta gives.
@@ -224,7 +224,7 @@ It added three things:
 
 ## 7. Deployment on a shared server
 
-The simulator runs on its own server, a different one from Hatch's staging server, so that its webhooks reach Hatch over the internet like Meta's do. It is installed from `infra/simulator/`: a Compose file (the simulator plus Caddy, with only Caddy publishing ports), a Caddyfile and a `start.sh` script. The first time it runs, `start.sh` generates the page password and the app secret into a server-only `.env`, then builds and starts everything.
+The simulator runs on its own server, a different one from Hatch's staging server, so that its webhooks reach Hatch over the internet like Meta's do. I install it from `infra/simulator/`: a Compose file (the simulator plus Caddy, with only Caddy publishing ports), a Caddyfile and a `start.sh` script. The first time it runs, `start.sh` generates the page password and the app secret into a server-only `.env`, then builds and starts everything.
 
 The server I was given access to is **shared with other users**, so the simulator only ever touches its own folder and its own Compose project. It also turned out to be quite different from the staging server: Oracle Linux with rootless **Podman** instead of Docker, and no sudo. Each difference broke the install in its own way:
 
@@ -238,7 +238,7 @@ The server I was given access to is **shared with other users**, so the simulato
 
 `start.sh` uses Docker when it's there and `podman-compose` otherwise, so the same files work on both.
 
-**Switching staging to the simulator** (5 December): the simulator's app secret was copied server to server into staging's `.env`, and `META_GRAPH_URL` was pointed at the simulator. Meta's real secret stays in that file as a commented-out line, and the previous file was kept as a backup. To go back to Meta, those two values are restored and staging is redeployed.
+**Switching staging to the simulator** (5 December): I copied the simulator's app secret server to server into staging's `.env` and pointed `META_GRAPH_URL` at the simulator. Meta's real secret stays in that file as a commented-out line, and I kept the previous file as a backup. To go back to Meta, I restore those two values and redeploy staging.
 
 ## 8. Decisions
 
@@ -255,7 +255,7 @@ The simulator has one known limit that no design removes: **it only proves Hatch
 
 ### 9.1 A shared server with Podman and no sudo
 
-Covered in section 7. The server came without Docker or root access, and five differences between rootless Podman and Docker each broke the install. All five were solved without root, and without breaking the Docker-based staging server that shares the same Dockerfile.
+Covered in section 7. The server came without Docker or root access, and five differences between rootless Podman and Docker each broke the install. I solved all five without root, and without breaking the Docker-based staging server that shares the same Dockerfile.
 
 ### 9.2 A fresh Spring context in one test broke constructor injection
 
@@ -263,7 +263,7 @@ The "not subscribed" test asked Spring for a fresh application context, so no ea
 
 ### 9.3 Typing during a send merged two messages (bug)
 
-On the pretend phone, sending a message and typing the next one straight away sent "Hi! Do you have sourdAre you open late tonight?ough today?". The text box was only cleared once the simulator answered, so anything typed during the round trip landed in the old text. The box is now cleared as soon as the message is sent, like any chat app. If sending fails, the text goes back, unless something new is already being typed. The page has no automated tests, so this was checked by hand: two messages sent back to back give two separate bubbles, both delivered.
+On the pretend phone, sending a message and typing the next one straight away sent "Hi! Do you have sourdAre you open late tonight?ough today?". The text box was only cleared once the simulator answered, so anything typed during the round trip landed in the old text. The box is now cleared as soon as the message is sent, like any chat app. If sending fails, the text goes back, unless something new is already being typed. The page has no automated tests, so I checked this by hand: two messages sent back to back give two separate bubbles, both delivered.
 
 ### 9.4 A redeploy kept the old container (bug)
 
@@ -302,7 +302,7 @@ Totals: 21 tests at the end of slice 1, 24 after 005's first slice, 29 after its
 
 ### 10.3 Used to test feature 005 on staging
 
-Every slice of feature 005 was checked on staging with the simulator instead of a phone:
+I checked every slice of feature 005 on staging with the simulator instead of a phone:
 
 - **Replies (6 December):** a reply sent from the Hatch inbox appeared on the pretend phone about two seconds later.
 - **Ticks:** the simulator sent `sent` and `delivered` status webhooks one second apart, Hatch answered 200 to both, and the reply showed two ticks. Opening the chat on the pretend phone sent `read`, and the ticks turned to read. That check found a colour contrast bug in Hatch's read ticks.
@@ -334,14 +334,3 @@ Every slice of feature 005 was checked on staging with the simulator instead of 
 4. **A deploy script** for the simulator's server, like staging's, if deploying by hand gets old.
 
 A possible later idea: the same simulator could become a "try your bot before connecting a number" sandbox for Hatch's customers. It isn't part of this feature.
-
-## Sources
-
-Kit files this report was built from:
-
-- `claude-kit/features/006-meta-simulator/technical.md` and `product.md`
-- `claude-kit/knowledge/meta-simulator.md`
-- `claude-kit/decisions.md` (2026-12-05 entries)
-- `claude-kit/features/005-live-chat-and-replies/technical.md` (simulator changes, problems and staging checks)
-- `claude-kit/features/004-connect-and-receive/technical.md` (problems with Meta's setup)
-- `CLAUDE.md` (architecture and the simulator's place in it)

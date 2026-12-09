@@ -65,7 +65,7 @@ Agents reply to customers straight from Hatch's inbox. The answer goes out over 
 
 ## Demo
 
-Two minutes on staging, with the Meta simulator standing in for Meta and the customer's phone (staging points at it, see `infra/simulator/README.md`). Have two windows side by side: Hatch's Inbox (`https://62-83-135-66.sslip.io/inbox`, signed in, Sunny Side Bakery connected) and the simulator (`https://92-204-167-137.sslip.io`, user `hatch`). If the simulator was restarted since the last demo, connect the number again in Settings first: the simulator forgets subscriptions.
+Two minutes on staging, with the Meta simulator standing in for Meta and the customer's phone (staging points at it, see `infra/simulator/README.md`). Have two windows side by side: Hatch's Inbox (`https://62-83-135-66.sslip.io/inbox`, signed in, Sunny Side Bakery connected) and the simulator (`https://sim.62-83-135-66.sslip.io`, user `hatch`). If the simulator was restarted since the last demo, connect the number again in Settings first: the simulator forgets subscriptions.
 
 1. **Live in.** On the pretend phone, as Robin, write to Sunny Side Bakery: "Is the shop open tomorrow?". Within a second Robin's chat jumps to the top of Hatch's inbox. No refresh, no waiting.
 2. **The window.** Open Robin's chat. Above the reply box: "Reply window: 24 hours left".

@@ -66,7 +66,7 @@ Later:
 
 ## Demo
 
-Two minutes on staging, with the Meta simulator standing in for Meta and a customer's phone (staging points at it, see `infra/simulator/README.md`). Have two windows side by side: Hatch (`https://62-83-135-66.sslip.io`, signed in) and the simulator (`https://92-204-167-137.sslip.io`, user `hatch`).
+Two minutes on staging, with the Meta simulator standing in for Meta and a customer's phone (staging points at it, see `infra/simulator/README.md`). Have two windows side by side: Hatch (`https://62-83-135-66.sslip.io`, signed in) and the simulator (`https://sim.62-83-135-66.sslip.io`, user `hatch`).
 
 1. **Connect.** In Hatch, open Settings and choose "Connect another number" (or use the form a new workspace shows straight away). Copy Sunny Side Bakery's phone number ID, WhatsApp Business Account ID and access token from the simulator's page, then press "Connect number". The chick celebrates: "Your number is connected 🐣", and the number's card appears. Connecting it again only refreshes the token.
 2. **Show the safety net.** Change one digit of the token and connect: Hatch shows Meta's own reason ("Invalid OAuth access token") and nothing is saved.

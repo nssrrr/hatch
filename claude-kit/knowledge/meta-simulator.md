@@ -1,11 +1,11 @@
 # meta-simulator
 
-> **Status:** slice 1 (006) plus replies and status webhooks (005) deployed at `https://92-204-167-137.sslip.io`; slice 2 planned · **Base package:** `com.hatch.simulator` · **Port:** 8090 · **Database:** none
+> **Status:** slice 1 (006), replies and status webhooks (005), and template listing (007) deployed at `https://sim.62-83-135-66.sslip.io`, on the staging server; slice 2 planned · **Base package:** `com.hatch.simulator` · **Port:** 8090 · **Database:** none
 > Loaded automatically when working in `services/meta-simulator/`. Keep it short and true. Run `/sync-knowledge meta-simulator` if it drifts from the code.
 
 ## What it does
 
-Pretends to be Meta, so Hatch can be tested and demoed without real WhatsApp numbers or phones. It answers the Graph API calls the connector makes, and when someone types as a pretend customer on the pretend phone in its page, it sends Hatch a signed webhook exactly like Meta's. The business's replies land on the pretend phone, and their progress (sent, delivered, read, or failed outside the 24-hour window) goes back to Hatch as status webhooks. It is **not part of Hatch**: no Hatch code knows it exists. It runs on its own server, and staging uses it when `~/hatch/.env` points `META_GRAPH_URL` at it and `META_APP_SECRET` holds its app secret.
+Pretends to be Meta, so Hatch can be tested and demoed without real WhatsApp numbers or phones. It answers the Graph API calls the connector makes, and when someone types as a pretend customer on the pretend phone in its page, it sends Hatch a signed webhook exactly like Meta's. The business's replies land on the pretend phone, and their progress (sent, delivered, read, or failed outside the 24-hour window) goes back to Hatch as status webhooks. It is **not part of Hatch**: no Hatch code knows it exists. It runs on the staging server as its own compose project, behind staging's Caddy at its own HTTPS address. Staging uses it when `~/hatch/.env` points `META_GRAPH_URL` at it and `META_APP_SECRET` holds its app secret.
 
 ## What it owns
 
@@ -42,8 +42,11 @@ Pretends to be Meta, so Hatch can be tested and demoed without real WhatsApp num
 
 ## Gotchas
 
-- **Its server (`92.204.167.137`) is shared.** We only deploy and serve the simulator there, as `ahmad-claude-hatch` with rootless Podman. Other users run their own services: never stop, delete or change anything outside `~/meta-simulator/` and the `meta-simulator` compose project. Deploying is in `infra/simulator/README.md`.
-- Rootless Podman, not Docker, on that server: images named in full, `:z` on bind mounts (SELinux), `restart: always` (the only policy `podman-restart` brings back after a reboot), and `--force-recreate` (podman-compose doesn't recreate a container whose image changed). Port 80 is closed there; Caddy gets its certificate through 443.
+- **It lives on the staging server, but apart from Hatch:**
+  - It's its own compose project, with its code in `~/meta-simulator/app` and its secrets in `~/meta-simulator/.env`.
+  - It publishes no ports. Staging's Caddy reaches it over the `hatch-simulator` network, which staging's compose creates, so deploy Hatch before starting it the first time.
+  - Hatch deploys don't touch it. A Meta endpoint added for a feature needs its own simulator deploy (`infra/simulator/README.md`).
+- **It moved here on 2026-12-10** from a shared server (`92.204.167.137`), after another user's nginx took that server's ports 80 and 443 (decisions.md, 2026-12-10). Nothing of ours runs there now.
 - JSON is snake_case globally (`spring.jackson.property-naming-strategy`), because everything it speaks is Meta's format. The page's API is snake_case too.
 - The webhook's `metadata.display_phone_number` is digits only; the Graph API's `display_phone_number` is formatted (`+1 555-010-0001`). Meta does the same.
 - No CSRF tokens: the page's API only accepts JSON, which a cross-site page can't send without a CORS preflight, and none are allowed. Keep `consumes = APPLICATION_JSON_VALUE` on every page `POST`.

@@ -22,5 +22,6 @@
 | 004 | Connect a number and receive messages | 2. Live inbox | done | [technical](004-connect-and-receive/technical.md) · [product](004-connect-and-receive/product.md) |
 | 005 | Live chat and replies | 2. Live inbox | done | [technical](005-live-chat-and-replies/technical.md) · [product](005-live-chat-and-replies/product.md) |
 | 006 | Meta simulator | 2. Live inbox (tooling) | in progress | [technical](006-meta-simulator/technical.md) · [product](006-meta-simulator/product.md) |
+| 007 | Template sync | 3. Templates | in progress | [technical](007-template-sync/technical.md) · [product](007-template-sync/product.md) |
 
-005 completed milestone 2. Next: a feature for milestone 3 (template sync, then sending one from a closed chat).
+005 completed milestone 2. Milestone 3 is 007 (template sync), then 008 (send a template, which reopens a closed chat).

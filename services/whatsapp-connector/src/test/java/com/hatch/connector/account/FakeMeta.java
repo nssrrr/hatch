@@ -8,6 +8,7 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.StringJoiner;
@@ -35,6 +36,9 @@ public class FakeMeta {
     // Sending to this number, Meta is "down" (503)
     public static final String UNREACHABLE_RECIPIENT = "15550005030";
 
+    // Meta may answer fewer templates than the limit asks for; this one answers 2 a page, so paging is always exercised
+    private static final int TEMPLATES_PER_PAGE = 2;
+
     private static final JsonMapper JSON = new JsonMapper();
 
     private final HttpServer server;
@@ -42,6 +46,8 @@ public class FakeMeta {
     private final List<String> subscribedWabas = new CopyOnWriteArrayList<>();
     private final List<SentText> sentTexts = new CopyOnWriteArrayList<>();
     private final List<String> sendAttempts = new CopyOnWriteArrayList<>();
+    private final Map<String, List<String>> templatesByWaba = new ConcurrentHashMap<>();
+    private final List<String> expiredTokenWabas = new CopyOnWriteArrayList<>();
 
     // A text message Meta accepted, with the wamid it answered
     public record SentText(String phoneNumberId, String to, String text, String wamid) {
@@ -79,6 +85,22 @@ public class FakeMeta {
 
     List<String> subscribedWabas() {
         return subscribedWabas;
+    }
+
+    // The business account's templates from now on, each in Meta's JSON (see template(...))
+    public void setTemplates(String wabaId, List<String> templates) {
+        templatesByWaba.put(wabaId, List.copyOf(templates));
+    }
+
+    // From now on, Meta refuses the account's token when listing its templates, as it does once a token has expired
+    public void expireTokenOf(String wabaId) {
+        expiredTokenWabas.add(wabaId);
+    }
+
+    // One template as Meta's message_templates lists it: a header, a body with one variable, a footer and a button
+    public static String template(String id, String name, String status, String rejectedReason, String body) {
+        return """
+                {"name":"%s","components":[{"type":"HEADER","format":"TEXT","text":"Hello"},{"type":"BODY","text":"%s","example":{"body_text":[["Robin"]]}},{"type":"FOOTER","text":"Reply STOP to opt out"},{"type":"BUTTONS","buttons":[{"type":"QUICK_REPLY","text":"On my way"}]}],"language":"en_US","status":"%s","category":"UTILITY","rejected_reason":"%s","id":"%s"}""".formatted(name, body, status, rejectedReason, id);
     }
 
     public List<SentText> sentTexts() {
@@ -120,7 +142,35 @@ public class FakeMeta {
             respond(exchange, 200, "{\"success\":true}");
             return;
         }
+        if (path[3].equals("message_templates")) {
+            listTemplates(exchange, objectId);
+            return;
+        }
         respond(exchange, 200, phoneNumbers(numbers));
+    }
+
+    // The cursors are plain positions here; Meta's are opaque strings, which Hatch passes back as they are
+    private void listTemplates(HttpExchange exchange, String wabaId) throws IOException {
+        if (expiredTokenWabas.contains(wabaId)) {
+            respond(exchange, 401, "{\"error\":{\"message\":\"Error validating access token: Session has expired.\",\"type\":\"OAuthException\",\"code\":190,\"error_subcode\":463,\"fbtrace_id\":\"AbCdEf\"}}");
+            return;
+        }
+        List<String> templates = templatesByWaba.getOrDefault(wabaId, List.of());
+        int from = Integer.parseInt(queryOf(exchange).getOrDefault("after", "0"));
+        int to = Math.min(from + TEMPLATES_PER_PAGE, templates.size());
+        String next = to < templates.size() ? ",\"next\":\"" + url() + "/next-page\"" : "";
+        respond(exchange, 200, "{\"data\":[" + String.join(",", templates.subList(from, to)) + "],\"paging\":{\"cursors\":{\"before\":\"" + from + "\",\"after\":\"" + to + "\"}" + next + "}}");
+    }
+
+    private static Map<String, String> queryOf(HttpExchange exchange) {
+        Map<String, String> query = new HashMap<>();
+        String raw = exchange.getRequestURI().getQuery();
+        if (raw == null) return query;
+        for (String pair : raw.split("&")) {
+            String[] parts = pair.split("=", 2);
+            query.put(parts[0], parts.length > 1 ? parts[1] : "");
+        }
+        return query;
     }
 
     private void sendMessage(HttpExchange exchange, String phoneNumberId) throws IOException {

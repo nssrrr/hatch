@@ -228,3 +228,15 @@ Format for a new entry:
 - `/ws/inbox` only ever sends `{"conversationId": "…"}`. The browser reloads that conversation over REST, where the token and the workspace membership are checked again. A socket that outlives its user's token or membership leaks nothing.
 - inbox-service accepts the handshake from any origin. The gateway rewrites `Host`, so Spring's same-origin check would refuse every browser. What stops another site from opening a signed-in socket is the gateway's session cookie, `SameSite=Lax` (checked on staging), which browsers don't send on a cross-site WebSocket. The gateway also checks the user belongs to the workspace in `?workspace=`.
 - Considered: STOMP topics (a protocol and a frontend library for one kind of hint); server-sent events (the gateway, Caddy and the dev proxy were already set up for WebSocket); pushing whole messages (two ways to get the same data, and content reaching a socket that has lost access); an allowed-origin setting per environment (one more value to keep in step with Caddy, for no gain while the cookie does the job).
+
+## 2026-12-10: The Meta simulator moves to the staging server, as its own compose project
+
+- The simulator now runs on the staging server at `https://sim.62-83-135-66.sslip.io`. This replaces "on its own server" in the 2026-12-05 entry.
+- It's a compose project of its own (`meta-simulator`, code in `~/meta-simulator/app`), so Hatch deploys never restart it and its in-memory subscriptions and chats survive them.
+- Staging's Caddy serves it over a `hatch-simulator` network. Only Caddy joins that network from Hatch's side, so the simulator can't reach Hatch's database or RabbitMQ.
+- Hatch still reaches it the way it reaches Meta: the connector calls its public HTTPS address, and its webhooks come in through staging's public `/webhooks/meta`.
+- Why: on the shared server, another user's nginx took ports 80 and 443 in the seconds between our Caddy stopping and starting (007, Problems faced). We don't control that server and must not touch other users' services. We do control staging.
+- Considered:
+  - Another port on the shared server. Its firewall would need opening, and Caddy can't renew its certificate without 80 or 443.
+  - Asking the nginx owner to proxy our address. That depends on someone else, and their next change could break it again.
+- Cost: the simulator shares staging's memory (about 400 MB of the 8 GB). Its traffic to and from Hatch leaves and re-enters the same machine, so it no longer proves the connection between two different servers. Real Meta still does that, in each feature's one real check.

@@ -1,8 +1,10 @@
 package com.hatch.connector.meta;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -10,6 +12,7 @@ import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriBuilder;
 import tools.jackson.databind.json.JsonMapper;
 
 // Hatch's calls to Meta's Graph API. Every call uses the workspace's own access token. A 4xx means Meta refused the
@@ -20,6 +23,9 @@ public class MetaGraphClient {
     // Meta answers in well under a second. Without limits, a call that hangs would hold a listener thread for good.
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
+
+    private static final String TEMPLATE_FIELDS = "id,name,language,status,category,components,rejected_reason";
+    private static final int TEMPLATES_PER_PAGE = 100;
 
     private final RestClient graph;
 
@@ -62,6 +68,26 @@ public class MetaGraphClient {
         return accepted.messages().getFirst().id();
     }
 
+    // Every template of the business account, whatever its status, following Meta's paging. Meta can answer fewer than
+    // the limit on any page, so the only sign of the last one is that paging.next is missing.
+    public List<MetaTemplate> listTemplates(String wabaId, String accessToken) {
+        List<MetaTemplate> templates = new ArrayList<>();
+        String after = null;
+        do {
+            String cursor = after;
+            TemplatePage page = send(graph.get().uri((uri) -> templatesPage(uri, wabaId, cursor)), accessToken, TemplatePage.class);
+            templates.addAll(page.data());
+            after = page.nextCursor();
+        } while (after != null);
+        return templates;
+    }
+
+    private static URI templatesPage(UriBuilder uri, String wabaId, String after) {
+        uri.path("/{wabaId}/message_templates").queryParam("fields", TEMPLATE_FIELDS).queryParam("limit", TEMPLATES_PER_PAGE);
+        if (after != null) uri.queryParam("after", after);
+        return uri.build(wabaId);
+    }
+
     private static <T> T send(RestClient.RequestHeadersSpec<?> request, String accessToken, Class<T> responseType) {
         request.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken);
         try {
@@ -93,6 +119,24 @@ public class MetaGraphClient {
     }
 
     private record AcceptedMessage(String id) {
+    }
+
+    private record TemplatePage(List<MetaTemplate> data, Paging paging) {
+
+        TemplatePage {
+            data = data == null ? List.of() : data;
+        }
+
+        String nextCursor() {
+            if (paging == null || paging.next() == null) return null;
+            return paging.cursors().after();
+        }
+    }
+
+    private record Paging(Cursors cursors, String next) {
+    }
+
+    private record Cursors(String before, String after) {
     }
 
     private record ErrorResponse(MetaError error) {

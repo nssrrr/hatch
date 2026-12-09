@@ -1,0 +1,53 @@
+<div class="page-head">
+  <h1 class="page-title">Templates</h1>
+  @if (hasNumbers()) {
+    <button class="button-primary" type="button" [disabled]="syncing()" (click)="sync()">{{ syncLabel() }}</button>
+  }
+</div>
+<p class="page-hint">Your WhatsApp message templates, as Meta has them. Create and edit them in WhatsApp Manager, then sync them here.</p>
+
+@if (syncSummary(); as summary) {
+  <p class="sync-summary" role="status">{{ summary }}</p>
+}
+
+@if (syncError(); as error) {
+  <p class="error" role="alert">{{ error }}</p>
+}
+
+@if (loadFailed()) {
+  <p class="error" role="alert">Couldn’t load your templates. Try refreshing the page.</p>
+}
+
+@if (noNumber()) {
+  <section class="empty" aria-labelledby="empty-heading">
+    <hatch-mascot class="empty-art" pose="egg" />
+    <h2 id="empty-heading" class="empty-heading">Connect a number first</h2>
+    <p class="empty-body">Templates belong to your WhatsApp Business account. Connect one of its numbers and Hatch can sync them.</p>
+    <a class="empty-link" routerLink="/settings">Connect a number in Settings</a>
+  </section>
+}
+
+@if (noTemplates()) {
+  <section class="empty" aria-labelledby="empty-heading">
+    <hatch-mascot class="empty-art" />
+    <h2 id="empty-heading" class="empty-heading">No templates here yet</h2>
+    <p class="empty-body">Sync to bring in the templates of your WhatsApp Business account. New ones you create in WhatsApp Manager show up after the next sync.</p>
+  </section>
+}
+
+@if (templateList().length > 0) {
+  <ul class="templates" aria-label="Templates">
+    @for (template of templateList(); track template.id) {
+      <li class="template-card">
+        <div class="template-head">
+          <p class="template-name">{{ template.name }}</p>
+          <span class="pill" [attr.data-tone]="statusTone(template)">{{ statusLabel(template) }}</span>
+        </div>
+        <p class="template-meta">{{ template.language }} · {{ categoryLabel(template) }}</p>
+        @if (template.body) {
+          <p class="template-body">{{ template.body }}</p>
+        }
+      </li>
+    }
+  </ul>
+}

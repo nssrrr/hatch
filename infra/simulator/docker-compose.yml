@@ -1,9 +1,8 @@
-# The Meta simulator on its own server. Not part of Hatch: see claude-kit/knowledge/meta-simulator.md.
-# Don't run this by hand: infra/simulator/start.sh fills ~/meta-simulator/.env first, then runs it with Docker Compose,
-# or with podman-compose where there's no Docker (the simulator's server runs rootless Podman).
-# Only Caddy publishes ports. It gets the HTTPS certificate and forwards everything to the simulator.
-# Images are named in full and the Caddyfile mount is relabelled (z) for Podman with SELinux; Docker accepts both as they are.
-# "always" rather than "unless-stopped": after a reboot, rootless Podman only starts "always" containers again.
+# The Meta simulator on the staging server, next to Hatch but in a compose project of its own, so Hatch deploys never
+# restart it (it keeps subscriptions and chats in memory). Not part of Hatch: see claude-kit/knowledge/meta-simulator.md.
+# Don't run this by hand: infra/simulator/start.sh fills ~/meta-simulator/.env first.
+# It publishes no ports. Staging's Caddy serves it at sim.<staging address> over the hatch-simulator network, which
+# staging's compose creates, so Hatch has to be deployed first.
 name: meta-simulator
 
 services:
@@ -17,25 +16,11 @@ services:
       SIMULATOR_APP_SECRET: ${SIMULATOR_APP_SECRET:?start.sh generates it}
       SIMULATOR_PASSWORD: ${SIMULATOR_PASSWORD:?start.sh generates it}
       SIMULATOR_WEBHOOK_URL: ${SIMULATOR_WEBHOOK_URL:?start.sh sets it}
-    restart: always
+    restart: unless-stopped
     mem_limit: 384m
+    networks:
+      - hatch-simulator
 
-  caddy:
-    image: docker.io/library/caddy:2-alpine
-    restart: always
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in ~/meta-simulator/.env}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro,z
-      - caddy-data:/data
-      - caddy-config:/config
-    depends_on:
-      - meta-simulator
-
-volumes:
-  caddy-data:
-  caddy-config:
+networks:
+  hatch-simulator:
+    external: true

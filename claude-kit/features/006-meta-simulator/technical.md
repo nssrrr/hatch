@@ -121,7 +121,7 @@ Replies, status webhooks (sent, delivered, read, failed) and the 24-hour send ru
   - It polls `/sim/api/state` every 2 seconds and redraws a part only when its data changed, so open payloads and scroll positions survive.
 - **Seeded businesses:** Sunny Side Bakery (WABA `102030405060701`, number ID `109876543210001`, `+1 555-010-0001`) and Nest Fitness (`102030405060702`, `109876543210002`, `+1 555-010-0002`).
 - **Hatch:** the connector's `graph-url` is `${META_GRAPH_URL:https://graph.facebook.com}`, and Compose passes `META_GRAPH_URL` (Meta by default).
-- **Install:** `infra/simulator/` has the Compose file (simulator plus Caddy), the Caddyfile, `start.sh` and a README. It's deployed at `https://92-204-167-137.sslip.io` with rootless Podman (see Problems faced).
+- **Install:** `infra/simulator/` has the Compose file (simulator plus Caddy), the Caddyfile, `start.sh` and a README. It was deployed at `https://92-204-167-137.sslip.io` with rootless Podman (see Problems faced). On 2026-12-10 it moved to the staging server, at `https://sim.62-83-135-66.sslip.io`, without a Caddy of its own (decisions.md, 2026-12-10).
 - **Differs from the plan:**
   - No `POST /sim/api/customers`: a customer is just the name and number typed on the phone, so sending a message is enough.
   - `services/Dockerfile` names its base images in full, for Podman.

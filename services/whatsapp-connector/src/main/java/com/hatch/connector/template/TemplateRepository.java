@@ -1,0 +1,13 @@
+package com.hatch.connector.template;
+
+import java.util.List;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+// Workspace-scoped by @TenantId: only sees the current workspace's templates
+interface TemplateRepository extends JpaRepository<Template, UUID> {
+
+    List<Template> findAllByOrderByNameAscLanguageAsc();
+
+    List<Template> findAllByWabaId(String wabaId);
+}

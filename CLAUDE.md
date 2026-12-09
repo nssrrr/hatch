@@ -87,7 +87,7 @@ Microservices, but not too many. Each one has a clear job. The full details are 
 | `flow-engine` | Runs the chatbots. Matches triggers, runs flows step by step, runs webhook and database steps. Owns customers' database connections. |
 | `inbox-service` | Live chat. Contacts, conversation history, WebSocket updates, human takeover. |
 | `shared-events` | Not a service. A small module holding only the event records. |
-| `meta-simulator` | Not part of Hatch. A stand-in for Meta (Graph API and webhooks) with a pretend phone, for testing without real numbers. Runs on its own server. |
+| `meta-simulator` | Not part of Hatch. A stand-in for Meta (Graph API and webhooks) with a pretend phone, for testing without real numbers. Runs on the staging server as its own compose project, at its own HTTPS address. |
 
 How a message moves through the system:
 
@@ -145,7 +145,7 @@ hatch/
     shared-events/         event records only
     meta-simulator/        stand-in for Meta, not part of Hatch
   infra/                   docker-compose and local config (comes with the skeleton)
-    simulator/             install files for the simulator's own server
+    simulator/             install files for the simulator (on the staging server)
   docs/report/             FYP report drafts (made by /fyp-report)
 ```
 
@@ -195,7 +195,11 @@ On the server, `~/hatch/app` is replaced on every deploy, and `~/hatch/.env` hol
 
 Keycloak on staging: sign-in at `https://auth.62-83-135-66.sslip.io`. The admin console is only reachable through an SSH tunnel (`-L 8180:localhost:8180`, then `http://localhost:8180/admin`); details in `infra/keycloak/README.md`.
 
-Meta simulator (`https://92-204-167-137.sslip.io`, its own server, rootless Podman; details in `infra/simulator/README.md`): copy the code over and run `infra/simulator/start.sh` there, as in the README. Log in with `ssh -i claude-kit/ssh/keys/ahmad-claude-hatch_ed25519.pem ahmad-claude-hatch@92.204.167.137`. **That server is shared:** its only job for us is deploying and serving the simulator. Other users run their own services and containers there. Never stop, delete or change anything outside `~/meta-simulator/` and the `meta-simulator` compose project. To point staging at it, set `META_GRAPH_URL=https://<simulator address>` and `META_APP_SECRET=<the app secret on its page>` in `~/hatch/.env` and redeploy. To go back to Meta, restore both.
+Meta simulator (`https://sim.62-83-135-66.sslip.io`; details in `infra/simulator/README.md`):
+- It runs on the staging server as its own compose project, with its code in `~/meta-simulator/app` and its secrets in `~/meta-simulator/.env`, so Hatch deploys don't restart it.
+- To update it, copy the code over and run `infra/simulator/start.sh` there, detached, as in the README. Deploy Hatch first: its compose creates the network Caddy uses to reach the simulator.
+- Staging uses it while `~/hatch/.env` has `META_GRAPH_URL=https://sim.62-83-135-66.sslip.io` and `META_APP_SECRET` set to the simulator's `SIMULATOR_APP_SECRET`. To go back to Meta, restore both and redeploy.
+- Until 2026-12-10 it ran on a shared server (`ahmad-claude-hatch@92.204.167.137`, key `claude-kit/ssh/keys/ahmad-claude-hatch_ed25519.pem`). Nothing of ours runs there now; only files are left in `~/meta-simulator/`. Other users run their services on that server, so if you ever log in, never stop, delete or change anything outside `~/meta-simulator/`.
 
 Root changes on the server go in `infra/server/` scripts that I run myself. `claude` has Docker but no sudo.
 
