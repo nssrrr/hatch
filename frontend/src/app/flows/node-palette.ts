@@ -1,0 +1,20 @@
+import { Component, output } from '@angular/core';
+import { NODE_KINDS, NODE_TYPE_MIME, PALETTE, PaletteType } from './flow-graph';
+
+// The steps you can add. Drag one onto the canvas, or click it to drop it in the middle of what's on screen.
+@Component({
+  selector: 'hatch-node-palette',
+  templateUrl: './node-palette.html',
+  styleUrl: './node-palette.scss',
+})
+export class NodePalette {
+  readonly added = output<PaletteType>();
+
+  protected readonly kinds = PALETTE.map((type) => ({ ...NODE_KINDS[type], type }));
+
+  protected startDrag(event: DragEvent, type: PaletteType): void {
+    if (!event.dataTransfer) return;
+    event.dataTransfer.setData(NODE_TYPE_MIME, type);
+    event.dataTransfer.effectAllowed = 'copy';
+  }
+}

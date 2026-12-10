@@ -1,0 +1,35 @@
+<div #viewport class="viewport" tabindex="0" aria-label="Flow canvas. Drag the background to move around, scroll to zoom, Delete removes the selected step or line." (pointerdown)="startPan($event)" (pointermove)="onPointerMove($event)" (pointerup)="onPointerUp($event)" (pointercancel)="onPointerCancel()" (wheel)="onWheel($event)" (keydown)="onKeydown($event)" (dragover)="allowDrop($event)" (drop)="drop($event)">
+  <div class="world" [style.transform]="worldTransform()">
+    <svg class="lines" aria-hidden="true">
+      <defs>
+        <marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 10 5 0 10z" class="arrow" />
+        </marker>
+      </defs>
+      @for (line of lines(); track line.id) {
+        <g class="line" [class.is-selected]="line.id === selectedId()" (pointerdown)="selectLine($event, line.id)">
+          <path class="line-hit" [attr.d]="line.path" />
+          <path class="line-stroke" [attr.d]="line.path" marker-end="url(#flow-arrow)" />
+        </g>
+      }
+      @if (loosePath(); as path) {
+        <path class="line-loose" [attr.d]="path" />
+      }
+    </svg>
+
+    @for (node of definition().nodes; track node.id) {
+      <hatch-flow-node-card [node]="node" [selected]="node.id === selectedId()" [problems]="problemsOf(node.id)" (pointerdown)="startNodeDrag($event, node)" (lineStarted)="startLine($event, node)" />
+    }
+  </div>
+
+  @if (isEmpty()) {
+    <p class="hint">Drag a <strong>Send message</strong> step in from the left, then drag from the trigger's yellow dot to it.</p>
+  }
+</div>
+
+<div class="zoom-tools" role="group" aria-label="Zoom">
+  <button class="zoom-button" type="button" (click)="zoomOut()" aria-label="Zoom out" title="Zoom out">−</button>
+  <span class="zoom-label" aria-live="polite">{{ zoomLabel() }}</span>
+  <button class="zoom-button" type="button" (click)="zoomIn()" aria-label="Zoom in" title="Zoom in">+</button>
+  <button class="zoom-button fit" type="button" (click)="fit()" title="Show the whole flow">Fit</button>
+</div>

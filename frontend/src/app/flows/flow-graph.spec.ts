@@ -1,0 +1,81 @@
+import { addNode, connect, fitView, linesOf, moveNode, newNode, removeEdge, removeNode, toCanvas, zoomAt } from './flow-graph';
+import { FlowDefinition, FlowNode } from './flow.models';
+
+const TRIGGER: FlowNode = { id: 'trigger', type: 'trigger', position: { x: 0, y: 0 }, keywords: [{ text: 'hi', match: 'EXACT' }] };
+const GREETING: FlowNode = { id: 'greeting', type: 'sendMessage', position: { x: 400, y: 0 }, text: 'Hi!' };
+const HOURS: FlowNode = { id: 'hours', type: 'sendMessage', position: { x: 400, y: 200 }, text: 'We open at 8.' };
+
+function flowOf(...nodes: FlowNode[]): FlowDefinition {
+  return { nodes, edges: [] };
+}
+
+describe('flow-graph', () => {
+  it('joins an output to the next step', () => {
+    const joined = connect(flowOf(TRIGGER, GREETING), 'trigger', 'next', 'greeting');
+    expect(joined.edges).toEqual([expect.objectContaining({ from: 'trigger', port: 'next', to: 'greeting' })]);
+  });
+
+  it('keeps one line per output, so joining it again points it somewhere else', () => {
+    const first = connect(flowOf(TRIGGER, GREETING, HOURS), 'trigger', 'next', 'greeting');
+    const second = connect(first, 'trigger', 'next', 'hours');
+    expect(second.edges.map((edge) => edge.to)).toEqual(['hours']);
+  });
+
+  it('never joins a step to itself, into the trigger, or from a port the step lacks', () => {
+    const flow = flowOf(TRIGGER, GREETING);
+    expect(connect(flow, 'greeting', 'next', 'greeting')).toBe(flow);
+    expect(connect(flow, 'greeting', 'next', 'trigger')).toBe(flow);
+    expect(connect(flow, 'trigger', 'yes', 'greeting')).toBe(flow);
+  });
+
+  it('takes a step’s lines with it when the step is removed', () => {
+    const joined = connect(connect(flowOf(TRIGGER, GREETING, HOURS), 'trigger', 'next', 'greeting'), 'greeting', 'next', 'hours');
+    const removed = removeNode(joined, 'greeting');
+    expect(removed.nodes.map((node) => node.id)).toEqual(['trigger', 'hours']);
+    expect(removed.edges).toEqual([]);
+  });
+
+  it('never removes the trigger', () => {
+    const flow = flowOf(TRIGGER, GREETING);
+    expect(removeNode(flow, 'trigger')).toBe(flow);
+  });
+
+  it('removes a line on its own', () => {
+    const joined = connect(flowOf(TRIGGER, GREETING), 'trigger', 'next', 'greeting');
+    expect(removeEdge(joined, joined.edges[0].id).edges).toEqual([]);
+    expect(removeEdge(joined, 'no-such-line')).toBe(joined);
+  });
+
+  it('adds a new, empty message step where it was dropped, in whole canvas units', () => {
+    const step = newNode('sendMessage', { x: 10.6, y: 20.2 });
+    expect(step).toEqual({ id: expect.stringMatching(/^n[a-z0-9]{6}$/), type: 'sendMessage', position: { x: 11, y: 20 }, text: '' });
+    expect(addNode(flowOf(TRIGGER), step).nodes).toHaveLength(2);
+  });
+
+  it('moves a step without touching the others', () => {
+    const moved = moveNode(flowOf(TRIGGER, GREETING), 'greeting', { x: 500, y: 40 });
+    expect(moved.nodes[1].position).toEqual({ x: 500, y: 40 });
+    expect(moved.nodes[0]).toBe(TRIGGER);
+  });
+
+  it('draws a line from the output on the right to the input on the left', () => {
+    const joined = connect(flowOf(TRIGGER, GREETING), 'trigger', 'next', 'greeting');
+    expect(linesOf(joined)[0].path).toMatch(/^M 260 30 C .* 400 30$/);
+  });
+
+  it('keeps the point under the cursor in place when zooming', () => {
+    const view = { x: 100, y: 50, zoom: 1 };
+    const cursor = { x: 300, y: 200 };
+    const before = toCanvas(view, cursor);
+    const after = toCanvas(zoomAt(view, 1.5, cursor), cursor);
+    expect(after.x).toBeCloseTo(before.x);
+    expect(after.y).toBeCloseTo(before.y);
+  });
+
+  it('fits the whole flow on screen without zooming in past 100%', () => {
+    const small = fitView(flowOf(TRIGGER, GREETING), 2000, 1200);
+    expect(small.zoom).toBe(1);
+    const wide = fitView(flowOf(TRIGGER, { ...GREETING, position: { x: 3000, y: 0 } }), 1000, 800);
+    expect(wide.zoom).toBeLessThan(1);
+  });
+});

@@ -1,0 +1,17 @@
+<div class="backdrop" (click)="close()"></div>
+
+<div class="confetti-layer" aria-hidden="true">
+  @for (piece of confetti; track $index) {
+    <span class="confetti" [style.left.%]="piece.left" [style.animation-delay.s]="piece.delay" [style.animation-duration.s]="piece.duration" [style.rotate.deg]="piece.turn" [style.background]="piece.colour"></span>
+  }
+</div>
+
+<div #panel class="panel" role="dialog" aria-modal="true" aria-labelledby="celebration-title" aria-describedby="celebration-message" tabindex="-1">
+  <div class="stage" aria-hidden="true">
+    <hatch-mascot class="egg" pose="egg" />
+    <hatch-mascot class="bird" pose="hatched" />
+  </div>
+  <h2 id="celebration-title" class="title">{{ title() }}</h2>
+  <p id="celebration-message" class="message">{{ message() }}</p>
+  <button class="close-button" type="button" (click)="close()">Back to my bot</button>
+</div>

@@ -240,3 +240,17 @@ Format for a new entry:
   - Another port on the shared server. Its firewall would need opening, and Caddy can't renew its certificate without 80 or 443.
   - Asking the nginx owner to proxy our address. That depends on someone else, and their next change could break it again.
 - Cost: the simulator shares staging's memory (about 400 MB of the 8 GB). Its traffic to and from Hatch leaves and re-enters the same machine, so it no longer proves the connection between two different servers. Real Meta still does that, in each feature's one real check.
+
+## 2026-12-10: The flow builder's canvas is hand-rolled
+
+- `flows/flow-canvas` uses plain pointer events: steps are absolutely positioned cards, lines are SVG curves, and pan and zoom are one CSS transform. The flow logic is pure functions in `flow-graph.ts`, so it's tested without a browser.
+- Why: the builder is the main screen, and how dragging feels matters most there. What we need (move, connect, pan, zoom, fit) is a few hundred lines. It also keeps the no-UI-library line from 2026-12-01, with nothing to break on the next Angular upgrade.
+- Considered: `@foblex/flow` (Angular-native, no extra dependencies, but a big API whose look comes through its own components); `ngx-vflow` (signals-based, but pulls in three d3 packages).
+- Cost: we own the gesture edge cases (touchpads, pointer capture, zoom maths). A minimap and snapping would be ours to build if we want them.
+
+## 2026-12-10: The flow definition's records live in shared-events
+
+- `com.hatch.events.flow` holds `FlowDefinition` and a sealed `FlowNode` with a record per kind of step, mapped by Jackson on `type`. shared-events gets its first dependency, `jackson-annotations`, for that.
+- Why: the definition is the payload of `flow.published`. platform-service checks it before publishing and flow-engine runs it, so both need exactly the same shape. The builder's TypeScript mirrors it in `flow.models.ts`.
+- A new kind of step is a new record. flow-engine switches over the sealed type, so it won't compile until it can run the new step.
+- Considered: the definition as a JSON string in the event, with a model in each service (two copies of every kind of step, drifting apart).

@@ -1,0 +1,79 @@
+@if (opening()) {
+  <p class="opening" role="status">Opening your bot…</p>
+}
+
+@if (loadFailed()) {
+  <section class="missing" aria-labelledby="missing-heading">
+    <hatch-mascot class="missing-art" pose="cracked" />
+    <h1 id="missing-heading" class="missing-heading">This bot isn't here</h1>
+    <p class="missing-body">It may belong to another workspace. Pick it from your Flows to open it.</p>
+    <a class="missing-link" routerLink="/flows">Back to Flows</a>
+  </section>
+}
+
+@if (definition(); as definition) {
+  <div class="builder">
+    <header class="topbar">
+      <a class="back" routerLink="/flows" aria-label="Back to Flows" title="Back to Flows">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+      </a>
+      <input #nameField class="name-input" type="text" maxlength="100" aria-label="Bot name" [value]="name()" (input)="rename(nameField.value)" />
+      <span class="pill" [attr.data-live]="isLive()">{{ liveLabel() }}</span>
+      <span class="save-state" role="status" [attr.data-state]="saveState()">{{ saveLabel() }}</span>
+      @if (isLive()) {
+        <button class="turn-off-button" type="button" [disabled]="busy()" (click)="turnOff()">{{ turnOffLabel() }}</button>
+      }
+      <button class="publish-button" type="button" [disabled]="busy()" (click)="publish()">{{ publishLabel() }}</button>
+    </header>
+
+    <div class="alerts">
+      @if (saveError(); as error) {
+        <p class="save-error" role="alert">{{ error }}</p>
+      }
+      @if (publishError(); as error) {
+        <p class="publish-error" role="alert">{{ error }}</p>
+      }
+      @if (problems().length > 0) {
+        <div class="publish-problems" role="alert">
+          <p class="publish-problems-title">{{ problemsTitle() }}</p>
+          @for (message of botProblems(); track $index) {
+            <p class="publish-problem">{{ message }}</p>
+          }
+        </div>
+      }
+    </div>
+
+    <hatch-node-palette class="palette" (added)="addStepInView($event)" />
+
+    <hatch-flow-canvas class="canvas" [definition]="definition" [selectedId]="selectedId()" [problems]="stepProblems()" (nodeMoved)="moveStep($event)" (lineDrawn)="drawLine($event)" (selected)="select($event)" (deleteRequested)="deleteSelected()" (nodeDropped)="dropStep($event)" />
+
+    <aside class="inspector" aria-label="Selected step">
+      @if (selectedNode(); as node) {
+        <hatch-node-inspector [node]="node" [problems]="selectedProblems()" (changed)="changeStep($event)" (deleted)="deleteSelected()" />
+      }
+      @if (selectedLine()) {
+        <div class="panel">
+          <h2 class="panel-title">Line</h2>
+          <p class="panel-body">The customer moves along this line from one step to the next. Drag from a yellow dot again to point it somewhere else.</p>
+          <button class="remove-line" type="button" (click)="deleteSelected()">Remove this line</button>
+        </div>
+      }
+      @if (!selectedNode() && !selectedLine()) {
+        <div class="panel tips">
+          <hatch-mascot class="tips-art" />
+          <h2 class="panel-title">Pick a step to edit it</h2>
+          <ul class="tips-list">
+            <li>Drag steps in from the left.</li>
+            <li>Drag from a yellow dot to the next step to join them.</li>
+            <li>Drag the background to move around, scroll to zoom.</li>
+            <li>Delete removes the selected step or line.</li>
+          </ul>
+        </div>
+      }
+    </aside>
+  </div>
+}
+
+@if (celebrating(); as version) {
+  <hatch-publish-celebration [botName]="name()" [version]="version" (closed)="closeCelebration()" />
+}

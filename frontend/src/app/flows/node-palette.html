@@ -1,0 +1,20 @@
+<h2 class="palette-title">Steps</h2>
+<p class="palette-hint">Drag one onto the canvas, or click to add it.</p>
+
+<ul class="kinds">
+  @for (kind of kinds; track kind.type) {
+    <li>
+      <button class="kind" type="button" draggable="true" [attr.data-type]="kind.type" (dragstart)="startDrag($event, kind.type)" (click)="added.emit(kind.type)">
+        <span class="kind-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4.5 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" /></svg>
+        </span>
+        <span class="kind-text">
+          <span class="kind-label">{{ kind.label }}</span>
+          <span class="kind-hint">{{ kind.hint }}</span>
+        </span>
+      </button>
+    </li>
+  }
+</ul>
+
+<p class="soon">Questions, conditions, variables, buttons and templates are hatching next.</p>

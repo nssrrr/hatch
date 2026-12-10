@@ -1,0 +1,88 @@
+// A flow definition as platform-service stores it and flow-engine runs it (com.hatch.events.flow on the Java side).
+// Node and edge IDs are made here in the browser, so placing a step never waits on the server.
+
+export type KeywordMatch = 'EXACT' | 'CONTAINS';
+
+export interface Keyword {
+  text: string;
+  match: KeywordMatch;
+}
+
+// Where a node sits on the canvas, in canvas units (1 unit is 1 pixel at 100% zoom)
+export interface Position {
+  x: number;
+  y: number;
+}
+
+// Where a flow starts: a customer message matching one of the keywords starts a run
+export interface TriggerNode {
+  id: string;
+  type: 'trigger';
+  position: Position;
+  keywords: Keyword[];
+}
+
+// A free-form text message. text can hold {{contact.name}} and {{contact.phone}}.
+export interface SendMessageNode {
+  id: string;
+  type: 'sendMessage';
+  position: Position;
+  text: string;
+}
+
+export type FlowNode = TriggerNode | SendMessageNode;
+
+export type NodeType = FlowNode['type'];
+
+// A line from one node's output port to another node. An output with no line ends the run there.
+export interface FlowEdge {
+  id: string;
+  from: string;
+  port: string;
+  to: string;
+}
+
+export interface FlowDefinition {
+  nodes: FlowNode[];
+  edges: FlowEdge[];
+}
+
+// A flow as the builder opens it. liveVersion is null while the bot is off.
+export interface Flow {
+  id: string;
+  name: string;
+  definition: FlowDefinition;
+  liveVersion: number | null;
+  updatedAt: string;
+}
+
+// One card on the Flows page
+export interface FlowSummary {
+  id: string;
+  name: string;
+  live: boolean;
+  liveVersion: number | null;
+  updatedAt: string;
+}
+
+// Something that stops a bot going live. nodeId is the step to fix, or null for the bot as a whole.
+export interface FlowProblem {
+  nodeId: string | null;
+  message: string;
+}
+
+// The answer to Publish: the version that's now live
+export interface PublishResult {
+  version: number;
+}
+
+// Publish refused with 400: Spring's ProblemDetail plus what to fix
+export interface PublishRefusal {
+  detail?: string;
+  problems?: FlowProblem[];
+}
+
+export interface SaveFlowRequest {
+  name: string;
+  definition: FlowDefinition;
+}

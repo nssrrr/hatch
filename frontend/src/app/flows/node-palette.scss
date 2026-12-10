@@ -1,0 +1,89 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px 16px;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+}
+
+.palette-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.palette-hint,
+.soon {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.kinds {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kind {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 12px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  text-align: left;
+  cursor: grab;
+  transition: border-color 120ms ease, transform 150ms ease;
+}
+
+.kind:hover {
+  border-color: var(--yolk);
+  transform: translateY(-2px);
+}
+
+.kind:active {
+  cursor: grabbing;
+}
+
+.kind-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--robin-soft);
+  color: var(--robin);
+}
+
+.kind-badge svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.kind-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kind-label {
+  font-weight: 700;
+}
+
+.kind-hint {
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.soon {
+  margin-top: 14px;
+}

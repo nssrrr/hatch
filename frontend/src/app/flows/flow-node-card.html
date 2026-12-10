@@ -1,0 +1,44 @@
+<div class="card-head">
+  @if (hasInput()) {
+    <span class="port port-in" aria-hidden="true"></span>
+  }
+  <span class="kind-badge" aria-hidden="true">
+    @if (isTrigger()) {
+      <svg viewBox="0 0 24 24"><path d="M13 3 5 13h6l-1 8 8-10h-6z" /></svg>
+    }
+    @if (!isTrigger()) {
+      <svg viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4.5 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" /></svg>
+    }
+  </span>
+  <span class="kind-label">{{ kind().label }}</span>
+  @if (hasProblems()) {
+    <span class="problem-badge" role="img" [attr.aria-label]="'Needs fixing: ' + problemsLabel()" [title]="problemsLabel()">!</span>
+  }
+  @for (port of ports(); track port) {
+    <span class="port port-out" [attr.data-port]="port" title="Drag to the next step" (pointerdown)="startLine($event, port)"></span>
+  }
+</div>
+
+<div class="card-body">
+  @if (isTrigger()) {
+    <p class="caption">When a customer writes</p>
+    @if (keywords().length > 0) {
+      <ul class="keywords">
+        @for (keyword of keywords(); track $index) {
+          <li class="keyword">{{ keyword }}</li>
+        }
+      </ul>
+    }
+    @if (keywords().length === 0) {
+      <p class="placeholder">Add the words that start this bot</p>
+    }
+  }
+  @if (!isTrigger()) {
+    @if (message()) {
+      <p class="bubble">{{ message() }}</p>
+    }
+    @if (!message()) {
+      <p class="placeholder">Write the message this step sends</p>
+    }
+  }
+</div>

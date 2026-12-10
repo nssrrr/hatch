@@ -1,0 +1,187 @@
+// Width and the title row's height match NODE_WIDTH and PORT_OFFSET_Y in flow-graph.ts: the lines are drawn from those numbers.
+:host {
+  position: absolute;
+  display: block;
+  width: 260px;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 6px 18px rgb(29 23 51 / 0.08);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  transition: border-color 120ms ease, box-shadow 160ms ease;
+  animation: card-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+
+:host(:hover) {
+  box-shadow: 0 10px 26px rgb(29 23 51 / 0.14);
+}
+
+:host(.is-selected) {
+  border-color: var(--yolk);
+  box-shadow: 0 0 0 4px var(--yolk-soft), 0 10px 26px rgb(29 23 51 / 0.14);
+}
+
+:host(:active) {
+  cursor: grabbing;
+}
+
+// After a refused Publish. Selected still shows (yellow ring inside the red one), so you can see which step you're fixing.
+:host(.has-problems) {
+  border-color: var(--ember);
+  box-shadow: 0 0 0 4px var(--ember-soft), 0 10px 26px rgb(29 23 51 / 0.14);
+  // card-in stays in the list, so it doesn't play again when the problem is fixed and the class goes
+  animation: card-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.3), card-shake 360ms ease;
+}
+
+:host(.has-problems.is-selected) {
+  box-shadow: 0 0 0 4px var(--yolk-soft), 0 0 0 7px var(--ember-soft), 0 10px 26px rgb(29 23 51 / 0.14);
+}
+
+.problem-badge {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--ember);
+  color: var(--surface);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+@keyframes card-shake {
+  25% {
+    translate: -4px 0;
+  }
+  75% {
+    translate: 4px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host(.has-problems) {
+    animation: card-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.3);
+  }
+}
+
+.card-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 18px;
+}
+
+.kind-badge {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--robin-soft);
+  color: var(--robin);
+}
+
+:host([data-type='trigger']) .kind-badge {
+  background: var(--yolk);
+  color: var(--on-yolk);
+}
+
+.kind-badge svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.kind-label {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+// Centred on the card's edge, at PORT_OFFSET_Y from its outer top (the 2px border included)
+.port {
+  position: absolute;
+  top: 28px;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  background: var(--ink-soft);
+}
+
+.port-in {
+  left: -10px;
+}
+
+.port-out {
+  right: -10px;
+  background: var(--yolk);
+  cursor: crosshair;
+  transition: transform 120ms ease;
+}
+
+.port-out:hover {
+  transform: scale(1.35);
+}
+
+.card-body {
+  padding: 0 18px 18px;
+}
+
+.caption {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.keywords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.keyword {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--yolk-soft);
+  font-weight: 700;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.placeholder {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  font-style: italic;
+}
+
+// Shaped like the chat bubble the customer will get
+.bubble {
+  display: -webkit-box;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  border-top-left-radius: 4px;
+  background: var(--mist);
+  font-size: 0.92rem;
+  white-space: pre-wrap;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}

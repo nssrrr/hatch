@@ -7,6 +7,8 @@
 
 Not a service. A tiny Java module holding only the event records that services send each other. No logic, no Spring, no helpers. If something isn't an event payload, it doesn't belong here.
 
+`com.hatch.events.flow` holds the flow definition, part of `flow.published`'s payload (009): `FlowDefinition(nodes, edges)`, the sealed `FlowNode` (`TriggerNode`, `SendMessageNode`), `Keyword`, `FlowEdge`, `Position`. Jackson maps a node by its `type` property (`trigger`, `sendMessage`), which is why the module depends on `jackson-annotations` (decisions.md, 2026-12-10). A new kind of step is a new record plus a line in `@JsonSubTypes`.
+
 ## Conventions
 
 - **RabbitMQ:** one durable topic exchange, `hatch.events`. Each service declares it at startup in its `messaging/MessagingConfig`. The routing key is the event name.

@@ -11,4 +11,12 @@
     <artifactId>shared-events</artifactId>
     <name>shared-events</name>
     <description>Event records shared between Hatch services. Records only: no logic, no Spring.</description>
+
+    <dependencies>
+        <!-- Only for @JsonTypeInfo on FlowNode, so each step of a flow definition keeps its type in JSON. Version from Spring Boot. -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-annotations</artifactId>
+        </dependency>
+    </dependencies>
 </project>

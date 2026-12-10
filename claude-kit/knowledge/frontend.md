@@ -59,6 +59,8 @@ The Angular app (Angular 22, standalone components, signals, zoneless). Everythi
 - Tests run on Vitest through `ng test`. `vi` (fake timers and so on) is available as a global.
 - Polling tests fake only `setInterval` (`vi.useFakeTimers({ toFake: ['setInterval'] })`), so `fixture.whenStable()` still works while the fake timers are on.
 - `httpResource` runs its request function again whenever a signal it reads changes, and a new request restarts the load (the value resets). Read IDs (a `computed` of the ID), not objects that a poll replaces with new copies.
+- Don't call `focus()` on an element the user just clicked: Chrome treats focus set from script as keyboard focus and draws the `:focus-visible` ring. Give it a `tabindex` and let the press focus it (009, Bugs fixed).
+- A button that edits a bound text box (inserting a token, say) should cancel `mousedown` so the box keeps the focus, and write to the box itself (`setRangeText`) instead of waiting for `[value]` to re-render, or the next keystrokes get lost (009, Bugs fixed).
 - `resource.reload()` keeps the current value while it loads, so polling doesn't flicker. A failed reload makes `value()` throw: check `hasValue()` first, or keep the last value with `linkedSignal` (see `InboxPage`).
 
 ## Open questions

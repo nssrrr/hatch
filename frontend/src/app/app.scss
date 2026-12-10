@@ -158,6 +158,12 @@
   padding: 48px clamp(16px, 5vw, 56px);
 }
 
+// The flow builder is a full-bleed canvas: no padding, no width cap. More specific than the phone rule below, so it holds there too.
+.content:has(hatch-flow-builder-page) {
+  max-width: none;
+  padding: 0;
+}
+
 @media (max-width: 760px) {
   .shell {
     grid-template-columns: minmax(0, 1fr) auto;

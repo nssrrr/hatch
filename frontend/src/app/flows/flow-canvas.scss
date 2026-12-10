@@ -1,0 +1,128 @@
+:host {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: var(--mist);
+}
+
+// A dotted grid that moves with the canvas would need redrawing on every pan, so it stays put: it's texture, not a ruler
+.viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-image: radial-gradient(var(--line) 1.2px, transparent 1.2px);
+  background-size: 22px 22px;
+  cursor: default;
+  touch-action: none;
+  outline: none;
+}
+
+.viewport:focus-visible {
+  box-shadow: inset 0 0 0 3px var(--focus);
+}
+
+.world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+// A 1px SVG that draws outside its box: lines can go anywhere on the canvas without sizing the SVG to the flow
+.lines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+}
+
+.line {
+  cursor: pointer;
+}
+
+.line-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 18px;
+}
+
+.line-stroke,
+.line-loose {
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 2.5px;
+  stroke-linecap: round;
+  transition: stroke 120ms ease;
+}
+
+.line:hover .line-stroke {
+  stroke: var(--ink);
+}
+
+.line.is-selected .line-stroke {
+  stroke: var(--yolk);
+  stroke-width: 3.5px;
+}
+
+.line-loose {
+  stroke: var(--yolk);
+  stroke-dasharray: 6 6;
+  pointer-events: none;
+}
+
+.arrow {
+  fill: var(--ink-soft);
+}
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  max-width: min(480px, calc(100% - 32px));
+  padding: 10px 16px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink-soft);
+  text-align: center;
+  box-shadow: 0 6px 18px rgb(29 23 51 / 0.08);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.zoom-tools {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgb(29 23 51 / 0.08);
+}
+
+.zoom-button {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.zoom-button:hover {
+  background: var(--surface-sunken);
+}
+
+.zoom-label {
+  min-width: 48px;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+}

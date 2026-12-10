@@ -1,0 +1,51 @@
+<div class="page-head">
+  <h1 class="page-title">Flows</h1>
+  @if (!naming() && !noFlows()) {
+    <button class="button-primary" type="button" (click)="startNaming()">Hatch a new bot</button>
+  }
+</div>
+<p class="page-hint">Flows are the conversations your bots follow. Build one by dragging steps into place.</p>
+
+@if (naming()) {
+  <form class="hatch-form" (submit)="hatch($event, nameField.value)">
+    <label class="hatch-label" for="bot-name">What's your bot called?</label>
+    <div class="hatch-row">
+      <input #nameField id="bot-name" class="hatch-input" type="text" maxlength="100" placeholder="Welcome Bot" />
+      <button class="button-primary" type="submit" [disabled]="hatching()">{{ hatchLabel() }}</button>
+      <button class="button-quiet" type="button" (click)="cancelNaming()">Cancel</button>
+    </div>
+    @if (hatchError(); as error) {
+      <p class="error" role="alert">{{ error }}</p>
+    }
+  </form>
+}
+
+@if (loadFailed()) {
+  <p class="error" role="alert">Couldn’t load your bots. Try refreshing the page.</p>
+}
+
+@if (noFlows() && !naming()) {
+  <section class="empty" aria-labelledby="empty-heading">
+    <hatch-mascot class="empty-art" pose="egg" />
+    <h2 id="empty-heading" class="empty-heading">No bots hatched yet</h2>
+    <p class="empty-body">A bot answers your customers on WhatsApp by itself. Give it a name, then build what it says by dragging steps into place.</p>
+    <button class="button-primary empty-action" type="button" (click)="startNaming()">Hatch your first bot</button>
+  </section>
+}
+
+@if (flowList().length > 0) {
+  <ul class="flows" aria-label="Bots">
+    @for (flow of flowList(); track flow.id) {
+      <li>
+        <a class="flow-card" [routerLink]="['/flows', flow.id]">
+          <hatch-mascot class="flow-art" />
+          <span class="flow-text">
+            <span class="flow-name">{{ flow.name }}</span>
+            <span class="flow-meta">Edited {{ flow.updatedAt | date: 'd MMM, HH:mm' }}</span>
+          </span>
+          <span class="pill" [attr.data-live]="flow.live">{{ liveLabel(flow) }}</span>
+        </a>
+      </li>
+    }
+  </ul>
+}
