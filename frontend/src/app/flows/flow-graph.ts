@@ -1,4 +1,4 @@
-import { FlowDefinition, FlowEdge, FlowNode, NodeType, Position } from './flow.models';
+import { ConditionOperator, FlowDefinition, FlowEdge, FlowNode, NodeType, Position } from './flow.models';
 
 // The flow builder's logic as plain functions: what each kind of step looks like, how steps connect, and the canvas
 // geometry. Every change returns a new definition, so the builder's signals see it, and leaves the old one untouched.
@@ -33,6 +33,12 @@ export interface NodeKind {
   icon: string;
 }
 
+export interface OperatorChoice {
+  operator: ConditionOperator;
+  // Reads as the middle of a sentence: "guests is more than 8"
+  label: string;
+}
+
 export interface EdgePath {
   id: string;
   path: string;
@@ -42,17 +48,44 @@ export const NODE_KINDS: Record<NodeType, NodeKind> = {
   trigger: { type: 'trigger', label: 'Trigger', hint: 'Starts the bot when a customer writes one of its keywords.', icon: 'M13 3 5 13h6l-1 8 8-10h-6z' },
   sendMessage: { type: 'sendMessage', label: 'Send message', hint: 'Sends a text message to the customer.', icon: 'M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4.5 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z' },
   askQuestion: { type: 'askQuestion', label: 'Ask question', hint: 'Asks the customer something and keeps their answer for later steps.', icon: 'M11.07 12.85c.77-1.39 2.25-2.21 3.11-3.44.91-1.29.4-3.7-2.18-3.7-1.69 0-2.52 1.28-2.87 2.34L6.54 6.96C7.25 4.83 9.18 3 11.99 3c2.35 0 3.96 1.07 4.78 2.41.7 1.15 1.11 3.3.03 4.9-1.2 1.77-2.35 2.31-2.97 3.45-.25.46-.35.76-.35 2.24h-2.89c-.01-.78-.13-2.05.48-3.15zM14 20c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2z' },
+  condition: { type: 'condition', label: 'Condition', hint: 'Sends the customer one way or the other, depending on an answer.', icon: 'M14 4l2.29 2.29-2.88 2.88 1.42 1.42 2.88-2.88L20 10V4zm-4 0H4v6l2.29-2.29 4.71 4.7V20h2v-8.41l-5.29-5.3z' },
 };
+
+export const CONDITION_OPERATORS: OperatorChoice[] = [
+  { operator: 'IS', label: 'is' },
+  { operator: 'IS_NOT', label: 'is not' },
+  { operator: 'CONTAINS', label: 'contains' },
+  { operator: 'GREATER_THAN', label: 'is more than' },
+  { operator: 'LESS_THAN', label: 'is less than' },
+  { operator: 'IS_EMPTY', label: 'is empty' },
+  { operator: 'IS_NOT_EMPTY', label: "isn't empty" },
+];
+
+const OPERATOR_LABELS = Object.fromEntries(CONDITION_OPERATORS.map((choice) => [choice.operator, choice.label])) as Record<ConditionOperator, string>;
+
+export function operatorLabel(operator: ConditionOperator): string {
+  return OPERATOR_LABELS[operator];
+}
+
+// Whether a Condition compares the answer with something, as platform-service's FlowChecker asks
+export function comparesWithValue(operator: ConditionOperator): boolean {
+  return operator !== 'IS_EMPTY' && operator !== 'IS_NOT_EMPTY';
+}
+
+export function comparesNumbers(operator: ConditionOperator): boolean {
+  return operator === 'GREATER_THAN' || operator === 'LESS_THAN';
+}
 
 // The steps you can drag in. Not the trigger: every flow has exactly one, placed when the bot is hatched.
 export type PaletteType = Exclude<NodeType, 'trigger'>;
-export const PALETTE: PaletteType[] = ['sendMessage', 'askQuestion'];
+export const PALETTE: PaletteType[] = ['sendMessage', 'askQuestion', 'condition'];
 
-const OUTPUT_PORTS: Record<NodeType, string[]> = { trigger: ['next'], sendMessage: ['next'], askQuestion: ['next'] };
+const OUTPUT_PORTS: Record<NodeType, string[]> = { trigger: ['next'], sendMessage: ['next'], askQuestion: ['next'], condition: ['yes', 'no'] };
 
 const NEW_NODES: Record<PaletteType, (id: string, position: Position) => FlowNode> = {
   sendMessage: (id, position) => ({ id, type: 'sendMessage', position, text: '' }),
   askQuestion: (id, position) => ({ id, type: 'askQuestion', position, text: '', variable: '' }),
+  condition: (id, position) => ({ id, type: 'condition', position, variable: '', operator: 'IS', value: '' }),
 };
 
 // The same rule as platform-service's FlowChecker: what {{vars.<name>}} can hold

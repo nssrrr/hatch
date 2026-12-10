@@ -3,6 +3,8 @@ package com.hatch.platform.flow;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.hatch.events.flow.AskQuestionNode;
+import com.hatch.events.flow.ConditionNode;
+import com.hatch.events.flow.ConditionNode.Operator;
 import com.hatch.events.flow.FlowDefinition;
 import com.hatch.events.flow.FlowEdge;
 import com.hatch.events.flow.FlowNode;
@@ -142,6 +144,80 @@ class FlowCheckerTests {
         assertThat(problemsIn(flow)).containsExactly(new FlowProblem("m2", "This step leads back to an earlier one without waiting for the customer, so the bot would go round in circles."));
     }
 
+    @Test
+    void passesAConditionOnAKeptAnswerWithBothWaysOut() {
+        FlowDefinition flow = menuBot(condition("c1", "choice", Operator.IS, "yes"));
+        assertThat(problemsIn(flow)).isEmpty();
+    }
+
+    @Test
+    void refusesAConditionWithoutAnAnswerToCheck() {
+        FlowDefinition flow = menuBot(condition("c1", "", Operator.IS, "yes"));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("c1", "Pick the answer this step checks."));
+    }
+
+    @Test
+    void refusesAConditionOnAValueNoStepKeeps() {
+        FlowDefinition flow = menuBot(condition("c1", "guests", Operator.IS, "yes"));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("c1", "No step keeps a value called guests."));
+    }
+
+    @Test
+    void refusesAConditionWithoutAComparison() {
+        FlowDefinition flow = menuBot(condition("c1", "choice", null, "yes"));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("c1", "Choose how this step compares the answer."));
+    }
+
+    @Test
+    void refusesAConditionWithNothingToCompareWith() {
+        FlowDefinition flow = menuBot(condition("c1", "choice", Operator.CONTAINS, " "));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("c1", "Type what the answer is compared with."));
+    }
+
+    @Test
+    void refusesANumberComparisonWithSomethingElse() {
+        FlowDefinition flow = menuBot(condition("c1", "choice", Operator.GREATER_THAN, "eight"));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("c1", "Type a number to compare the answer with, like 8 or 2.5."));
+    }
+
+    @Test
+    void passesANumberComparisonWithADecimal() {
+        FlowDefinition flow = menuBot(condition("c1", "choice", Operator.LESS_THAN, " 2.5 "));
+        assertThat(problemsIn(flow)).isEmpty();
+    }
+
+    @Test
+    void passesAnEmptinessCheckWithoutAValue() {
+        FlowDefinition flow = menuBot(condition("c1", "choice", Operator.IS_EMPTY, null));
+        assertThat(problemsIn(flow)).isEmpty();
+    }
+
+    @Test
+    void passesALoopBackToTheQuestionFromAConditionsNo() {
+        List<FlowNode> nodes = List.of(trigger("hi"), question("q1", "Menu?", "choice"), condition("c1", "choice", Operator.IS, "yes"), message("m1", "Here it is."));
+        FlowDefinition flow = flow(nodes, List.of(line("trigger", "q1"), line("q1", "c1"), line("c1", "yes", "m1"), line("c1", "no", "q1")));
+        assertThat(problemsIn(flow)).isEmpty();
+    }
+
+    @Test
+    void refusesALoopThroughAConditionThatNeverWaits() {
+        List<FlowNode> nodes = List.of(trigger("hi"), question("q1", "Menu?", "choice"), condition("c1", "choice", Operator.IS, "yes"), message("m1", "Try again."));
+        FlowDefinition flow = flow(nodes, List.of(line("trigger", "q1"), line("q1", "c1"), line("c1", "no", "m1"), line("m1", "c1")));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("m1", "This step leads back to an earlier one without waiting for the customer, so the bot would go round in circles."));
+    }
+
+    @Test
+    void refusesALineFromAConditionsNextOutput() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), question("q1", "Menu?", "choice"), condition("c1", "choice", Operator.IS, "yes"), message("m1", "Hi")), List.of(line("trigger", "q1"), line("q1", "c1"), line("c1", "m1")));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("c1", "A line leaves this step from an output it doesn't have. Delete the line."), new FlowProblem("m1", "This step never runs: connect it or delete it."));
+    }
+
+    // trigger → "Menu?" kept as choice → the condition → yes: the menu, no: "OK!"
+    private static FlowDefinition menuBot(ConditionNode condition) {
+        List<FlowNode> nodes = List.of(trigger("hi"), question("q1", "Would you like the menu?", "choice"), condition, message("yes", "Here's the menu."), message("no", "OK!"));
+        return flow(nodes, List.of(line("trigger", "q1"), line("q1", condition.id()), line(condition.id(), "yes", "yes"), line(condition.id(), "no", "no")));
+    }
+
     private static List<FlowProblem> problemsIn(FlowDefinition flow) {
         return FlowChecker.check(flow, NOTHING_ELSE_LIVE);
     }
@@ -162,7 +238,15 @@ class FlowCheckerTests {
         return new AskQuestionNode(id, HERE, text, variable);
     }
 
+    private static ConditionNode condition(String id, String variable, Operator operator, String value) {
+        return new ConditionNode(id, HERE, variable, operator, value);
+    }
+
     private static FlowEdge line(String from, String to) {
-        return new FlowEdge(from + "-" + to, from, "next", to);
+        return line(from, "next", to);
+    }
+
+    private static FlowEdge line(String from, String port, String to) {
+        return new FlowEdge(from + "-" + port + "-" + to, from, port, to);
     }
 }

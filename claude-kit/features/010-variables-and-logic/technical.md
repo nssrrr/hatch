@@ -100,7 +100,7 @@ platform-service: nothing. Definitions are JSONB already.
    - flow-engine: `V3`, waiting runs, resume, expiry, cancel on turn off, `{{vars.*}}`, the partial unique index.
    - Frontend: the Ask question card (with its "waits for the reply" mark) and inspector, `+ <variable>` buttons in texts.
    - **Check on staging, with the simulator:** "hi" → "What's your name?" → "Sam" → "Nice to meet you, Sam!". Turning the bot off while it waits: the reply gets nothing. Two quick messages from the pretend phone get one run.
-3. [ ] **Condition.** Yes and no.
+3. [x] **Condition.** Yes and no. **Done 2026-12-10.**
    - shared-events: `ConditionNode`. platform-service and engine: its rules and `ConditionStep`. Frontend: the card with yes/no dots, the inspector.
    - **Check:** "Would you like the menu?" → "yes" gets the menu, "no thanks" gets "OK!". Anything else loops back to the question.
 4. [ ] **Set variable and the variables panel.**
@@ -167,6 +167,17 @@ The frontend half is in the next section, and the staging check is under Testing
 - **`AskQuestionInspector`:** the question in a `MessageTextField`, and "Keep the answer as". A name that isn't valid turns the field red and explains the rule as soon as it's typed. An empty name is left to Publish ("Name the answer…"). The name isn't trimmed, so what's in the box is what's saved, and a space is flagged.
 - **`AskQuestionCardBody`:** the question as a bubble, and the "waits for the reply" mark (an hourglass) with the answer's name as a chip.
 
+### Slice 3: Condition (2026-12-10)
+
+- **shared-events:** `ConditionNode(id, position, variable, operator, value)`, in `@JsonSubTypes` as `condition`. `Operator` is `IS`, `IS_NOT`, `CONTAINS`, `IS_EMPTY`, `IS_NOT_EMPTY`, `GREATER_THAN`, `LESS_THAN`.
+- **platform-service, `FlowChecker`:** outputs `yes` and `no`. A condition needs an answer to check, an operator, and a value unless it checks for empty; the number comparisons need a number (`-?\d+(\.\d+)?`). The answer it checks must be kept by some step, like `{{vars.x}}` in a text. Loops still have to pass through a question, so "no → back to the question" passes and a condition looping to itself is refused.
+- **flow-engine, `ConditionStep`:** reads the run's value (empty when nothing was kept) and returns `yes` or `no` as the exit. Text is compared with `TriggerMatcher.normalized` (trimmed, case ignored), which went from private to package-private for it. The number comparisons read the first number in the answer ("we're 4" is 4); no number means both are false, so the run goes along `no`. A value that isn't a number fails the run with the node's ID; `FlowChecker` stops that at publish, so it only guards old or hand-made definitions.
+- **Frontend:**
+  - `ConditionNode` and `ConditionOperator` in `flow.models.ts`. `NODE_KINDS.condition` (a fork badge), last in the palette. `CONDITION_OPERATORS` gives each operator a label that reads as part of a sentence ("is more than"); `comparesWithValue` and `comparesNumbers` match `FlowChecker`.
+  - **Ports:** each output dot sits at `28px + 30px × index` through a `--port-index` custom property, which is `outputAnchor`'s `PORT_OFFSET_Y × (index + 1)`. A spec pins the anchors, the yes at 30 and the no at 60. Cards with more than one output label their dots (YES, NO); one-output cards stay as they were. A condition card has extra right padding so the labels don't sit on the text.
+  - `ConditionCardBody` reads as a sentence: the answer as a chip, the operator, the value.
+  - `ConditionInspector`: "Check the answer" picks from `keptVariables` (so slice 4's "variable picker in Condition" is already done for answers; Set variable's names will join the same list). "If it…" picks the operator. "…this" is hidden for the emptiness checks and asks for a number pad for the number ones. The hint explains the matching rule for the chosen operator. A name no step keeps any more stays on the list rather than silently changing the choice; Publish then says what to fix. With no answers kept yet, it says to add an Ask question first.
+
 ## Problems faced
 
 Log these as they happen, newest last. A problem is anything that cost real time: a confusing API, a wrong assumption, a tooling fight.
@@ -211,6 +222,14 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
   - 17:48:07: `name` got the question, and the run was `WAITING`. 17:48:20: Turn off logged `Cancelled 1 waiting runs … up to version 1`. 17:48:23: `Sam` "starts no flow", and the phone got no answer. The run was `CANCELLED`.
   - The inbox showed the whole conversation, with every question and answer from the bot as a bot bubble with the bird.
   - Not checked by hand: expiry after 24 hours (`BotAnswersTests` covers it), and a waiting run staying on its version after a new one goes live (also covered there).
+
+- Slice 3: platform-service 69 (58 + 11 `FlowCheckerTests`: passes with both ways out, refuses no answer, an answer nothing keeps, no operator, no value, a non-number for more/less than; passes a decimal, an emptiness check without a value, a no-line back to the question; refuses a loop through conditions only, and a `next` line from a condition). flow-engine 52 (41 + 8 `ConditionStepTests`: case and spaces, is not, contains, empty and only spaces, the first number, decimals and negatives, no number goes to neither, a non-number value fails; + 3 `BotAnswersTests` with the menu bot: yes gets the menu, "no thanks" gets "OK!" through the second condition, anything else asks again in the same run). Frontend 141 (133 + 3 in `flow-graph.spec.ts`: a new condition, yes and no join to different steps and `next` doesn't, the no anchor sits one port below the yes; + 5 in `node-inspector.spec.ts`: picking the answer, the operator and the value, no value field for "is empty", a gone answer stays on the list, the "add a question first" note). `ng build` clean.
+- **Slice 3 by hand on staging** (2026-12-10, Brave, with the simulator; times are UTC):
+  - In the builder, "Menu Bot": trigger → Ask question "Would you like the menu?", kept as `choice` → Condition "choice is yes" → yes: "Here's the menu." / no: Condition "choice contains no" → yes: "OK!" / no: back to the question. The cards showed YES and NO dots, one port apart, and every line started on its own dot.
+  - Publish first refused the trigger: `menu` already starts Welcome Bot. The conditions passed. With the keyword `lunch` it went live as v1.
+  - 18:01:55: `lunch` → the question; `Yes` → "Here's the menu." Run `COMPLETED`, `{"choice": "Yes"}`.
+  - 18:02:09: `lunch` → the question; `maybe` → the question again; `no thanks` → "OK!". One run, `COMPLETED`, `{"choice": "no thanks"}`. No errors in the engine's log.
+  - Menu Bot is still live on `lunch` in the staging workspace.
 
 ## Decisions
 

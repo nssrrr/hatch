@@ -1,0 +1,10 @@
+@if (hasVariable()) {
+  <p class="check">
+    <span class="variable">{{ node().variable }}</span>
+    <span class="operator">{{ operator() }}</span>
+    <span class="value">{{ shownValue() }}</span>
+  </p>
+}
+@if (!hasVariable()) {
+  <p class="placeholder">Pick the answer this step checks</p>
+}

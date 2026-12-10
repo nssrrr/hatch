@@ -43,7 +43,20 @@ export interface AskQuestionNode {
   variable: string;
 }
 
-export type FlowNode = TriggerNode | SendMessageNode | AskQuestionNode;
+export type ConditionOperator = 'IS' | 'IS_NOT' | 'CONTAINS' | 'IS_EMPTY' | 'IS_NOT_EMPTY' | 'GREATER_THAN' | 'LESS_THAN';
+
+// Compares a kept answer with value and leaves by "yes" or "no". Text is compared trimmed and with case ignored; the
+// number comparisons read the first number in the answer. IS_EMPTY and IS_NOT_EMPTY ignore value.
+export interface ConditionNode {
+  id: string;
+  type: 'condition';
+  position: Position;
+  variable: string;
+  operator: ConditionOperator;
+  value: string;
+}
+
+export type FlowNode = TriggerNode | SendMessageNode | AskQuestionNode | ConditionNode;
 
 export type NodeType = FlowNode['type'];
 

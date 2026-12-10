@@ -1,4 +1,4 @@
-import { addNode, connect, fitView, edgePathsOf, keptVariables, moveNode, newNode, removeEdge, removeNode, toCanvas, zoomAt } from './flow-graph';
+import { addNode, connect, fitView, edgePathsOf, keptVariables, moveNode, newNode, outputAnchor, removeEdge, removeNode, toCanvas, zoomAt } from './flow-graph';
 import { FlowDefinition, FlowNode } from './flow.models';
 
 const TRIGGER: FlowNode = { id: 'trigger', type: 'trigger', position: { x: 0, y: 0 }, keywords: [{ text: 'hi', match: 'EXACT' }] };
@@ -75,6 +75,24 @@ describe('flow-graph', () => {
   it('leaves out an answer with no name yet or a name that isn’t valid', () => {
     const flow = flowOf(TRIGGER, question('q1', ''), question('q2', 'two words'), question('q3', '4guests'));
     expect(keptVariables(flow)).toEqual([]);
+  });
+
+  it('adds a new condition that checks nothing yet, with "is" picked', () => {
+    const step = newNode('condition', { x: 0, y: 0 });
+    expect(step).toEqual({ id: expect.stringMatching(/^n[a-z0-9]{6}$/), type: 'condition', position: { x: 0, y: 0 }, variable: '', operator: 'IS', value: '' });
+  });
+
+  it('joins a condition’s yes and no to different steps', () => {
+    const check: FlowNode = { id: 'check', type: 'condition', position: { x: 0, y: 0 }, variable: 'guests', operator: 'IS', value: 'yes' };
+    const joined = connect(connect(flowOf(TRIGGER, check, GREETING, HOURS), 'check', 'yes', 'greeting'), 'check', 'no', 'hours');
+    expect(joined.edges.map((edge) => edge.port + '→' + edge.to)).toEqual(['yes→greeting', 'no→hours']);
+    expect(connect(joined, 'check', 'next', 'greeting')).toBe(joined);
+  });
+
+  it('starts a condition’s no line one port below its yes line', () => {
+    const check: FlowNode = { id: 'check', type: 'condition', position: { x: 100, y: 200 }, variable: '', operator: 'IS', value: '' };
+    expect(outputAnchor(check, 'yes')).toEqual({ x: 360, y: 230 });
+    expect(outputAnchor(check, 'no')).toEqual({ x: 360, y: 260 });
   });
 
   it('moves a step without touching the others', () => {

@@ -25,6 +25,9 @@
   @case ('askQuestion') {
     <hatch-ask-question-inspector [node]="selected" [variables]="variables()" (changed)="changed.emit($event)" />
   }
+  @case ('condition') {
+    <hatch-condition-inspector [node]="selected" [variables]="variables()" (changed)="changed.emit($event)" />
+  }
 }
 
 @if (removable()) {

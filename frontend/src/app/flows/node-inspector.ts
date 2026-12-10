@@ -1,5 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
 import { AskQuestionInspector } from './ask-question-inspector';
+import { ConditionInspector } from './condition-inspector';
 import { isRemovable, NODE_KINDS } from './flow-graph';
 import { FlowNode } from './flow.models';
 import { SendMessageInspector } from './send-message-inspector';
@@ -9,7 +10,7 @@ import { TriggerInspector } from './trigger-inspector';
 // Delete. Each edit goes out as a whole new node; the builder page puts it in the draft.
 @Component({
   selector: 'hatch-node-inspector',
-  imports: [TriggerInspector, SendMessageInspector, AskQuestionInspector],
+  imports: [TriggerInspector, SendMessageInspector, AskQuestionInspector, ConditionInspector],
   templateUrl: './node-inspector.html',
   styleUrl: './node-inspector.scss',
 })

@@ -1,6 +1,8 @@
 package com.hatch.platform.flow;
 
 import com.hatch.events.flow.AskQuestionNode;
+import com.hatch.events.flow.ConditionNode;
+import com.hatch.events.flow.ConditionNode.Operator;
 import com.hatch.events.flow.FlowDefinition;
 import com.hatch.events.flow.FlowEdge;
 import com.hatch.events.flow.FlowNode;
@@ -31,10 +33,14 @@ class FlowChecker {
     static final int MAX_VARIABLES = 50;
 
     private static final String NEXT = "next";
+    private static final String YES = "yes";
+    private static final String NO = "no";
 
     // An answer's name, as {{vars.<name>}} uses it
     private static final Pattern VARIABLE_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_]{0,39}");
     private static final Pattern VARIABLE_IN_TEXT = Pattern.compile("\\{\\{vars\\.([^}]*)}}");
+    // What a Condition compares a number with: the engine reads the same shape out of the customer's answer
+    private static final Pattern NUMBER = Pattern.compile("-?\\d+(\\.\\d+)?");
 
     private final FlowDefinition definition;
     private final Map<String, String> keywordsInUse;
@@ -62,12 +68,13 @@ class FlowChecker {
         return keyword.strip().toLowerCase(Locale.ROOT);
     }
 
-    // The ports a node's edges can leave from. Condition (010, slice 3) adds one with "yes" and "no".
+    // The ports a node's edges can leave from
     static List<String> outputsOf(FlowNode node) {
         return switch (node) {
             case TriggerNode trigger -> List.of(NEXT);
             case SendMessageNode message -> List.of(NEXT);
             case AskQuestionNode question -> List.of(NEXT);
+            case ConditionNode condition -> List.of(YES, NO);
         };
     }
 
@@ -135,6 +142,7 @@ class FlowChecker {
             case TriggerNode trigger -> checkTrigger(trigger);
             case SendMessageNode message -> checkMessage(message);
             case AskQuestionNode question -> checkQuestion(question);
+            case ConditionNode condition -> checkCondition(condition);
         }
     }
 
@@ -161,6 +169,23 @@ class FlowChecker {
         checkVariableName(question.id(), question.variable());
     }
 
+    private void checkCondition(ConditionNode condition) {
+        if (condition.variable() == null || condition.variable().isBlank()) problem(condition.id(), "Pick the answer this step checks.");
+        Operator operator = condition.operator();
+        if (operator == null) {
+            problem(condition.id(), "Choose how this step compares the answer.");
+            return;
+        }
+        if (operator == Operator.IS_EMPTY || operator == Operator.IS_NOT_EMPTY) return;
+        String value = condition.value();
+        if (value == null || value.isBlank()) {
+            problem(condition.id(), "Type what the answer is compared with.");
+            return;
+        }
+        boolean comparesNumbers = operator == Operator.GREATER_THAN || operator == Operator.LESS_THAN;
+        if (comparesNumbers && !NUMBER.matcher(value.strip()).matches()) problem(condition.id(), "Type a number to compare the answer with, like 8 or 2.5.");
+    }
+
     private void checkText(String nodeId, String text, String whenMissing) {
         if (text == null || text.isBlank()) {
             problem(nodeId, whenMissing);
@@ -185,7 +210,20 @@ class FlowChecker {
     // sent isn't checked: the engine sends an unset one as nothing.
     private void checkVariablesUsed() {
         if (keptVariables.size() > MAX_VARIABLES) problem(null, "A bot can keep at most " + MAX_VARIABLES + " answers.");
-        for (FlowNode node : nodesById.values()) checkVariablesIn(node.id(), textOf(node));
+        for (FlowNode node : nodesById.values()) {
+            checkVariablesIn(node.id(), textOf(node));
+            checkVariableKept(node.id(), variableComparedBy(node));
+        }
+    }
+
+    private void checkVariableKept(String nodeId, String variable) {
+        if (variable == null || variable.isBlank()) return;
+        if (keptVariables.contains(variable)) return;
+        problem(nodeId, "No step keeps a value called " + variable + ".");
+    }
+
+    private static String variableComparedBy(FlowNode node) {
+        return node instanceof ConditionNode condition ? condition.variable() : null;
     }
 
     private void checkVariablesIn(String nodeId, String text) {
@@ -203,6 +241,7 @@ class FlowChecker {
             case TriggerNode trigger -> null;
             case SendMessageNode message -> message.text();
             case AskQuestionNode question -> question.text();
+            case ConditionNode condition -> null;
         };
     }
 

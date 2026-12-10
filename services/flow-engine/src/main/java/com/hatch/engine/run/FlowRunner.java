@@ -4,6 +4,7 @@ import com.hatch.engine.flow.LiveFlow;
 import com.hatch.engine.flow.LiveFlows;
 import com.hatch.events.MessageReceived;
 import com.hatch.events.flow.AskQuestionNode;
+import com.hatch.events.flow.ConditionNode;
 import com.hatch.events.flow.FlowDefinition;
 import com.hatch.events.flow.FlowEdge;
 import com.hatch.events.flow.FlowNode;
@@ -33,12 +34,14 @@ class FlowRunner {
     private final LiveFlows liveFlows;
     private final SendMessageStep sendMessage;
     private final AskQuestionStep askQuestion;
+    private final ConditionStep condition;
 
-    FlowRunner(FlowRunRepository runs, LiveFlows liveFlows, SendMessageStep sendMessage, AskQuestionStep askQuestion) {
+    FlowRunner(FlowRunRepository runs, LiveFlows liveFlows, SendMessageStep sendMessage, AskQuestionStep askQuestion, ConditionStep condition) {
         this.runs = runs;
         this.liveFlows = liveFlows;
         this.sendMessage = sendMessage;
         this.askQuestion = askQuestion;
+        this.condition = condition;
     }
 
     // Must run inside WorkspaceScope and the caller's transaction. Flushed first, so a second active run for the same
@@ -92,6 +95,7 @@ class FlowRunner {
         return switch (node) {
             case SendMessageNode send -> sendMessage.run(send, run, message, stepNumber);
             case AskQuestionNode question -> askQuestion.run(question, run, message, stepNumber);
+            case ConditionNode check -> condition.run(check, run);
             case TriggerNode trigger -> throw new FlowRunFailedException("A line goes into trigger " + trigger.id() + ", but a trigger only starts a flow");
         };
     }

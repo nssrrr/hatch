@@ -119,7 +119,9 @@
   left: -10px;
 }
 
+// One under the other, PORT_OFFSET_Y apart, as outputAnchor in flow-graph.ts draws their lines
 .port-out {
+  top: calc(28px + 30px * var(--port-index, 0));
   right: -10px;
   background: var(--yolk);
   cursor: crosshair;
@@ -132,6 +134,24 @@
 
 .card-body {
   padding: 0 18px 18px;
+}
+
+.port-label {
+  position: absolute;
+  top: calc(28px + 30px * var(--port-index, 0));
+  right: 14px;
+  translate: 0 -50%;
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+// Room for the yes and no labels on the right
+:host([data-type='condition']) .card-head,
+:host([data-type='condition']) .card-body {
+  padding-right: 48px;
 }
 
 @keyframes card-in {

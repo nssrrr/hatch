@@ -1,0 +1,39 @@
+:host {
+  display: block;
+}
+
+.check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+
+.variable {
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--yolk-soft);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.operator {
+  color: var(--ink-soft);
+}
+
+.value {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.value:empty {
+  display: none;
+}
+
+.placeholder {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  font-style: italic;
+}

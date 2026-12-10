@@ -10,7 +10,10 @@
     <span class="problem-badge" role="img" [attr.aria-label]="problemsAriaLabel()" [title]="problemsLabel()">!</span>
   }
   @for (port of ports(); track port) {
-    <span class="port port-out" [attr.data-port]="port" title="Drag to the next step" (pointerdown)="startEdge($event, port)"></span>
+    <span class="port port-out" [style.--port-index]="$index" [attr.data-port]="port" title="Drag to the next step" (pointerdown)="startEdge($event, port)"></span>
+  }
+  @for (port of labelledPorts(); track port) {
+    <span class="port-label" [style.--port-index]="$index" aria-hidden="true">{{ port }}</span>
   }
 </div>
 
@@ -25,6 +28,9 @@
     }
     @case ('askQuestion') {
       <hatch-ask-question-card-body [node]="shown" />
+    }
+    @case ('condition') {
+      <hatch-condition-card-body [node]="shown" />
     }
   }
 </div>

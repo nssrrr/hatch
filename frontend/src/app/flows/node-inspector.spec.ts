@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { AskQuestionNode, FlowNode, SendMessageNode } from './flow.models';
+import { AskQuestionNode, ConditionNode, FlowNode, SendMessageNode } from './flow.models';
 import { NodeInspector } from './node-inspector';
 
 const GREETING: SendMessageNode = { id: 'greeting', type: 'sendMessage', position: { x: 0, y: 0 }, text: 'Hi !' };
+const CHECK: ConditionNode = { id: 'check', type: 'condition', position: { x: 0, y: 0 }, variable: '', operator: 'IS', value: '' };
 const GUESTS: AskQuestionNode = { id: 'guests', type: 'askQuestion', position: { x: 0, y: 0 }, text: 'How many of you?', variable: 'guests' };
 
 describe('NodeInspector', () => {
@@ -60,6 +61,39 @@ describe('NodeInspector', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.field-error')?.textContent).toContain('letters, digits and _');
   });
 
+  it('picks the answer a condition checks from the answers the flow keeps', async () => {
+    const { fixture, changes } = await inspect(CHECK, ['choice', 'guests']);
+    choose(select(fixture, '#condition-answer'), 'guests');
+    expect(changes.at(-1)).toEqual({ ...CHECK, variable: 'guests' });
+  });
+
+  it('changes how a condition compares, and what with', async () => {
+    const { fixture, changes } = await inspect({ ...CHECK, variable: 'guests' }, ['guests']);
+    choose(select(fixture, '#condition-operator'), 'GREATER_THAN');
+    expect(changes.at(-1)).toEqual(expect.objectContaining({ operator: 'GREATER_THAN' }));
+    fixture.componentRef.setInput('node', { ...CHECK, variable: 'guests', operator: 'GREATER_THAN' });
+    await fixture.whenStable();
+    typeInto(valueField(fixture)!, '8');
+    expect(changes.at(-1)).toEqual({ ...CHECK, variable: 'guests', operator: 'GREATER_THAN', value: '8' });
+  });
+
+  it('asks for nothing to compare with when the condition checks for an empty answer', async () => {
+    const { fixture } = await inspect({ ...CHECK, variable: 'guests', operator: 'IS_EMPTY' }, ['guests']);
+    expect(valueField(fixture)).toBeNull();
+  });
+
+  it('keeps a condition’s answer on the list after the question keeping it is gone', async () => {
+    const { fixture } = await inspect({ ...CHECK, variable: 'gone' }, ['guests']);
+    const answer = select(fixture, '#condition-answer');
+    expect(answer.value).toBe('gone');
+    expect([...answer.options].map((option) => option.value)).toEqual(['', 'guests', 'gone']);
+  });
+
+  it('says to add a question first when the flow keeps no answers', async () => {
+    const { fixture } = await inspect(CHECK);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.empty-field')?.textContent).toContain('Add an Ask question');
+  });
+
   it('says what to fix on this step before it can be published', async () => {
     const { fixture } = await inspect(GREETING);
     fixture.componentRef.setInput('problems', ['This step never runs: connect it or delete it.']);
@@ -102,4 +136,17 @@ function answerName(fixture: ComponentFixture<NodeInspector>): HTMLInputElement 
 function typeInto(field: HTMLInputElement, text: string): void {
   field.value = text;
   field.dispatchEvent(new Event('input'));
+}
+
+function select(fixture: ComponentFixture<NodeInspector>, selector: string): HTMLSelectElement {
+  return (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(selector)!;
+}
+
+function choose(field: HTMLSelectElement, value: string): void {
+  field.value = value;
+  field.dispatchEvent(new Event('change'));
+}
+
+function valueField(fixture: ComponentFixture<NodeInspector>): HTMLInputElement | null {
+  return (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#condition-value');
 }

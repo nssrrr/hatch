@@ -46,8 +46,8 @@ final class TriggerMatcher {
         };
     }
 
-    // The same rule platform-service uses to stop two live flows sharing a keyword
-    private static String normalized(String text) {
+    // The same rule platform-service uses to stop two live flows sharing a keyword. Condition compares text the same way.
+    static String normalized(String text) {
         return text.strip().toLowerCase(Locale.ROOT);
     }
 }

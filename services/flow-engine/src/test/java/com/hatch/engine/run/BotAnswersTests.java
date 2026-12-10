@@ -10,6 +10,8 @@ import com.hatch.events.FlowUnpublished;
 import com.hatch.events.MessageReceived;
 import com.hatch.events.MessageSend;
 import com.hatch.events.flow.AskQuestionNode;
+import com.hatch.events.flow.ConditionNode;
+import com.hatch.events.flow.ConditionNode.Operator;
 import com.hatch.events.flow.FlowDefinition;
 import com.hatch.events.flow.FlowEdge;
 import com.hatch.events.flow.FlowNode;
@@ -254,6 +256,38 @@ class BotAnswersTests {
     }
 
     @Test
+    void followsYesWhenTheAnswerMatches() {
+        publishAndWait(UUID.randomUUID(), menuBot());
+        receive(text("hi"));
+        nextAnswer();
+        receive(text(" Yes "));
+        assertThat(nextAnswer().text()).isEqualTo("Here's the menu.");
+        await().atMost(PATIENCE).until(() -> "COMPLETED".equals(runStatus()));
+    }
+
+    @Test
+    void followsNoIntoTheNextCondition() {
+        publishAndWait(UUID.randomUUID(), menuBot());
+        receive(text("hi"));
+        nextAnswer();
+        receive(text("No thanks"));
+        assertThat(nextAnswer().text()).isEqualTo("OK!");
+        await().atMost(PATIENCE).until(() -> "COMPLETED".equals(runStatus()));
+    }
+
+    @Test
+    void asksAgainWhenNeitherConditionHolds() {
+        publishAndWait(UUID.randomUUID(), menuBot());
+        receive(text("hi"));
+        nextAnswer();
+        receive(text("maybe"));
+        assertThat(nextAnswer().text()).isEqualTo("Would you like the menu?");
+        await().atMost(PATIENCE).until(() -> "WAITING".equals(runStatus()) && answerCount() == 0);
+        receive(text("yes"));
+        assertThat(nextAnswer().text()).isEqualTo("Here's the menu.");
+    }
+
+    @Test
     void movesAMessageWithoutAWorkspaceToTheDeadLetterQueue() {
         MessageReceived withoutWorkspace = new MessageReceived(UUID.randomUUID(), null, Instant.now(), "wamid.nowhere", PHONE_NUMBER_ID, SAM, "Sam", "text", "hi", Instant.now());
         send(MessageReceived.ROUTING_KEY, withoutWorkspace);
@@ -312,6 +346,17 @@ class BotAnswersTests {
         return definition(List.of(trigger(), question, reply), List.of(line("trigger", "q1"), line("q1", "m2")));
     }
 
+    // "hi" → "Would you like the menu?" → yes: the menu; contains "no": "OK!"; anything else: the question again
+    private static FlowDefinition menuBot() {
+        AskQuestionNode question = new AskQuestionNode("q1", new Position(420, 160), "Would you like the menu?", "choice");
+        ConditionNode saysYes = new ConditionNode("c1", new Position(760, 160), "choice", Operator.IS, "yes");
+        ConditionNode saysNo = new ConditionNode("c2", new Position(760, 360), "choice", Operator.CONTAINS, "no");
+        SendMessageNode menu = new SendMessageNode("menu", new Position(1100, 160), "Here's the menu.");
+        SendMessageNode ok = new SendMessageNode("ok", new Position(1100, 360), "OK!");
+        List<FlowEdge> edges = List.of(line("trigger", "q1"), line("q1", "c1"), line("c1", "yes", "menu"), line("c1", "no", "c2"), line("c2", "yes", "ok"), line("c2", "no", "q1"));
+        return definition(List.of(trigger(), question, saysYes, saysNo, menu, ok), edges);
+    }
+
     private static TriggerNode trigger() {
         return new TriggerNode("trigger", new Position(80, 160), List.of(new Keyword("hi", Keyword.Match.EXACT), new Keyword("hello", Keyword.Match.EXACT)));
     }
@@ -321,7 +366,11 @@ class BotAnswersTests {
     }
 
     private static FlowEdge line(String from, String to) {
-        return new FlowEdge("e-" + from + "-" + to, from, "next", to);
+        return line(from, "next", to);
+    }
+
+    private static FlowEdge line(String from, String port, String to) {
+        return new FlowEdge("e-" + from + "-" + port + "-" + to, from, port, to);
     }
 
     private static FlowDefinition definition(List<FlowNode> nodes, List<FlowEdge> edges) {
