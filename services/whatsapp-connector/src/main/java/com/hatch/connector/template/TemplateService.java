@@ -1,6 +1,7 @@
 package com.hatch.connector.template;
 
 import com.hatch.connector.account.AccessTokens;
+import com.hatch.connector.account.NumberConnected;
 import com.hatch.connector.meta.MetaGraphClient;
 import com.hatch.connector.meta.MetaRejectedException;
 import com.hatch.connector.meta.MetaTemplate;
@@ -11,13 +12,15 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 // The workspace's templates: listed from our copy, and synced from Meta for every business account the workspace has a
-// number from. Must run inside the workspace (a web request carries it).
+// number from, on request and when a number is connected. Must run inside the workspace (a web request carries it).
 @Service
 class TemplateService {
 
@@ -51,6 +54,18 @@ class TemplateService {
             total = total.plus(sync(account.getKey(), account.getValue()));
         }
         return total;
+    }
+
+    // Runs inside the connect request, so the Templates page isn't empty until the first sync. The number is connected
+    // whatever Meta says here, so a failure doesn't undo it: it's logged, and the next sync shows the user why.
+    @EventListener
+    void syncNewlyConnected(NumberConnected connected) {
+        String accessToken = accessTokens.byBusinessAccount().get(connected.wabaId());
+        try {
+            sync(connected.wabaId(), accessToken);
+        } catch (TemplateSyncRefusedException | RestClientException failed) {
+            log.warn("Connected a number of WhatsApp Business Account {}, but couldn't sync its templates", connected.wabaId(), failed);
+        }
     }
 
     private TemplateSyncResult sync(String wabaId, String accessToken) {

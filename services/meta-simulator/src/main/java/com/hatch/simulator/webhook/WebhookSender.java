@@ -45,14 +45,14 @@ public class WebhookSender {
         this.http = RestClient.builder().requestFactory(requests).build();
     }
 
-    public Delivery deliver(Business business, String wamid, WebhookPayload payload) {
+    public Delivery deliver(Business business, String subject, WebhookPayload payload) {
         byte[] body = json.writeValueAsBytes(payload);
-        if (!businesses.isSubscribed(business)) return deliveries.add(Delivery.notSubscribed(business, wamid, body));
+        if (!businesses.isSubscribed(business)) return deliveries.add(Delivery.notSubscribed(business, subject, body));
         String signed = signature.of(body);
-        return deliveries.add(post(business, wamid, body, signed));
+        return deliveries.add(post(business, subject, body, signed));
     }
 
-    private Delivery post(Business business, String wamid, byte[] body, String signed) {
+    private Delivery post(Business business, String subject, byte[] body, String signed) {
         RestClient.RequestBodySpec request = http.post().uri(simulator.webhookUrl());
         request.contentType(MediaType.APPLICATION_JSON);
         request.header(SIGNATURE_HEADER, signed);
@@ -60,10 +60,10 @@ public class WebhookSender {
         request.body(body);
         try {
             Answer answer = request.exchange(WebhookSender::answerOf);
-            return Delivery.answered(business, wamid, body, answer.status(), answer.body());
+            return Delivery.answered(business, subject, body, answer.status(), answer.body());
         } catch (RestClientException failed) {
-            log.warn("Couldn't deliver webhook {} to {}", wamid, simulator.webhookUrl(), failed);
-            return Delivery.unreachable(business, wamid, body, simulator.webhookUrl(), failed.getMessage());
+            log.warn("Couldn't deliver the webhook about {} to {}", subject, simulator.webhookUrl(), failed);
+            return Delivery.unreachable(business, subject, body, simulator.webhookUrl(), failed.getMessage());
         }
     }
 

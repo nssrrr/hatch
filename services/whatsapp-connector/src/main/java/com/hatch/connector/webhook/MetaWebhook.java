@@ -1,13 +1,17 @@
 package com.hatch.connector.webhook;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.hatch.connector.template.TemplateStatusUpdate;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
 // The parts of Meta's webhook body that we read; everything else is ignored. One POST can carry several entries, each
-// entry several changes, and each change's value holds incoming messages, status updates, or both.
+// entry several changes. What a change's value holds depends on its field: for "messages", incoming messages, status
+// updates, or both; for "message_template_status_update", a template's new status.
 record MetaWebhook(List<Entry> entry) {
+
+    static final String TEMPLATE_STATUS_FIELD = "message_template_status_update";
 
     MetaWebhook {
         entry = entry == null ? List.of() : entry;
@@ -37,6 +41,14 @@ record MetaWebhook(List<Entry> entry) {
         return updates;
     }
 
+    List<TemplateStatusUpdate> templateStatusUpdates() {
+        List<TemplateStatusUpdate> updates = new ArrayList<>();
+        for (Entry item : entry) {
+            updates.addAll(item.templateStatusUpdates());
+        }
+        return updates;
+    }
+
     int messageCount() {
         int count = 0;
         for (Value value : values()) {
@@ -53,7 +65,8 @@ record MetaWebhook(List<Entry> entry) {
         return count;
     }
 
-    record Entry(List<Change> changes) {
+    // id is the WhatsApp Business Account's ID. time (Unix seconds) only comes with template changes.
+    record Entry(String id, Long time, List<Change> changes) {
 
         Entry {
             changes = changes == null ? List.of() : changes;
@@ -67,12 +80,22 @@ record MetaWebhook(List<Entry> entry) {
             }
             return values;
         }
+
+        List<TemplateStatusUpdate> templateStatusUpdates() {
+            List<TemplateStatusUpdate> updates = new ArrayList<>();
+            for (Change change : changes) {
+                if (!TEMPLATE_STATUS_FIELD.equals(change.field()) || change.value() == null) continue;
+                updates.add(change.value().toTemplateStatusUpdate(id, time));
+            }
+            return updates;
+        }
     }
 
     record Change(String field, Value value) {
     }
 
-    record Value(Metadata metadata, List<Contact> contacts, List<Message> messages, List<Status> statuses) {
+    // One record for every field's value, as Meta's own docs treat it: each field fills its own parts, the rest stay null
+    record Value(Metadata metadata, List<Contact> contacts, List<Message> messages, List<Status> statuses, String event, @JsonProperty("message_template_id") Long messageTemplateId, String reason) {
 
         Value {
             contacts = contacts == null ? List.of() : contacts;
@@ -98,6 +121,13 @@ record MetaWebhook(List<Entry> entry) {
                 updates.add(status.toUpdate(metadata.phoneNumberId()));
             }
             return updates;
+        }
+
+        // event is the template's new status. The template's ID is a number in this webhook, a string everywhere else.
+        TemplateStatusUpdate toTemplateStatusUpdate(String wabaId, Long time) {
+            if (messageTemplateId == null || event == null) throw new IllegalArgumentException("Meta sent a template status update without its template ID or event, for WhatsApp Business Account " + wabaId);
+            if (time == null) throw new IllegalArgumentException("Meta sent status " + event + " of template " + messageTemplateId + " without a time");
+            return TemplateStatusUpdate.from(wabaId, String.valueOf(messageTemplateId), event, reason, Instant.ofEpochSecond(time));
         }
 
         // The sender's profile sits in contacts[], matched by WhatsApp ID. Meta can leave it out.

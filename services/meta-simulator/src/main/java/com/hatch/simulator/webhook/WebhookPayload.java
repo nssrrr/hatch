@@ -1,12 +1,18 @@
 package com.hatch.simulator.webhook;
 
 import com.hatch.simulator.business.Business;
+import com.hatch.simulator.business.Template;
+import java.time.Instant;
 import java.util.List;
 
-// The body of a Meta webhook (snake_case once serialised, nulls left out): entry[].changes[].value holds the business
-// number's metadata and either what a customer wrote or how the business's own message is getting on. Shaped like the
-// "messages" and "statuses" samples in Meta's Cloud API docs.
+// The body of a Meta webhook (snake_case once serialised, nulls left out). entry[].changes[].value depends on the
+// change's field:
+// - "messages": the business number's metadata, and either what a customer wrote or how the business's own message is
+//   getting on. Shaped like the "messages" and "statuses" samples in Meta's Cloud API docs.
+// - "message_template_status_update": a template's new status. Shaped like Meta's sample for that field.
 public record WebhookPayload(String object, List<Entry> entry) {
+
+    private static final String OBJECT = "whatsapp_business_account";
 
     public static WebhookPayload messages(Business business, Contact contact, Message message) {
         return of(business, new Value("whatsapp", metadataOf(business), List.of(contact), List.of(message), null));
@@ -16,22 +22,38 @@ public record WebhookPayload(String object, List<Entry> entry) {
         return of(business, new Value("whatsapp", metadataOf(business), null, null, List.of(status)));
     }
 
+    // entry.time is when it changed, in Unix seconds. The template's ID is a number here, unlike in the Graph API.
+    public static WebhookPayload templateStatus(Business business, Template template, Instant at) {
+        TemplateStatus value = new TemplateStatus(template.status(), Long.parseLong(template.id()), template.name(), template.language(), template.rejectedReason());
+        Entry entry = new Entry(business.wabaId(), at.getEpochSecond(), List.of(new Change(value, "message_template_status_update")));
+        return new WebhookPayload(OBJECT, List.of(entry));
+    }
+
     private static WebhookPayload of(Business business, Value value) {
-        Entry entry = new Entry(business.wabaId(), List.of(new Change(value, "messages")));
-        return new WebhookPayload("whatsapp_business_account", List.of(entry));
+        Entry entry = new Entry(business.wabaId(), null, List.of(new Change(value, "messages")));
+        return new WebhookPayload(OBJECT, List.of(entry));
     }
 
     private static Metadata metadataOf(Business business) {
         return new Metadata(business.phoneNumberDigits(), business.phoneNumberId());
     }
 
-    public record Entry(String id, List<Change> changes) {
+    // time is only there for template changes, as in Meta's samples
+    public record Entry(String id, Long time, List<Change> changes) {
     }
 
-    public record Change(Value value, String field) {
+    public record Change(ChangeValue value, String field) {
     }
 
-    public record Value(String messagingProduct, Metadata metadata, List<Contact> contacts, List<Message> messages, List<Status> statuses) {
+    // Two kinds today, one per field the simulator sends
+    public sealed interface ChangeValue permits Value, TemplateStatus {
+    }
+
+    public record Value(String messagingProduct, Metadata metadata, List<Contact> contacts, List<Message> messages, List<Status> statuses) implements ChangeValue {
+    }
+
+    // event is the template's new status; reason is NONE unless it was rejected
+    public record TemplateStatus(String event, long messageTemplateId, String messageTemplateName, String messageTemplateLanguage, String reason) implements ChangeValue {
     }
 
     public record Metadata(String displayPhoneNumber, String phoneNumberId) {

@@ -1,11 +1,13 @@
 package com.hatch.connector.account;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
-// Which workspace a connected number belongs to. Webhooks arrive without a workspace, so this is the one read that crosses
-// workspaces (see decisions.md). A number belongs to one workspace at most, so the answer is never ambiguous.
+// Which workspaces connected numbers belong to. Webhooks arrive without a workspace, so these are the only reads that
+// cross workspaces (see decisions.md). A number belongs to one workspace at most; a business account's numbers can be
+// spread over several.
 @Component
 public class NumberOwners {
 
@@ -17,5 +19,9 @@ public class NumberOwners {
 
     public Optional<UUID> workspaceOf(String phoneNumberId) {
         return accounts.findWorkspaceIdAcrossWorkspaces(phoneNumberId);
+    }
+
+    public List<UUID> workspacesOfBusinessAccount(String wabaId) {
+        return accounts.findWorkspaceIdsByWabaIdAcrossWorkspaces(wabaId);
     }
 }

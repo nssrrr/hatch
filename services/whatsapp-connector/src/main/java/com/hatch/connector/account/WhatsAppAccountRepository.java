@@ -6,8 +6,8 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
-// Workspace-scoped by @TenantId: every method here only sees the current workspace's numbers, except the one named
-// "AcrossWorkspaces".
+// Workspace-scoped by @TenantId: every method here only sees the current workspace's numbers, except the ones named
+// "...AcrossWorkspaces".
 interface WhatsAppAccountRepository extends JpaRepository<WhatsAppAccount, UUID> {
 
     Optional<WhatsAppAccount> findByPhoneNumberId(String phoneNumberId);
@@ -17,4 +17,8 @@ interface WhatsAppAccountRepository extends JpaRepository<WhatsAppAccount, UUID>
     // Native SQL on purpose: Hibernate's @TenantId filter doesn't apply to it. Only for NumberOwners.
     @Query(value = "SELECT workspace_id FROM whatsapp_accounts WHERE phone_number_id = :phoneNumberId", nativeQuery = true)
     Optional<UUID> findWorkspaceIdAcrossWorkspaces(String phoneNumberId);
+
+    // Native SQL for the same reason, and only for NumberOwners. Numbers of one business account can be in several workspaces.
+    @Query(value = "SELECT DISTINCT workspace_id FROM whatsapp_accounts WHERE waba_id = :wabaId", nativeQuery = true)
+    List<UUID> findWorkspaceIdsByWabaIdAcrossWorkspaces(String wabaId);
 }

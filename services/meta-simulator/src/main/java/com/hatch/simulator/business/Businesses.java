@@ -41,6 +41,13 @@ public class Businesses {
         return business;
     }
 
+    public Business getByWabaId(String wabaId) {
+        for (Business business : all) {
+            if (business.wabaId().equals(wabaId)) return business;
+        }
+        throw new IllegalArgumentException("No pretend business has WhatsApp Business Account ID " + wabaId);
+    }
+
     public void subscribe(Business business) {
         subscribedWabaIds.add(business.wabaId());
     }

@@ -31,7 +31,7 @@ A WABA that fails (expired token, Meta down) fails the request with Meta's reaso
 - The workspaces that own the WABA come from `findWorkspaceIdsByWabaIdAcrossWorkspaces`, a second native cross-workspace read next to `NumberOwners`', named as the principles ask (decisions.md, 2026-12-05).
 - In each of those workspaces' scope, the template's status and reason are set. `REINSTATED` means approved again; `FLAGGED` is about quality, which we don't show yet, so it's logged and skipped.
 - A template Hatch hasn't synced yet is logged and skipped: the next sync brings it in with its components.
-- Statuses can go any way (approved → paused → approved), so unlike message ticks there's no forward-only rule. Meta's events are rare and sent once per change; a duplicate sets the same status again.
+- Statuses can go any way (approved → paused → approved), so unlike message ticks there's no forward-only rule on the status itself. Instead, each change carries Meta's time (`entry[].time`), and a change older than the last one applied is ignored. A duplicate has the same time, so it sets the same status again.
 
 **Sync after connecting (slice 2).** Connecting a number syncs its WABA straight after the account is saved. A failed sync is logged, never thrown: the number is connected either way, and "Sync now" is there.
 
@@ -87,7 +87,7 @@ Each slice runs end to end and can be shown to someone.
    - The connector stores them (`V7`) and serves `GET /api/templates` and `POST /api/templates/sync`.
    - The Templates page shows "Sync now" and a card per template: name, language, category, status pill, body text. Both empty states.
    - **Check on staging:** in Brave, Sync now shows Sunny Side Bakery's templates with the simulator's statuses. A second sync answers "Up to date". Nest Fitness's templates never show in this workspace.
-2. [ ] **Statuses update themselves.**
+2. [x] **Statuses update themselves.** **Done 2026-12-10.**
    - The simulator page gets a Templates panel per business: approve, reject (with a reason), pause, and submit a new template (pending). Each change sends a signed `message_template_status_update` webhook.
    - The connector routes the webhook by `field`, finds the WABA's workspaces, and sets the status and reason. Connecting a number syncs its WABA straight away.
    - **Check on staging:** reject a template on the simulator; reloading Hatch's Templates shows it rejected with the reason, without a sync. A template submitted on the simulator shows up as pending after a sync, and turns approved by itself once approved there.
@@ -138,7 +138,7 @@ Each slice runs end to end and can be shown to someone.
   - A 4xx from Meta becomes `TemplateSyncRefusedException`. The answer is a 400: "Meta wouldn't share your templates: …", with advice to reconnect with a new token.
   - Meta's `rejected_reason` "NONE" is stored as null.
 - **Connector, listing:** `TemplateDto` flattens the stored components into header, body, footer and buttons through `TemplateComponent`, which ignores fields it doesn't know.
-- **Not mapped yet:** V7 has `status_changed_at`, but the entity doesn't map it. Slice 2's status webhook sets it.
+- **Not mapped yet:** V7 has `status_changed_at`, but the entity doesn't map it. Slice 2's status webhook sets it (mapped since slice 2).
 - **The JSONB risk is closed:**
   - `@JdbcTypeCode(SqlTypes.JSON)` on a `String` field works with Hibernate 7 and Jackson 3.
   - Hibernate passes a `String` through as it is, so no JSON format mapper is involved. Parsing is done by the connector's own `JsonMapper`.
@@ -147,6 +147,36 @@ Each slice runs end to end and can be shown to someone.
   - After a sync it says "Synced: 5 new." or "All up to date".
   - Status pills: Approved in robin, In review in yolk, Rejected in ember, anything else grey.
   - The body shows as a chat bubble.
+
+**Slice 2 (2026-12-10).**
+
+- **Simulator, templates that change:**
+  - `template/Templates` holds each business's templates in memory, seeded from `application.yml`. A restart resets them, like the subscriptions. Submitted templates get IDs from `1240000000009001` up.
+  - The Graph API's `message_templates` now lists from `Templates`, so a review shows up in Hatch's next sync too.
+  - `TemplateReviews.review` approves, rejects or pauses a template, then sends the webhook through `WebhookSender`, as the phone does. A rejection needs a reason. Anything else sends `reason: "NONE"`.
+  - `TemplateReviews.submit` checks the name the way Meta does (lowercase letters, digits and underscores) and the category, then adds the template as PENDING.
+  - `WebhookPayload.templateStatus` builds Meta's shape: the entry's `id` is the WABA, the entry has a `time`, the field is `message_template_status_update`, and `message_template_id` is a number. `Change.value` is now a sealed `ChangeValue`: either the messages' `Value` or `TemplateStatus`.
+  - `Delivery.wamid` became `subject`, which holds a wamid or a template ID.
+- **Simulator, the page:**
+  - A Templates section with a card per business. Each template has Approve, Pause, a reason list and Reject. The button for the status it already has is off, because Meta only reports changes.
+  - Each template shows the result of the latest webhook about it.
+  - A "Submit a template" form sits under the cards, outside what the 2-second poll redraws, so typing isn't lost.
+  - New page API: `POST /sim/api/templates/{id}/review` and `POST /sim/api/templates`, JSON only like the others.
+- **Connector, the webhook:**
+  - `MetaWebhook` now reads `entry[].id` and `entry[].time`. For `field == "message_template_status_update"` it builds a `TemplateStatusUpdate`:
+    - `REINSTATED` becomes `APPROVED`
+    - the reason is kept only for a rejection, and `NONE` becomes null
+  - The log line is now `Verified webhook: N messages, M statuses, K template statuses`.
+- **Connector, applying it (`TemplateStatuses`):**
+  - `FLAGGED` is skipped: it's a quality warning, and the template can still be sent.
+  - It finds the workspaces from `NumberOwners.workspacesOfBusinessAccount`, which uses the native `findWorkspaceIdsByWabaIdAcrossWorkspaces`. Then, for each workspace, it opens `WorkspaceScope` and a transaction.
+  - A template not synced yet is skipped and logged. A WABA no workspace has a number from is dropped with a warning. Meta gets a 200 either way.
+  - `Template.changeStatus` ignores a change older than `status_changed_at`.
+  - A sync sets the status but not `status_changed_at`, because the Graph API doesn't say when the status changed.
+- **Connector, syncing after connect:**
+  - `WhatsAppAccountService` publishes a Spring event, `NumberConnected(wabaId)`, with no token in it. That keeps `account` from depending on `template`, which already depends on `account`.
+  - `TemplateService.syncNewlyConnected` runs inside the connect request, so it is already in the right workspace.
+  - Meta refusing or not answering is logged as a warning, and the number stays connected.
 
 ## Problems faced
 
@@ -224,6 +254,39 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
 - Second Sync now: `added=0, updated=0, removed=0`. Comparing components as JSON held up against Postgres's normalised JSONB, so nothing was counted as updated.
 - In Brave: the first sync said "Synced: 5 new." and showed the five cards with the right status pills (Approved, In review, Rejected). The second said "All up to date".
 - Nest Fitness isn't connected in any workspace on staging, so the "another workspace" case rests on `neverShowsAnotherWorkspacesTemplates`.
+
+**Automated, slice 2:**
+
+- meta-simulator `TemplateReviewTests` (7):
+  - a rejection reaches Hatch shaped like Meta's: entry `id` and `time`, the field, a numeric template ID, the name, the language and the reason
+  - the Graph API lists a reviewed template with its new status
+  - anything but a rejection sends `NONE` as the reason
+  - a rejection without a reason is refused
+  - a review for a business that hasn't subscribed is logged "Not sent"
+  - a submitted template is listed as PENDING
+  - a name Meta would refuse is refused
+- whatsapp-connector `TemplateStatusTests` (8), sending signed webhooks:
+  - a rejection is stored with Meta's reason
+  - an approval clears the reason
+  - REINSTATED shows as approved
+  - FLAGGED leaves the template approved
+  - a status older than the one shown is ignored
+  - every workspace with a number from the WABA is updated
+  - a template not synced yet is left to the next sync
+  - an unknown WABA is dropped
+- whatsapp-connector `TemplateTests` (2 new): connecting a number brings in its templates, and the number still connects when Meta refuses its templates.
+- Totals at the end of slice 2: connector 64, simulator 39. The other modules weren't changed.
+
+**By hand on staging, slice 2 (2026-12-10, Brave; times are UTC):**
+
+- 23:28:06: Ahmad reconnected Sunny Side Bakery in Settings, which was needed after the simulator restart. The same request synced its 5 templates (`added=0, updated=0, removed=0`), without Sync now.
+- 23:28:41: he rejected `weekend_offer` on the simulator with INCORRECT_CATEGORY.
+  - The connector logged `Verified webhook: 0 messages, 0 statuses, 1 template statuses` and `Template weekend_offer (1240000000000104) is now REJECTED`.
+  - The row now held REJECTED, INCORRECT_CATEGORY and `status_changed_at` 23:28:40. `synced_at` was unchanged, so no sync had run.
+- 23:29:51: after he submitted `spring_menu` on the simulator, Sync now added it (`added=1`).
+- 23:30:05: he approved `spring_menu` on the simulator. The connector logged `is now APPROVED`, and the row was APPROVED with no reason.
+- In Brave, after a reload and without a sync, Hatch's Templates page showed `weekend_offer` as Rejected with its reason and `spring_menu` as Approved.
+- The FLAGGED skip was added after this check. It reached staging with 009's deploy, and the templates came through that deploy intact.
 
 ## Decisions
 

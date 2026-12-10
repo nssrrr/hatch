@@ -4,6 +4,7 @@ import com.hatch.simulator.business.Business;
 import com.hatch.simulator.business.Businesses;
 import com.hatch.simulator.phone.ChatMessage;
 import com.hatch.simulator.phone.Phone;
+import com.hatch.simulator.template.Templates;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,10 +26,12 @@ class GraphController {
 
     private final Businesses businesses;
     private final Phone phone;
+    private final Templates templates;
 
-    GraphController(Businesses businesses, Phone phone) {
+    GraphController(Businesses businesses, Phone phone, Templates templates) {
         this.businesses = businesses;
         this.phone = phone;
+        this.templates = templates;
     }
 
     @GetMapping("/{wabaId}/phone_numbers")
@@ -44,7 +47,7 @@ class GraphController {
     MessageTemplates messageTemplates(@PathVariable String wabaId, @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization, @RequestParam(defaultValue = "" + MessageTemplates.DEFAULT_LIMIT) int limit, @RequestParam(required = false) String after) {
         Business business = authorise(authorization);
         if (!business.wabaId().equals(wabaId)) throw GraphException.unsupported("get", wabaId);
-        return MessageTemplates.page(business.templates(), after, limit, ServletUriComponentsBuilder.fromCurrentRequest());
+        return MessageTemplates.page(templates.of(business), after, limit, ServletUriComponentsBuilder.fromCurrentRequest());
     }
 
     @PostMapping("/{wabaId}/subscribed_apps")

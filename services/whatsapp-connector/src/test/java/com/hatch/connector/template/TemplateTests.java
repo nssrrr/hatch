@@ -139,16 +139,38 @@ class TemplateTests {
         result.andExpect(jsonPath("$.detail").value(containsString("Session has expired"))).andExpect(jsonPath("$.detail").value(containsString("connect your number again")));
     }
 
+    @Test
+    void connectingANumberBringsInItsTemplates() throws Exception {
+        UUID ours = UUID.randomUUID();
+        String wabaId = meta.addBusinessAccount();
+        meta.setTemplates(wabaId, List.of(approved("901", "order_ready"), approved("902", "hello_world"), approved("903", "class_reminder")));
+        connect(ours, wabaId);
+        list(ours).andExpect(jsonPath("$.length()").value(3));
+    }
+
+    @Test
+    void connectsTheNumberEvenWhenMetaRefusesItsTemplates() throws Exception {
+        UUID ours = UUID.randomUUID();
+        String wabaId = meta.addBusinessAccount();
+        meta.expireTokenOf(wabaId);
+        connect(ours, wabaId);
+        list(ours).andExpect(jsonPath("$.length()").value(0));
+    }
+
     private static String approved(String id, String name) {
         return FakeMeta.template(id, name, "APPROVED", "NONE", "Hi {{1}}, your order is ready");
     }
 
     private String connectedBusinessAccount(UUID workspaceId) throws Exception {
         String wabaId = meta.addBusinessAccount();
+        connect(workspaceId, wabaId);
+        return wabaId;
+    }
+
+    private void connect(UUID workspaceId, String wabaId) throws Exception {
         String body = """
                 {"phoneNumberId":"%s","wabaId":"%s","accessToken":"%s"}""".formatted(meta.addNumber(wabaId), wabaId, FakeMeta.VALID_TOKEN);
         mockMvc.perform(asWorkspace(post("/api/whatsapp/accounts"), workspaceId).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
-        return wabaId;
     }
 
     private ResultActions sync(UUID workspaceId) throws Exception {

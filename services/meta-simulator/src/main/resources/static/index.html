@@ -34,6 +34,28 @@
       <p class="hint">Connect one in Hatch's Settings with these details. Connecting subscribes Hatch to its webhooks.</p>
       <div id="businesses" class="businesses"></div>
 
+      <h2 class="section-title">Templates</h2>
+      <p class="hint">Plays WhatsApp Manager. Approve, pause or reject a template and Hatch hears about it with a webhook. A new template waits for review, and Hatch only sees it after its next sync.</p>
+      <p id="template-error" class="error" hidden></p>
+      <div id="templates" class="templates"></div>
+      <form id="submit-template" class="card submit-template">
+        <h3>Submit a template</h3>
+        <div class="form-grid">
+          <label>Business <select id="template-business"></select></label>
+          <label>Name <input id="template-name" placeholder="spring_menu" maxlength="512" autocomplete="off"></label>
+          <label>Language <input id="template-language" value="en_US" maxlength="16" autocomplete="off"></label>
+          <label>Category
+            <select id="template-category">
+              <option>UTILITY</option>
+              <option>MARKETING</option>
+              <option>AUTHENTICATION</option>
+            </select>
+          </label>
+        </div>
+        <label class="wide">Body <textarea id="template-body" rows="2" maxlength="1024" placeholder="Hi {{1}}, our spring menu is here!"></textarea></label>
+        <button type="submit">Submit for review</button>
+      </form>
+
       <h2 class="section-title">Webhook deliveries</h2>
       <ol id="deliveries" class="deliveries"></ol>
     </section>

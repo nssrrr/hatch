@@ -37,6 +37,8 @@ class Template {
     private String components;
 
     private Instant syncedAt;
+    // When Meta last changed the status, from its status webhooks. A sync doesn't know it, so it's null until the first one.
+    private Instant statusChangedAt;
 
     protected Template() {
     }
@@ -61,6 +63,16 @@ class Template {
         this.rejectedReason = reasonOf(meta);
         this.components = components;
         this.syncedAt = now;
+    }
+
+    // From a status webhook. Meta doesn't promise to deliver them in order, so a change older than the last one applied
+    // is ignored. Returns whether it was applied.
+    boolean changeStatus(String newStatus, String newRejectedReason, Instant changedAt) {
+        if (statusChangedAt != null && changedAt.isBefore(statusChangedAt)) return false;
+        this.status = newStatus;
+        this.rejectedReason = newRejectedReason;
+        this.statusChangedAt = changedAt;
+        return true;
     }
 
     // Everything but the components, which are compared as JSON

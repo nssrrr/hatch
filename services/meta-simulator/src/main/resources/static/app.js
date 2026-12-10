@@ -6,6 +6,8 @@ const POLL_MS = 2000;
 const COPIED_MS = 1200;
 const BUSINESS_TICKS = { ACCEPTED: '…', SENT: '✓ sent', DELIVERED: '✓✓ delivered', READ: '✓✓ read', FAILED: '⚠ failed' };
 const WINDOW_CLOSED = 'Failed: this customer hasn’t written to the business in the last 24 hours (Meta error 131047)';
+// Reasons Meta gives when it rejects a template
+const REJECTION_REASONS = ['INVALID_FORMAT', 'INCORRECT_CATEGORY', 'PROMOTIONAL', 'ABUSIVE_CONTENT', 'TAG_CONTENT_MISMATCH', 'SCAM'];
 const page = { state: null, secretShown: false, drawn: {} };
 
 document.addEventListener('DOMContentLoaded', start);
@@ -16,6 +18,7 @@ function start() {
   byId('customer-number').addEventListener('input', drawPhone);
   byId('reveal-secret').addEventListener('click', toggleSecret);
   byId('copy-secret').addEventListener('click', () => copy(page.state.app_secret, byId('copy-secret')));
+  byId('submit-template').addEventListener('submit', submitTemplate);
   refresh();
   setInterval(refresh, POLL_MS);
 }
@@ -28,6 +31,8 @@ async function refresh() {
   page.state = await response.json();
   drawApp();
   if (changed('businesses', page.state.businesses)) drawBusinesses();
+  const templates = templatesView();
+  if (changed('templates', templates)) drawTemplates(templates);
   if (changed('deliveries', page.state.deliveries)) drawDeliveries();
   drawPhone();
   readOpenChat();
@@ -49,6 +54,7 @@ function toggleSecret() {
 function drawBusinesses() {
   byId('businesses').replaceChildren(...page.state.businesses.map(businessCard));
   drawBusinessSelect();
+  drawTemplateBusinessSelect();
 }
 
 function businessCard(business) {
@@ -93,6 +99,114 @@ function deliveryItem(delivery) {
   const item = element('li', 'delivery');
   item.append(head, element('p', 'delivery-result', delivery.result), payload);
   return item;
+}
+
+// --- Templates (WhatsApp Manager) ---
+
+// What the templates part shows: each business's templates, each with the latest webhook about it (deliveries are
+// newest first)
+function templatesView() {
+  return page.state.businesses.map((business) => ({ name: business.name, templates: business.templates.map(withLatestDelivery) }));
+}
+
+function withLatestDelivery(template) {
+  return { template, delivery: page.state.deliveries.find((delivery) => delivery.subject === template.id) ?? null };
+}
+
+function drawTemplates(view) {
+  byId('templates').replaceChildren(...view.map(templatesCard));
+}
+
+function templatesCard(business) {
+  const head = element('div', 'business-head');
+  head.append(avatar(business.name), element('strong', '', business.name));
+  const list = element('ul', 'template-list');
+  list.append(...business.templates.map(templateItem));
+  const card = element('article', 'card');
+  card.append(head, list);
+  return card;
+}
+
+function templateItem({ template, delivery }) {
+  const head = element('div', 'template-head');
+  head.append(element('strong', '', template.name), element('span', 'muted', `${template.language} · ${template.category}`), element('span', `pill ${statusOutcome(template.status)}`, statusText(template)));
+  const item = element('li', 'template');
+  item.append(head, element('p', 'template-body', bodyOf(template)), reviewActions(template));
+  if (delivery) item.append(element('p', 'template-result muted', `Last webhook: ${delivery.result}`));
+  return item;
+}
+
+function statusText(template) {
+  if (template.status === 'REJECTED') return `REJECTED · ${template.rejected_reason}`;
+  return template.status;
+}
+
+function statusOutcome(status) {
+  if (status === 'APPROVED') return 'ok';
+  if (status === 'REJECTED') return 'bad';
+  return '';
+}
+
+function bodyOf(template) {
+  const body = template.components.find((component) => component.type === 'BODY');
+  return body ? body.text : '(no body)';
+}
+
+// The button for the status a template already has is off: Meta only reports changes
+function reviewActions(template) {
+  const reason = element('select', 'reason');
+  reason.append(...REJECTION_REASONS.map((value) => element('option', '', value)));
+  const actions = element('div', 'template-actions');
+  actions.append(reviewButton(template, 'Approve', 'APPROVED'), reviewButton(template, 'Pause', 'PAUSED'), reason, reviewButton(template, 'Reject', 'REJECTED', reason));
+  return actions;
+}
+
+function reviewButton(template, label, status, reason) {
+  const button = element('button', 'ghost', label);
+  button.type = 'button';
+  button.disabled = template.status === status;
+  button.addEventListener('click', () => review(template, status, reason?.value));
+  return button;
+}
+
+async function review(template, status, rejectedReason) {
+  const request = { status, rejected_reason: rejectedReason };
+  const response = await fetch(`sim/api/templates/${template.id}/review`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request) }).catch(() => null);
+  if (!response) return showTemplateError('Lost the simulator. Is it running?');
+  if (!response.ok) return showTemplateError(await problemOf(response));
+  byId('template-error').hidden = true;
+  await refresh();
+}
+
+function drawTemplateBusinessSelect() {
+  const select = byId('template-business');
+  const selected = select.value;
+  select.replaceChildren(...page.state.businesses.map(templateBusinessOption));
+  if (selected) select.value = selected;
+}
+
+function templateBusinessOption(business) {
+  const option = element('option', '', business.name);
+  option.value = business.waba_id;
+  return option;
+}
+
+async function submitTemplate(event) {
+  event.preventDefault();
+  const submission = { waba_id: byId('template-business').value, name: byId('template-name').value.trim(), language: byId('template-language').value.trim(), category: byId('template-category').value, body: byId('template-body').value };
+  const response = await fetch('sim/api/templates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(submission) }).catch(() => null);
+  if (!response) return showTemplateError('Lost the simulator. Is it running?');
+  if (!response.ok) return showTemplateError(await problemOf(response));
+  byId('template-name').value = '';
+  byId('template-body').value = '';
+  byId('template-error').hidden = true;
+  await refresh();
+}
+
+function showTemplateError(message) {
+  const error = byId('template-error');
+  error.textContent = message;
+  error.hidden = false;
 }
 
 // --- Phone ---
@@ -150,7 +264,7 @@ function switchCustomer(customer) {
 // The customer's own messages sit on the right with their webhook delivery; the business's replies on the left
 function bubbleOf(message) {
   if (message.sender === 'BUSINESS') return businessBubbleOf(message);
-  const delivery = page.state.deliveries.find((item) => item.wamid === message.wamid);
+  const delivery = page.state.deliveries.find((item) => item.subject === message.wamid);
   return { side: 'from-customer', text: message.text, time: timeOf(message.sent_at), tick: tickOf(delivery), outcome: delivery ? outcomeOf(delivery) : '', detail: delivery ? delivery.result : 'No delivery recorded' };
 }
 

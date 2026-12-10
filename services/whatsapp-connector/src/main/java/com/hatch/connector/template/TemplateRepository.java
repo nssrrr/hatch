@@ -1,6 +1,7 @@
 package com.hatch.connector.template;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -10,4 +11,6 @@ interface TemplateRepository extends JpaRepository<Template, UUID> {
     List<Template> findAllByOrderByNameAscLanguageAsc();
 
     List<Template> findAllByWabaId(String wabaId);
+
+    Optional<Template> findByMetaTemplateId(String metaTemplateId);
 }

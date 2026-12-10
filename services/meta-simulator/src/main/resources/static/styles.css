@@ -107,6 +107,7 @@ button {
 
 button.ghost { padding: 4px 12px; background: var(--chip); color: var(--text); }
 button:hover { filter: brightness(1.08); }
+button:disabled { opacity: 0.45; cursor: default; filter: none; }
 
 .pill { padding: 2px 10px; border-radius: 999px; background: var(--chip); color: var(--muted); font-size: 12px; font-weight: 600; }
 .pill.ok { background: var(--ok-soft); color: var(--ok); }
@@ -121,6 +122,24 @@ button:hover { filter: brightness(1.08); }
 .delivery summary { cursor: pointer; color: var(--muted); }
 
 .empty { color: var(--muted); list-style: none; padding: 12px; text-align: center; }
+
+/* Templates, like WhatsApp Manager */
+.templates { display: grid; gap: 12px; }
+.template-list { list-style: none; margin: 0; padding: 0; }
+.template { padding: 10px 0; border-top: 1px solid var(--line); }
+.template-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.template-head .pill { margin-left: auto; }
+.template-body { margin: 4px 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.template-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.template-actions .reason { padding: 3px 8px; font-size: 12px; }
+.template-result { margin: 6px 0 0; font-size: 12px; overflow-wrap: anywhere; }
+
+.submit-template { display: grid; gap: 10px; margin-top: 12px; }
+.submit-template h3 { margin: 0; font-size: 14px; }
+.submit-template label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
+.submit-template button { justify-self: start; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+#template-error { border-radius: 10px; margin-bottom: 10px; }
 
 .error { margin: 0; padding: 8px 14px; background: var(--bad-soft); color: var(--bad); }
 
@@ -141,7 +160,7 @@ button:hover { filter: brightness(1.08); }
 .phone-top { padding: 16px 18px 10px; border-bottom: 1px solid var(--line); }
 .to { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 
-select, input {
+select, input, textarea {
   font: inherit;
   color: var(--text);
   background: var(--bg);

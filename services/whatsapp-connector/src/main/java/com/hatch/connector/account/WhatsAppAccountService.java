@@ -11,6 +11,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
@@ -23,12 +24,14 @@ class WhatsAppAccountService {
     private final MetaGraphClient meta;
     private final TokenCipher cipher;
     private final RabbitTemplate events;
+    private final ApplicationEventPublisher connectorEvents;
 
-    WhatsAppAccountService(WhatsAppAccountRepository accounts, MetaGraphClient meta, TokenCipher cipher, RabbitTemplate events) {
+    WhatsAppAccountService(WhatsAppAccountRepository accounts, MetaGraphClient meta, TokenCipher cipher, RabbitTemplate events, ApplicationEventPublisher connectorEvents) {
         this.accounts = accounts;
         this.meta = meta;
         this.cipher = cipher;
         this.events = events;
+        this.connectorEvents = connectorEvents;
     }
 
     List<WhatsAppAccountDto> list() {
@@ -48,6 +51,7 @@ class WhatsAppAccountService {
         WhatsAppAccount saved = save(account);
         log.info("Workspace {} connected phone number ID {} ({})", workspaceId, saved.getPhoneNumberId(), saved.getDisplayNumber());
         events.convertAndSend(MessagingConfig.EVENTS_EXCHANGE, AccountConnected.ROUTING_KEY, connectedEvent(workspaceId, saved));
+        connectorEvents.publishEvent(new NumberConnected(saved.getWabaId()));
         return WhatsAppAccountDto.from(saved);
     }
 
