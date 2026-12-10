@@ -95,7 +95,7 @@ platform-service: nothing. Definitions are JSONB already.
    - Frontend: renames, per-type inspector and card body, `DraftAutosave`, flat templates, `BuilderAlerts`, `InspectorPanel`, `ChatBubble`.
    - flow-engine: renames.
    - **Check:** all of 009's tests pass unchanged (only renamed identifiers), plus specs for `DraftAutosave` on its own. On staging the builder, the Flows page and the inbox look and work as before.
-2. [ ] **Ask question.** The bot asks, waits and remembers.
+2. [x] **Ask question.** The bot asks, waits and remembers. **Done 2026-12-10.**
    - shared-events: `AskQuestionNode`. platform-service: its checks, variable names, the variable-is-set rule for `{{vars.x}}`, loops through Ask question.
    - flow-engine: `V3`, waiting runs, resume, expiry, cancel on turn off, `{{vars.*}}`, the partial unique index.
    - Frontend: the Ask question card (with its "waits for the reply" mark) and inspector, `+ <variable>` buttons in texts.
@@ -145,7 +145,7 @@ Nothing changes on screen; checked on staging against 009.
 
 ### Slice 2: Ask question, backend (2026-12-10)
 
-The frontend half (card, inspector, `+ <variable>` buttons) and the staging check are still to do.
+The frontend half is in the next section, and the staging check is under Testing.
 
 - **shared-events:** `AskQuestionNode(id, position, text, variable)`, in `@JsonSubTypes` as `askQuestion`.
 - **platform-service, `FlowChecker`:** a question needs text and a valid name (a letter, then letters, digits or `_`, at most 40). At most 50 names per bot. Every `{{vars.x}}` in a text needs some step that keeps `x`, anywhere in the flow, not necessarily on the path before it. Loops are looked for depth first with the questions' outgoing edges left out, so a loop through a question passes and any other loop is refused.
@@ -158,6 +158,14 @@ The frontend half (card, inspector, `+ <variable>` buttons) and the staging chec
   - `WaitingRuns.cancelAll`, called from `FlowVersionService.turnOff`, cancels the waiting runs of the version turned off and every older one.
   - `MessageText` fills `{{vars.x}}` (with `quoteReplacement`, so a `$` in an answer stays a `$`), and leaves it empty when the run kept nothing.
 - **Ordering:** the listener has one consumer, so one engine handles a contact's messages one at a time. The unique index is the backstop for more consumers or instances, and no test forces that race.
+
+### Slice 2: Ask question, frontend (2026-12-10)
+
+- **Model and kinds:** `AskQuestionNode` in `flow.models.ts` (`text`, `variable`). `NODE_KINDS.askQuestion` uses a question-mark badge, and the palette now offers it after Send message. One `next` port.
+- **`keptVariables(definition)`** in `flow-graph.ts` gives the questions' answer names, once each and sorted, leaving out empty or invalid ones. `isVariableName` is the same rule as `FlowChecker`'s `VARIABLE_NAME`. `FlowBuilderPage` computes them from the draft, and they pass through `InspectorPanel` and `NodeInspector` to each inspector.
+- **`MessageTextField`** (new) is the textarea, its insert buttons and the count, taken out of `SendMessageInspector` now that a second node type sends text. Its buttons are the customer's name, the customer's number, then one per kept answer (`+ guests` inserts `{{vars.guests}}`). It keeps 009's focus rules: `mousedown` is cancelled and `setRangeText` is used. Each button carries `data-token`, so specs can find it.
+- **`AskQuestionInspector`:** the question in a `MessageTextField`, and "Keep the answer as". A name that isn't valid turns the field red and explains the rule as soon as it's typed. An empty name is left to Publish ("Name the answer…"). The name isn't trimmed, so what's in the box is what's saved, and a space is flagged.
+- **`AskQuestionCardBody`:** the question as a bubble, and the "waits for the reply" mark (an hourglass) with the answer's name as a chip.
 
 ## Problems faced
 
@@ -189,6 +197,20 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
   - `BotAnswersTests` (6): asks and waits on `q1`; carries on with the answer kept in `name`; two quick "hi"s are the question and its answer, in one run (the race from Risks); turned off while waiting, so the reply starts nothing and gets no answer; a question older than a day expires and "hi" starts a new run; a waiting run stays on version 1 after version 2 goes live.
   - `MessageTextTests` (3): fills variables, leaves an unkept one empty, keeps `$` and `\` as typed.
   - platform-service 58, all passing, including the new `FlowChecker` and API tests for questions, names, unkept values and loops.
+- Slice 2, frontend: 133 tests, all passing (124 + 9 new).
+  - `flow-graph.spec.ts` (4): a new question is empty; a question joins to the next step; `keptVariables` lists names once and sorted; it leaves out empty and invalid names.
+  - `node-inspector.spec.ts` (5): a kept answer goes into a message; buttons come in order (customer, then answers); a question's text gets the same buttons; naming the answer; a wrong name is flagged as typed.
+  - `ng build` is clean.
+- **Slice 2 by hand on staging** (2026-12-10, Brave, with the simulator; times are UTC):
+  - In the builder, a new bot "Name Bot" was set up as: trigger `name` → Ask question "What's your name?", kept as `name` → Send message "Nice to meet you, {{vars.name}}!".
+    - Typing `first name` turned the field red with the rule; `name` cleared it.
+    - Send message then offered `+ name`, which put `{{vars.name}}` at the cursor.
+    - Publish took it as v1.
+  - 17:47:40: the pretend phone (Robin Fields → Sunny Side Bakery) sent `name` and got "What's your name?". `Sam` got "Nice to meet you, Sam!" eight seconds later. Run `COMPLETED`, `{"name": "Sam"}`.
+  - 17:47:57: two quick `name`s made one run, the question and "Nice to meet you, name!", as Risks expects. `{"name": "name"}`.
+  - 17:48:07: `name` got the question, and the run was `WAITING`. 17:48:20: Turn off logged `Cancelled 1 waiting runs … up to version 1`. 17:48:23: `Sam` "starts no flow", and the phone got no answer. The run was `CANCELLED`.
+  - The inbox showed the whole conversation, with every question and answer from the bot as a bot bubble with the bird.
+  - Not checked by hand: expiry after 24 hours (`BotAnswersTests` covers it), and a waiting run staying on its version after a new one goes live (also covered there).
 
 ## Decisions
 

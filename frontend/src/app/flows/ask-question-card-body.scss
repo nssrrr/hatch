@@ -1,0 +1,56 @@
+:host {
+  display: block;
+}
+
+.placeholder {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  font-style: italic;
+}
+
+// Shaped like the chat bubble the customer will get
+.bubble {
+  display: -webkit-box;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  border-top-left-radius: 4px;
+  background: var(--mist);
+  font-size: 0.92rem;
+  white-space: pre-wrap;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+}
+
+// The bot stops here until the customer answers (010 product.md, The fun part)
+.waits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.waits-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.variable {
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--yolk-soft);
+  color: var(--ink);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}

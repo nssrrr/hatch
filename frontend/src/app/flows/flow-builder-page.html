@@ -33,7 +33,7 @@
     <hatch-flow-canvas class="canvas" [definition]="definition" [selectedId]="selectedId()" [problems]="nodeProblems()" (nodeMoved)="applyMove($event)" (edgeDrawn)="connectNodes($event)" (selected)="select($event)" (deleteRequested)="deleteSelected()" (nodeDropped)="dropNode($event)" />
 
     <aside class="inspector" aria-label="Selected step">
-      <hatch-inspector-panel [node]="selectedNode()" [problems]="selectedProblems()" [edgeSelected]="isEdgeSelected()" (changed)="changeNode($event)" (deleted)="deleteSelected()" />
+      <hatch-inspector-panel [node]="selectedNode()" [problems]="selectedProblems()" [variables]="variables()" [edgeSelected]="isEdgeSelected()" (changed)="changeNode($event)" (deleted)="deleteSelected()" />
     </aside>
   </div>
 }

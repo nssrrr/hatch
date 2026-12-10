@@ -1,5 +1,5 @@
 @if (node(); as node) {
-  <hatch-node-inspector [node]="node" [problems]="problems()" (changed)="changed.emit($event)" (deleted)="deleted.emit()" />
+  <hatch-node-inspector [node]="node" [problems]="problems()" [variables]="variables()" (changed)="changed.emit($event)" (deleted)="deleted.emit()" />
 }
 @if (edgeSelected()) {
   <div class="panel">

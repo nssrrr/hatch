@@ -20,7 +20,10 @@
     <hatch-trigger-inspector [node]="selected" (changed)="changed.emit($event)" />
   }
   @case ('sendMessage') {
-    <hatch-send-message-inspector [node]="selected" (changed)="changed.emit($event)" />
+    <hatch-send-message-inspector [node]="selected" [variables]="variables()" (changed)="changed.emit($event)" />
+  }
+  @case ('askQuestion') {
+    <hatch-ask-question-inspector [node]="selected" [variables]="variables()" (changed)="changed.emit($event)" />
   }
 }
 

@@ -25,7 +25,7 @@ export interface TriggerNode {
   keywords: Keyword[];
 }
 
-// A free-form text message. text can hold {{contact.name}} and {{contact.phone}}.
+// A free-form text message. text can hold {{contact.name}}, {{contact.phone}} and {{vars.<name>}}.
 export interface SendMessageNode {
   id: string;
   type: 'sendMessage';
@@ -33,7 +33,17 @@ export interface SendMessageNode {
   text: string;
 }
 
-export type FlowNode = TriggerNode | SendMessageNode;
+// Sends text like a Send message, then waits: the customer's next text message is kept as variable, which later steps
+// use as {{vars.<variable>}}
+export interface AskQuestionNode {
+  id: string;
+  type: 'askQuestion';
+  position: Position;
+  text: string;
+  variable: string;
+}
+
+export type FlowNode = TriggerNode | SendMessageNode | AskQuestionNode;
 
 export type NodeType = FlowNode['type'];
 

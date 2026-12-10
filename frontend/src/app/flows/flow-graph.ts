@@ -41,17 +41,38 @@ export interface EdgePath {
 export const NODE_KINDS: Record<NodeType, NodeKind> = {
   trigger: { type: 'trigger', label: 'Trigger', hint: 'Starts the bot when a customer writes one of its keywords.', icon: 'M13 3 5 13h6l-1 8 8-10h-6z' },
   sendMessage: { type: 'sendMessage', label: 'Send message', hint: 'Sends a text message to the customer.', icon: 'M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4.5 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z' },
+  askQuestion: { type: 'askQuestion', label: 'Ask question', hint: 'Asks the customer something and keeps their answer for later steps.', icon: 'M11.07 12.85c.77-1.39 2.25-2.21 3.11-3.44.91-1.29.4-3.7-2.18-3.7-1.69 0-2.52 1.28-2.87 2.34L6.54 6.96C7.25 4.83 9.18 3 11.99 3c2.35 0 3.96 1.07 4.78 2.41.7 1.15 1.11 3.3.03 4.9-1.2 1.77-2.35 2.31-2.97 3.45-.25.46-.35.76-.35 2.24h-2.89c-.01-.78-.13-2.05.48-3.15zM14 20c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2z' },
 };
 
 // The steps you can drag in. Not the trigger: every flow has exactly one, placed when the bot is hatched.
 export type PaletteType = Exclude<NodeType, 'trigger'>;
-export const PALETTE: PaletteType[] = ['sendMessage'];
+export const PALETTE: PaletteType[] = ['sendMessage', 'askQuestion'];
 
-const OUTPUT_PORTS: Record<NodeType, string[]> = { trigger: ['next'], sendMessage: ['next'] };
+const OUTPUT_PORTS: Record<NodeType, string[]> = { trigger: ['next'], sendMessage: ['next'], askQuestion: ['next'] };
 
 const NEW_NODES: Record<PaletteType, (id: string, position: Position) => FlowNode> = {
   sendMessage: (id, position) => ({ id, type: 'sendMessage', position, text: '' }),
+  askQuestion: (id, position) => ({ id, type: 'askQuestion', position, text: '', variable: '' }),
 };
+
+// The same rule as platform-service's FlowChecker: what {{vars.<name>}} can hold
+const VARIABLE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
+
+export function isVariableName(name: string): boolean {
+  return VARIABLE_NAME.test(name);
+}
+
+// The names the flow's steps keep answers under, once each and sorted, for the insert buttons. A name that isn't valid
+// yet is left out: it can't be used until it's fixed.
+export function keptVariables(definition: FlowDefinition): string[] {
+  const names = new Set<string>();
+  for (const node of definition.nodes) {
+    if (node.type !== 'askQuestion') continue;
+    if (!isVariableName(node.variable)) continue;
+    names.add(node.variable);
+  }
+  return [...names].sort();
+}
 
 export function outputPorts(node: FlowNode): string[] {
   return OUTPUT_PORTS[node.type];

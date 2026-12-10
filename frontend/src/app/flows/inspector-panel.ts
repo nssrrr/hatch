@@ -15,6 +15,7 @@ export class InspectorPanel {
   readonly node = input<FlowNode | undefined>(undefined);
   // What the last refused Publish said about the selected node
   readonly problems = input<readonly string[]>([]);
+  readonly variables = input<readonly string[]>([]);
   readonly edgeSelected = input(false);
   readonly changed = output<FlowNode>();
   readonly deleted = output<void>();

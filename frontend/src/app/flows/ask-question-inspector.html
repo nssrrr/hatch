@@ -1,0 +1,12 @@
+<hatch-message-text-field label="Question" fieldId="question-text" [placeholder]="placeholder" [text]="node().text" [variables]="variables()" (textChanged)="setText($event)" />
+
+<section class="field answer">
+  <label class="field-label" for="answer-name">Keep the answer as</label>
+  <input #answerName id="answer-name" class="text-input" type="text" maxlength="40" placeholder="guests" autocomplete="off" spellcheck="false" [class.is-wrong]="nameIsWrong()" [attr.aria-invalid]="nameIsWrong()" [attr.aria-describedby]="'answer-hint'" [value]="node().variable" (input)="setVariable(answerName.value)" />
+  @if (nameIsWrong()) {
+    <p id="answer-hint" class="field-error">Use letters, digits and _, starting with a letter.</p>
+  }
+  @if (!nameIsWrong()) {
+    <p id="answer-hint" class="field-hint">The bot waits for the customer's reply and keeps it under this name. Later messages can use it with its + button.</p>
+  }
+</section>

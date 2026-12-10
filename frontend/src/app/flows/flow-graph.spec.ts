@@ -1,9 +1,14 @@
-import { addNode, connect, fitView, edgePathsOf, moveNode, newNode, removeEdge, removeNode, toCanvas, zoomAt } from './flow-graph';
+import { addNode, connect, fitView, edgePathsOf, keptVariables, moveNode, newNode, removeEdge, removeNode, toCanvas, zoomAt } from './flow-graph';
 import { FlowDefinition, FlowNode } from './flow.models';
 
 const TRIGGER: FlowNode = { id: 'trigger', type: 'trigger', position: { x: 0, y: 0 }, keywords: [{ text: 'hi', match: 'EXACT' }] };
 const GREETING: FlowNode = { id: 'greeting', type: 'sendMessage', position: { x: 400, y: 0 }, text: 'Hi!' };
 const HOURS: FlowNode = { id: 'hours', type: 'sendMessage', position: { x: 400, y: 200 }, text: 'We open at 8.' };
+const GUESTS: FlowNode = { id: 'guests', type: 'askQuestion', position: { x: 400, y: 400 }, text: 'How many of you?', variable: 'guests' };
+
+function question(id: string, variable: string): FlowNode {
+  return { id, type: 'askQuestion', position: { x: 0, y: 0 }, text: 'Hm?', variable };
+}
 
 function flowOf(...nodes: FlowNode[]): FlowDefinition {
   return { nodes, edges: [] };
@@ -50,6 +55,26 @@ describe('flow-graph', () => {
     const step = newNode('sendMessage', { x: 10.6, y: 20.2 });
     expect(step).toEqual({ id: expect.stringMatching(/^n[a-z0-9]{6}$/), type: 'sendMessage', position: { x: 11, y: 20 }, text: '' });
     expect(addNode(flowOf(TRIGGER), step).nodes).toHaveLength(2);
+  });
+
+  it('adds a new question with no text and no name for its answer yet', () => {
+    const step = newNode('askQuestion', { x: 10, y: 20 });
+    expect(step).toEqual({ id: expect.stringMatching(/^n[a-z0-9]{6}$/), type: 'askQuestion', position: { x: 10, y: 20 }, text: '', variable: '' });
+  });
+
+  it('joins a question to the step that uses its answer', () => {
+    const joined = connect(flowOf(TRIGGER, GUESTS, GREETING), 'guests', 'next', 'greeting');
+    expect(joined.edges).toEqual([expect.objectContaining({ from: 'guests', port: 'next', to: 'greeting' })]);
+  });
+
+  it('lists the names the questions keep answers under, once each and sorted', () => {
+    const flow = flowOf(TRIGGER, GUESTS, question('q2', 'name'), question('q3', 'guests'), GREETING);
+    expect(keptVariables(flow)).toEqual(['guests', 'name']);
+  });
+
+  it('leaves out an answer with no name yet or a name that isn’t valid', () => {
+    const flow = flowOf(TRIGGER, question('q1', ''), question('q2', 'two words'), question('q3', '4guests'));
+    expect(keptVariables(flow)).toEqual([]);
   });
 
   it('moves a step without touching the others', () => {

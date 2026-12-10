@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FlowNode, SendMessageNode } from './flow.models';
+import { AskQuestionNode, FlowNode, SendMessageNode } from './flow.models';
 import { NodeInspector } from './node-inspector';
 
 const GREETING: SendMessageNode = { id: 'greeting', type: 'sendMessage', position: { x: 0, y: 0 }, text: 'Hi !' };
+const GUESTS: AskQuestionNode = { id: 'guests', type: 'askQuestion', position: { x: 0, y: 0 }, text: 'How many of you?', variable: 'guests' };
 
 describe('NodeInspector', () => {
   beforeEach(() => TestBed.configureTestingModule({ imports: [NodeInspector] }));
@@ -25,6 +26,40 @@ describe('NodeInspector', () => {
     expect(press.defaultPrevented).toBe(true);
   });
 
+  it('puts a kept answer in the message', async () => {
+    const { fixture, changes } = await inspect(GREETING, ['guests']);
+    const message = textArea(fixture);
+    message.setSelectionRange(3, 3);
+    tokenButton(fixture, '{{vars.guests}}').click();
+    expect(changes.at(-1)).toEqual(expect.objectContaining({ text: 'Hi {{vars.guests}}!' }));
+  });
+
+  it('offers a button per kept answer, after the customer’s details', async () => {
+    const { fixture } = await inspect(GREETING, ['guests', 'name']);
+    const labels = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.insertable')].map((button) => button.textContent?.trim());
+    expect(labels).toEqual(["+ Customer's name", "+ Customer's number", '+ guests', '+ name']);
+  });
+
+  it('edits a question’s text with the same insert buttons', async () => {
+    const { fixture, changes } = await inspect(GUESTS, ['name']);
+    const question = textArea(fixture);
+    question.setSelectionRange(0, 0);
+    tokenButton(fixture, '{{vars.name}}').click();
+    expect(changes.at(-1)).toEqual({ ...GUESTS, text: '{{vars.name}}How many of you?' });
+  });
+
+  it('names the answer a question keeps', async () => {
+    const { fixture, changes } = await inspect(GUESTS);
+    typeInto(answerName(fixture), 'people');
+    expect(changes.at(-1)).toEqual({ ...GUESTS, variable: 'people' });
+  });
+
+  it('says how to fix an answer’s name as soon as it’s typed', async () => {
+    const { fixture } = await inspect({ ...GUESTS, variable: 'how many' });
+    expect(answerName(fixture).getAttribute('aria-invalid')).toBe('true');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.field-error')?.textContent).toContain('letters, digits and _');
+  });
+
   it('says what to fix on this step before it can be published', async () => {
     const { fixture } = await inspect(GREETING);
     fixture.componentRef.setInput('problems', ['This step never runs: connect it or delete it.']);
@@ -38,9 +73,10 @@ describe('NodeInspector', () => {
   });
 });
 
-async function inspect(node: FlowNode): Promise<{ fixture: ComponentFixture<NodeInspector>; changes: FlowNode[] }> {
+async function inspect(node: FlowNode, variables: string[] = []): Promise<{ fixture: ComponentFixture<NodeInspector>; changes: FlowNode[] }> {
   const fixture = TestBed.createComponent(NodeInspector);
   fixture.componentRef.setInput('node', node);
+  fixture.componentRef.setInput('variables', variables);
   const changes: FlowNode[] = [];
   fixture.componentInstance.changed.subscribe((changed) => changes.push(changed));
   await fixture.whenStable();
@@ -53,4 +89,17 @@ function textArea(fixture: ComponentFixture<NodeInspector>): HTMLTextAreaElement
 
 function insertButton(fixture: ComponentFixture<NodeInspector>): HTMLButtonElement {
   return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.insertable')!;
+}
+
+function tokenButton(fixture: ComponentFixture<NodeInspector>, token: string): HTMLButtonElement {
+  return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`.insertable[data-token="${token}"]`)!;
+}
+
+function answerName(fixture: ComponentFixture<NodeInspector>): HTMLInputElement {
+  return (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#answer-name')!;
+}
+
+function typeInto(field: HTMLInputElement, text: string): void {
+  field.value = text;
+  field.dispatchEvent(new Event('input'));
 }
