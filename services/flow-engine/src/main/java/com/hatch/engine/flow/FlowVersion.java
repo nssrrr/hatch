@@ -55,4 +55,16 @@ class FlowVersion {
     int getVersion() {
         return version;
     }
+
+    UUID getFlowId() {
+        return flowId;
+    }
+
+    String getName() {
+        return name;
+    }
+
+    String getDefinition() {
+        return definition;
+    }
 }

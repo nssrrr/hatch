@@ -2,6 +2,7 @@ package com.hatch.engine.messaging;
 
 import com.hatch.events.FlowPublished;
 import com.hatch.events.FlowUnpublished;
+import com.hatch.events.MessageReceived;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Queue;
@@ -21,6 +22,8 @@ public class MessagingConfig {
     public static final String FLOW_PUBLISHED_DEAD_LETTERS = FLOW_PUBLISHED_QUEUE + ".dlq";
     public static final String FLOW_UNPUBLISHED_QUEUE = "flow-engine.flow.unpublished";
     public static final String FLOW_UNPUBLISHED_DEAD_LETTERS = FLOW_UNPUBLISHED_QUEUE + ".dlq";
+    public static final String MESSAGE_RECEIVED_QUEUE = "flow-engine.message.received";
+    public static final String MESSAGE_RECEIVED_DEAD_LETTERS = MESSAGE_RECEIVED_QUEUE + ".dlq";
 
     // Every service declares the shared exchange. Declaring is idempotent, so it doesn't matter which service starts first.
     @Bean
@@ -58,6 +61,21 @@ public class MessagingConfig {
     @Bean
     Binding flowUnpublishedBinding() {
         return BindingBuilder.bind(flowUnpublishedQueue()).to(eventsExchange()).with(FlowUnpublished.ROUTING_KEY);
+    }
+
+    @Bean
+    Queue messageReceivedQueue() {
+        return QueueBuilder.durable(MESSAGE_RECEIVED_QUEUE).deadLetterExchange("").deadLetterRoutingKey(MESSAGE_RECEIVED_DEAD_LETTERS).build();
+    }
+
+    @Bean
+    Queue messageReceivedDeadLetters() {
+        return QueueBuilder.durable(MESSAGE_RECEIVED_DEAD_LETTERS).build();
+    }
+
+    @Bean
+    Binding messageReceivedBinding() {
+        return BindingBuilder.bind(messageReceivedQueue()).to(eventsExchange()).with(MessageReceived.ROUTING_KEY);
     }
 
     // Events travel as JSON, so any service can read them without sharing Java serialisation

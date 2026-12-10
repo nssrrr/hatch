@@ -12,4 +12,6 @@ interface FlowVersionRepository extends JpaRepository<FlowVersion, UUID> {
     List<FlowVersion> findAllByFlowId(UUID flowId);
 
     List<FlowVersion> findAllByFlowIdAndVersionLessThanEqual(UUID flowId, int version);
+
+    List<FlowVersion> findAllByLiveTrueOrderByPublishedAtAsc();
 }

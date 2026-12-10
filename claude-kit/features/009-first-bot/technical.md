@@ -126,7 +126,7 @@ Each slice runs end to end and can be shown to someone.
    - flow-engine: `V1`, stores versions, keeps `live` right.
    - Frontend: Publish (problems highlighted on their nodes, with the message in the inspector), Live badge, Turn off, the hatching celebration.
    - **Check on staging:** an unconnected step or an empty message refuses to publish and highlights the step. A good flow publishes; the engine's table has version 1, live. Turn off sets it not live. Publishing again makes version 2.
-3. [ ] **The bot answers.**
+3. [x] **The bot answers.** **Done 2026-12-10**: checked on staging with the simulator (see the slice 3 notes). "Deliver again" doesn't exist, so the duplicate rests on the automated test (Problems faced).
    - flow-engine: `message.received` listener, dedupe, `TriggerMatcher`, `FlowRunner`, `SendMessageStep`, `{{contact.name}}`, `flow_runs`.
    - **Check on staging, with the simulator:** "hi" from the pretend phone gets "Hi Sam!" back within seconds; "HI " does too; "goodbye" gets nothing. "Deliver again" on the simulator's message sends no second answer. After Turn off, "hi" gets nothing.
 4. [ ] **Bot messages in the inbox.**
@@ -210,7 +210,37 @@ Tests: `FlowCheckerTests` 13, `FlowPublishTests` 9, `FlowVersionTests` 8, fronte
   - The celebration focuses its panel, not the button, so no focus ring flashes after a mouse click on Publish (see the frontend gotcha on `focus()`). The confetti is spread by fixed steps, not at random, so every run looks the same. With reduced motion, the bird and the words just appear.
   - Specs: 10 new in `flow-builder-page.spec.ts`, 2 in `node-inspector.spec.ts`, 6 in `publish-celebration.spec.ts`. The animation itself hasn't been seen yet: the builder needs sign-in, so it gets checked on staging.
 
+### Slice 3: the bot answers (done 2026-12-10)
+
+Tests: `BotAnswersTests` 10, `TriggerMatcherTests` 9, `MessageTextTests` 4. With `FlowVersionTests`, flow-engine has 32.
+
+**Staging check, 2026-12-10, with the simulator's pretend phone in Brave** (Robin Fields writing to Sunny Side Bakery, Welcome Bot v3 live):
+- "hi" got "Hi Robin Fields! We're open 8 to 6, Monday to Saturday." two seconds later, and the phone showed it read.
+- "HI " got the same answer.
+- "goodbye" got nothing: the engine logged "starts no flow".
+- Both runs are stored `COMPLETED` on version 3, and the connector sent each answer's message ID once.
+- After Turn off, "hi" got nothing.
+- Published again afterwards: Welcome Bot v4 is live on staging, ready for slice 4.
+- The inbox's dead letters are as expected until slice 4: 2 in `inbox-service.message.sent.dlq`, 6 in `.message.status.dlq`. The engine's dead-letter queues are empty.
+
+- **flow-engine, `V2__flow_runs.sql`:** `flow_runs` (workspace-scoped, with a foreign key to the exact `flow_versions` row it ran) and `processed_messages` (wamid, not scoped, as in the connector).
+- **`flow/LiveFlows`:** the one public way into `flow/` from `run/`. It reads the live versions oldest-published first and parses each definition. `LiveFlow` is a public record with `trigger()`. Parsing on every incoming message is fine for now; it's the first place to cache if it ever shows up.
+- **`run/IncomingMessages`,** in one transaction inside `WorkspaceScope`:
+  - non-text is skipped before anything is written
+  - dedupe is insert-first (`ProcessedMessages`), so a message that starts nothing is recorded too, and a later redelivery can't start a flow that went live in between
+  - `TriggerMatcher` picks the flow
+  - `FlowRunner` runs it
+- **`TriggerMatcher`** (pure, static): normalises exactly like `FlowChecker.normalized`. Exact beats contains across all flows; a tie goes to the first flow in `LiveFlows`' order. A blank keyword is skipped: as "contains" it would match every message.
+- **`FlowRunner`:** follows lines from the trigger's `next` through a map of (step, output) → step. Each step type is a `case` of a `switch` on the sealed `FlowNode`, and returns the output it leaves by. A problem in the flow itself (a line into the trigger, a line to a missing step, more than 50 steps) throws `FlowRunFailedException`, caught once in `start` to store the run as `FAILED` with the reason. Any other exception (RabbitMQ, database) rolls the whole message back, dedupe row included, so the listener's retry handles it again.
+- **`SendMessageStep`:** renders `{{contact.name}}` (falls back to "there") and `{{contact.phone}}` (`+` and the WhatsApp ID) with `MessageText`, then publishes `message.send` on the number the customer wrote to. The message ID is a name-based UUID of wamid, step ID and step number, so a retry after a rollback sends the same IDs, and the connector skips the ones it already sent.
+- **Until slice 4, the inbox dead-letters bot messages' `message.sent` and `message.status`:** `ReplyService` only knows agents' replies, throws for any other message ID, and after its retries the event lands in `inbox-service.message.sent.dlq` / `.message.status.dlq`. Slice 4 stores bot messages from `message.send` first. The dead letters from the slice 3 check can be purged then.
+
 ## Problems faced
+
+### 2026-12-10: The simulator has no "Deliver again"
+**Problem:** slice 3's staging check planned to press "Deliver again" on a simulator message to prove the engine answers a duplicate once. The simulator has no such button.
+**Why:** the plan assumed a feature 006 never built. A duplicate from Meta stops at the connector's own dedupe anyway, so the engine's only sees RabbitMQ redeliveries.
+**What we did:** left it to `BotAnswersTests.answersAMessageDeliveredTwiceOnce`, which sends the same `message.received` twice through RabbitMQ. A "Deliver again" button is a small simulator follow-up if we want it by hand.
 
 <!--
 ### YYYY-MM-DD: <short title>
@@ -250,6 +280,8 @@ Run from `services/`: `./mvnw -pl platform-service -am verify` (not the whole bu
 - **frontend, `flows-page.spec.ts`:** the egg, cards linking to the builder, hatching opens the builder, the server's reason when hatching fails.
 - **frontend, `flow-builder-page.spec.ts`:** opens with its steps and line; saves only after 800 ms of quiet; a palette click adds, selects and saves a step; a change made during a save goes in the next one; a failed save shows why; another workspace's bot shows "This bot isn't here".
 - The gestures (dragging, drawing lines, zooming) aren't unit-tested. They're checked by hand on staging.
+- **flow-engine, `BotAnswersTests`** (from `services/`: `./mvnw -pl shared-events,flow-engine verify`; events in and out through real RabbitMQ, a workspace per test): answers "hi" with the rendered text on the same number; "HI " too; "goodbye" gets nothing and no run; a message delivered twice is answered once; nothing after the flow is turned off; the run is stored `COMPLETED` with its version, contact and wamid; two steps answer in order with different message IDs; a line back into the trigger fails the run with a reason; a step looping on itself stops after 50 answers as `FAILED`; a message without a workspace goes to the dead-letter queue.
+- **flow-engine, `TriggerMatcherTests` and `MessageTextTests`:** plain unit tests for matching (case, spaces, exact vs contains, ties, blank keywords) and for filling in the contact's name and phone.
 
 ## Decisions
 
