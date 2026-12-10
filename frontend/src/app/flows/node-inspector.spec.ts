@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AskQuestionNode, ConditionNode, FlowNode, SendMessageNode, SetVariableNode } from './flow.models';
 import { NodeInspector } from './node-inspector';
+import { TextInsertion } from './text-insertion';
 
 const GREETING: SendMessageNode = { id: 'greeting', type: 'sendMessage', position: { x: 0, y: 0 }, text: 'Hi !' };
 const CHECK: ConditionNode = { id: 'check', type: 'condition', position: { x: 0, y: 0 }, variable: '', operator: 'IS', value: '' };
@@ -8,7 +9,7 @@ const PLAN: SetVariableNode = { id: 'plan', type: 'setVariable', position: { x: 
 const GUESTS: AskQuestionNode = { id: 'guests', type: 'askQuestion', position: { x: 0, y: 0 }, text: 'How many of you?', variable: 'guests' };
 
 describe('NodeInspector', () => {
-  beforeEach(() => TestBed.configureTestingModule({ imports: [NodeInspector] }));
+  beforeEach(() => TestBed.configureTestingModule({ imports: [NodeInspector], providers: [TextInsertion] }));
 
   it('puts the customer’s name in the message at once, with the cursor after it, so typing carries on', async () => {
     const { fixture, changes } = await inspect(GREETING);
@@ -118,6 +119,25 @@ describe('NodeInspector', () => {
     const { fixture } = await inspect(PLAN);
     expect(textArea(fixture).getAttribute('maxlength')).toBe('1000');
     expect((fixture.nativeElement as HTMLElement).querySelector('.count')?.textContent).toContain('/ 1000');
+  });
+
+  it('takes a value from the variables panel where the cursor was, even after the text lost the focus', async () => {
+    const { fixture, changes } = await inspect(GREETING);
+    const message = textArea(fixture);
+    message.focus();
+    message.setSelectionRange(3, 3);
+    message.blur();
+    TestBed.inject(TextInsertion).insert('{{vars.guests}}');
+    expect(message.value).toBe('Hi {{vars.guests}}!');
+    expect(changes.at(-1)).toEqual(expect.objectContaining({ text: 'Hi {{vars.guests}}!' }));
+  });
+
+  it('lets the variables panel go when the step on screen has no text', async () => {
+    const { fixture } = await inspect(GREETING);
+    expect(TestBed.inject(TextInsertion).canInsert()).toBe(true);
+    fixture.componentRef.setInput('node', CHECK);
+    await fixture.whenStable();
+    expect(TestBed.inject(TextInsertion).canInsert()).toBe(false);
   });
 
   it('says what to fix on this step before it can be published', async () => {

@@ -1,0 +1,17 @@
+<h2 class="panel-title">Variables</h2>
+<p class="panel-hint">{{ hint() }}</p>
+
+<ul class="items">
+  @for (item of items(); track item.token) {
+    <li>
+      <button class="item" type="button" [disabled]="!insertion.canInsert()" [attr.data-token]="item.token" (mousedown)="keepFocusInText($event)" (click)="insertion.insert(item.token)">
+        <span class="item-name" [class.from-customer]="item.fromCustomer">{{ item.label }}</span>
+        <span class="item-source">{{ item.source }}</span>
+      </button>
+    </li>
+  }
+</ul>
+
+@if (noValues()) {
+  <p class="empty">Answers your bot keeps show up here. Add an Ask question or a Set variable to keep one.</p>
+}

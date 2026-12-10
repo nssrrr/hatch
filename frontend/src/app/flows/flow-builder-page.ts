@@ -6,12 +6,14 @@ import { ProblemDetail } from '../shared/problem-detail';
 import { BuilderAlerts } from './builder-alerts';
 import { DraftAutosave, SaveState } from './draft-autosave';
 import { FlowCanvas, NewEdge, NodeDrop, NodeMove } from './flow-canvas';
-import { addNode, connect, findNode, keptVariables, moveNode, newNode, PaletteType, removeEdge, removeNode, replaceNode } from './flow-graph';
+import { addNode, connect, findNode, keptValues, moveNode, newNode, PaletteType, removeEdge, removeNode, replaceNode } from './flow-graph';
 import { NO_PROBLEMS, problemsByNode, withoutProblemsOf } from './flow-problems';
 import { FlowDefinition, FlowNode, FlowProblem, PublishRefusal } from './flow.models';
 import { FlowsService } from './flows.service';
 import { InspectorPanel } from './inspector-panel';
 import { NodePalette } from './node-palette';
+import { TextInsertion } from './text-insertion';
+import { VariablesPanel } from './variables-panel';
 import { PublishCelebration } from './publish-celebration';
 
 type PublishState = 'idle' | 'publishing' | 'turningOff';
@@ -24,7 +26,9 @@ const SAVE_LABELS: Record<SaveState, string> = { saved: 'Saved', unsaved: 'Unsav
 // nodes to fix; a node's marks go as soon as it changes, and Publish checks everything again.
 @Component({
   selector: 'hatch-flow-builder-page',
-  imports: [RouterLink, Mascot, BuilderAlerts, FlowCanvas, NodePalette, InspectorPanel, PublishCelebration],
+  imports: [RouterLink, Mascot, BuilderAlerts, FlowCanvas, NodePalette, VariablesPanel, InspectorPanel, PublishCelebration],
+  // One per page, shared by the variables panel and the inspector's text box
+  providers: [TextInsertion],
   templateUrl: './flow-builder-page.html',
   styleUrl: './flow-builder-page.scss',
 })
@@ -63,7 +67,8 @@ export class FlowBuilderPage {
   protected readonly opening = computed(() => this.flow.isLoading() && !this.definition());
   protected readonly loadFailed = computed(() => this.flow.error() !== undefined);
   protected readonly selectedNode = computed(() => this.nodeById(this.selectedId()));
-  protected readonly variables = computed(() => keptVariables(this.definition() ?? { nodes: [], edges: [] }));
+  protected readonly keptValues = computed(() => keptValues(this.definition() ?? { nodes: [], edges: [] }));
+  protected readonly variables = computed(() => this.keptValues().map((value) => value.name));
   protected readonly isEdgeSelected = computed(() => this.edgeSelected());
 
   constructor() {

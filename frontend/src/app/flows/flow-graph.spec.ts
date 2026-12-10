@@ -1,4 +1,4 @@
-import { addNode, connect, fitView, edgePathsOf, keptVariables, moveNode, newNode, outputAnchor, removeEdge, removeNode, toCanvas, zoomAt } from './flow-graph';
+import { addNode, connect, fitView, edgePathsOf, keptValues, keptVariables, moveNode, newNode, outputAnchor, removeEdge, removeNode, toCanvas, zoomAt } from './flow-graph';
 import { FlowDefinition, FlowNode } from './flow.models';
 
 const TRIGGER: FlowNode = { id: 'trigger', type: 'trigger', position: { x: 0, y: 0 }, keywords: [{ text: 'hi', match: 'EXACT' }] };
@@ -86,6 +86,13 @@ describe('flow-graph', () => {
     const plan: FlowNode = { id: 's1', type: 'setVariable', position: { x: 0, y: 0 }, variable: 'plan', value: 'gold' };
     const sameAsQuestion: FlowNode = { id: 's2', type: 'setVariable', position: { x: 0, y: 0 }, variable: 'guests', value: '4' };
     expect(keptVariables(flowOf(TRIGGER, GUESTS, plan, sameAsQuestion))).toEqual(['guests', 'plan']);
+  });
+
+  it('lists each kept value with the steps that set it, in the flow’s order', () => {
+    const fourMore: FlowNode = { id: 's1', type: 'setVariable', position: { x: 0, y: 0 }, variable: 'guests', value: '4' };
+    const name = question('q2', 'name');
+    const expected = [{ name: 'guests', setBy: [GUESTS, fourMore] }, { name: 'name', setBy: [name] }];
+    expect(keptValues(flowOf(TRIGGER, GUESTS, name, fourMore, question('q3', 'two words')))).toEqual(expected);
   });
 
   it('adds a new condition that checks nothing yet, with "is" picked', () => {

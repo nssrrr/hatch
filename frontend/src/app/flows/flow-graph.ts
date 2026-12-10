@@ -1,4 +1,4 @@
-import { ConditionOperator, FlowDefinition, FlowEdge, FlowNode, NodeType, Position } from './flow.models';
+import { AskQuestionNode, ConditionOperator, FlowDefinition, FlowEdge, FlowNode, NodeType, Position, SetVariableNode } from './flow.models';
 
 // The flow builder's logic as plain functions: what each kind of step looks like, how steps connect, and the canvas
 // geometry. Every change returns a new definition, so the builder's signals see it, and leaves the old one untouched.
@@ -37,6 +37,12 @@ export interface OperatorChoice {
   operator: ConditionOperator;
   // Reads as the middle of a sentence: "guests is more than 8"
   label: string;
+}
+
+// A name the flow keeps a value under, and the steps that set it, in the flow's order
+export interface KeptValue {
+  name: string;
+  setBy: (AskQuestionNode | SetVariableNode)[];
 }
 
 export interface EdgePath {
@@ -97,16 +103,22 @@ export function isVariableName(name: string): boolean {
   return VARIABLE_NAME.test(name);
 }
 
-// The names the flow's steps keep values under (questions' answers and Set variables), once each and sorted, for the
-// insert buttons and the Condition's list. A name that isn't valid yet is left out: it can't be used until it's fixed.
-export function keptVariables(definition: FlowDefinition): string[] {
-  const names = new Set<string>();
+// The names the flow's steps keep values under (questions' answers and Set variables), sorted, each with the steps that
+// set it, for the variables panel. A name that isn't valid yet is left out: it can't be used until it's fixed.
+export function keptValues(definition: FlowDefinition): KeptValue[] {
+  const setters = new Map<string, KeptValue['setBy']>();
   for (const node of definition.nodes) {
     if (node.type !== 'askQuestion' && node.type !== 'setVariable') continue;
     if (!isVariableName(node.variable)) continue;
-    names.add(node.variable);
+    setters.set(node.variable, [...(setters.get(node.variable) ?? []), node]);
   }
-  return [...names].sort();
+  const names = [...setters.keys()].sort();
+  return names.map((name) => ({ name, setBy: setters.get(name)! }));
+}
+
+// Just the names, for the insert buttons and the Condition's list
+export function keptVariables(definition: FlowDefinition): string[] {
+  return keptValues(definition).map((value) => value.name);
 }
 
 export function outputPorts(node: FlowNode): string[] {

@@ -1,7 +1,8 @@
 import { Component, output } from '@angular/core';
 import { NODE_KINDS, NODE_TYPE_MIME, PALETTE, PaletteType } from './flow-graph';
 
-// The steps you can add. Drag one onto the canvas, or click it to drop it in the middle of what's on screen.
+// The steps you can add. Drag one onto the canvas, or click it to drop it in the middle of what's on screen. What the
+// page puts inside (the variables panel) goes below them, in the same scrolling column.
 @Component({
   selector: 'hatch-node-palette',
   templateUrl: './node-palette.html',

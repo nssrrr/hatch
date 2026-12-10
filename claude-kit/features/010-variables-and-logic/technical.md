@@ -103,7 +103,7 @@ platform-service: nothing. Definitions are JSONB already.
 3. [x] **Condition.** Yes and no. **Done 2026-12-10.**
    - shared-events: `ConditionNode`. platform-service and engine: its rules and `ConditionStep`. Frontend: the card with yes/no dots, the inspector.
    - **Check:** "Would you like the menu?" → "yes" gets the menu, "no thanks" gets "OK!". Anything else loops back to the question.
-4. [ ] **Set variable and the variables panel.**
+4. [x] **Set variable and the variables panel.** **Done 2026-12-10** (4a Set variable, 4b the panel).
    - shared-events: `SetVariableNode`. platform-service and engine: its rules and `SetVariableStep`. Frontend: its card and inspector, `VariablesPanel`, a variable picker in Condition.
    - **Check:** the panel lists each variable with where it's set; inserting one puts `{{vars.x}}` at the cursor; a Set variable value shows up in a later message.
 5. [ ] **Parse.**
@@ -192,6 +192,13 @@ Slice 4 is split in two sittings: Set variable end to end first, then the variab
   - `SetVariableInspector`: "Keep a value as" with the same as-you-type name check as Ask question, then "Value". The name field is a copy of `AskQuestionInspector`'s (input, error, hint, a few lines of SCSS); a third copy (Parse) is the time to make it a component.
   - `SetVariableCardBody`: "greeting = Hello {{contact.name}}", the value clamped to two lines.
 
+### Slice 4b: the variables panel (2026-12-10)
+
+- **`keptValues(definition)`** in `flow-graph.ts`: each valid name, sorted, with the steps that set it in the flow's order. `keptVariables` is now its names, and `FlowBuilderPage` computes `keptValues` once and derives `variables` from it.
+- **`VariablesPanel`** under the palette, inside its scrolling column: `NodePalette` gained an `<ng-content />` after its list, and the page projects the panel into it, so the builder's grid didn't change. It lists the customer's name and number (robin chips), then each kept value (yolk chips) with "Set by How many of you?, Set variable": a question by its text cut at 28 characters, or "Ask question" while it has none. With nothing kept yet it says how to keep one.
+- **Inserting across the page: `TextInsertion`**, a service `FlowBuilderPage` provides (one per page). The inspector's `MessageTextField` registers itself while it's on screen and lets go on destroy; `release` only clears the target that's registered, so a text box leaving can't drop the one that replaced it. A click in the panel calls the field's own `insert`, the same `setRangeText` at the textarea's selection as its `+` buttons; a textarea keeps its selection after losing the focus, so the token lands where the cursor was. The panel's buttons cancel `mousedown` like the `+` buttons, so the focus stays in the text. With no text box on screen (nothing selected, a trigger or a condition) the buttons are disabled and the hint says to pick a message or a question first. `MessageTextField` injects the service as optional, so it still works without the builder page around it (as in the inspector specs before this slice).
+- This is the decision from `/whats-next`: insert into the inspector's text box through a page-scoped service, rather than a panel that only shows the list.
+
 ## Problems faced
 
 Log these as they happen, newest last. A problem is anything that cost real time: a confusing API, a wrong assumption, a tooling fight.
@@ -250,6 +257,9 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
   - 18:31:42 and 18:31:47 UTC: `greet` from the pretend phone (Robin Fields) got "Hello Robin Fields!" both times. Both runs `COMPLETED`, `{"greeting": "Hello Robin Fields"}`. No errors in the engine's log.
   - Greeting Bot is still live on `greet` in the staging workspace.
   - The simulator asked for its Basic sign-in again in a new Brave window; Claude can't enter it, so the user signed in.
+
+- Slice 4b (the variables panel): frontend 155 (147 + 1 in `flow-graph.spec.ts`: `keptValues` with its setters in order, invalid names left out; + 5 in the new `variables-panel.spec.ts`: customer's details then kept values with their setters, a long question cut short and an empty one named by its kind, buttons disabled with no text box, a click inserts without taking the focus, the empty note; + 2 in `node-inspector.spec.ts`: a value from the panel lands where the cursor was after the text lost the focus, and a step with no text lets the panel go). `ng build` clean. Backend unchanged. Deployed to staging; all parts UP.
+- **Slice 4b by hand on staging** (2026-12-10, Brave): Menu Bot's panel listed the customer's name and number, then `choice` "Set by Would you like the menu?". With nothing selected the buttons were greyed out and the hint said to pick a message or a question; with "Here's the menu." selected it said "Click one to put it where the cursor is." Typing " You said: " at the end, clicking `choice` in the panel and typing "!" gave "Here's the menu. You said: {{vars.choice}}!", so the token went in at the cursor and the focus stayed in the text. The message was put back to "Here's the menu." afterwards (draft only; live v1 untouched).
 
 ## Decisions
 

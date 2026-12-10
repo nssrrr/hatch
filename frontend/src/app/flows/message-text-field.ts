@@ -1,5 +1,6 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, inject, input, output, viewChild } from '@angular/core';
 import { MAX_MESSAGE_LENGTH } from './flow.models';
+import { InsertTarget, TextInsertion } from './text-insertion';
 
 interface Insertable {
   token: string;
@@ -12,7 +13,8 @@ const CONTACT_INSERTABLES: Insertable[] = [
 ];
 
 // A text the bot sends (a message, a question), with buttons that put the customer's details and the bot's kept answers
-// in it, and a character count. Used by every inspector whose node sends text.
+// in it, and a character count. Used by every inspector whose node sends text. While it's on screen, the variables panel
+// inserts into it too (TextInsertion; optional, so the field works outside the builder page).
 @Component({
   selector: 'hatch-message-text-field',
   templateUrl: './message-text-field.html',
@@ -30,6 +32,15 @@ export class MessageTextField {
   readonly textChanged = output<string>();
 
   protected readonly insertables = computed(() => [...CONTACT_INSERTABLES, ...this.variables().map(variableInsertable)]);
+
+  private readonly textBox = viewChild.required<ElementRef<HTMLTextAreaElement>>('textBox');
+
+  constructor() {
+    const insertion = inject(TextInsertion, { optional: true });
+    const target: InsertTarget = { insert: (token) => this.insert(this.textBox().nativeElement, token) };
+    insertion?.register(target);
+    inject(DestroyRef).onDestroy(() => insertion?.release(target));
+  }
 
   // The insert buttons never take the focus, so the cursor stays in the text (009, Bugs fixed)
   protected keepFocusInText(event: MouseEvent): void {

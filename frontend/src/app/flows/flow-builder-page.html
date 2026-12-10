@@ -28,7 +28,9 @@
 
     <hatch-builder-alerts class="alerts" [saveError]="saveError()" [publishError]="publishError()" [problems]="problems()" />
 
-    <hatch-node-palette class="palette" (added)="addNodeInView($event)" />
+    <hatch-node-palette class="palette" (added)="addNodeInView($event)">
+      <hatch-variables-panel [values]="keptValues()" />
+    </hatch-node-palette>
 
     <hatch-flow-canvas class="canvas" [definition]="definition" [selectedId]="selectedId()" [problems]="nodeProblems()" (nodeMoved)="applyMove($event)" (edgeDrawn)="connectNodes($event)" (selected)="select($event)" (deleteRequested)="deleteSelected()" (nodeDropped)="dropNode($event)" />
 
