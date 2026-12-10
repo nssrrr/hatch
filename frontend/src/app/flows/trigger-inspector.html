@@ -1,0 +1,27 @@
+<section class="field" aria-labelledby="keywords-label">
+  <h3 id="keywords-label" class="field-label">When a customer's message…</h3>
+  <form class="keyword-form" (submit)="addKeyword($event, keywordField)">
+    <select class="match-select" aria-label="How the keyword matches" [value]="newKeywordMatch()" (change)="setNewKeywordMatch(matchSelect.value)" #matchSelect>
+      <option value="EXACT">is exactly</option>
+      <option value="CONTAINS">contains</option>
+    </select>
+    <input #keywordField class="text-input" type="text" maxlength="100" placeholder="hi, menu, price…" aria-label="New keyword" />
+    <button class="add-button" type="submit">Add</button>
+  </form>
+
+  @if (hasKeywords()) {
+    <ul class="keywords" aria-label="Keywords">
+      @for (keyword of node().keywords; track $index) {
+        <li class="keyword">
+          <button class="keyword-match" type="button" title="Switch between 'is exactly' and 'contains'" (click)="toggleMatch($index)">{{ matchLabels[keyword.match] }}</button>
+          <span class="keyword-text">{{ keyword.text }}</span>
+          <button class="keyword-remove" type="button" [attr.aria-label]="removeLabel(keyword)" (click)="removeKeyword($index)">×</button>
+        </li>
+      }
+    </ul>
+  }
+  @if (!hasKeywords()) {
+    <p class="empty-field">No keywords yet. Add at least one, or this bot never starts.</p>
+  }
+  <p class="field-hint">Capital letters and spaces around the message don't matter.</p>
+</section>

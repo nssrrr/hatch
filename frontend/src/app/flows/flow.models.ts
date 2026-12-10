@@ -1,6 +1,9 @@
 // A flow definition as platform-service stores it and flow-engine runs it (com.hatch.events.flow on the Java side).
 // Node and edge IDs are made here in the browser, so placing a step never waits on the server.
 
+// WhatsApp's limit for a text message; platform-service's FlowChecker refuses longer ones under the same name
+export const MAX_MESSAGE_LENGTH = 4096;
+
 export type KeywordMatch = 'EXACT' | 'CONTAINS';
 
 export interface Keyword {

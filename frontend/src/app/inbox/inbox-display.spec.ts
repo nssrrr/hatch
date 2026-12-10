@@ -1,4 +1,4 @@
-import { avatarText, contactLabel, previewOf, replyTimeLeft, timeAgo } from './inbox-display';
+import { avatarText, contactLabel, previewOf, replyTimeLeft, senderLabel, timeAgo } from './inbox-display';
 import { Conversation, InboxMessage } from './inbox.models';
 
 const SENT_AT = '2026-12-06T10:00:00Z';
@@ -8,7 +8,7 @@ const HOUR = 60 * MINUTE;
 const WINDOW_CLOSES_AT = '2026-12-07T10:00:00Z';
 const WINDOW_CLOSES = Date.parse(WINDOW_CLOSES_AT);
 
-const TEXT: InboxMessage = { id: 'm1', direction: 'INCOMING', type: 'text', text: 'Hi!', sentAt: SENT_AT, status: null, failureReason: null, sentByName: null };
+const TEXT: InboxMessage = { id: 'm1', direction: 'INCOMING', type: 'text', text: 'Hi!', sentAt: SENT_AT, status: null, failureReason: null, sender: null, sentByName: null };
 const NAMELESS: Conversation = { id: 'c1', contactWaId: '15550002222', contactName: null, phoneNumberId: '109876543210001', replyWindowClosesAt: WINDOW_CLOSES_AT, lastMessage: TEXT };
 
 describe('replyTimeLeft', () => {
@@ -62,6 +62,20 @@ describe('a contact without a profile name', () => {
 
   it('gets the last two digits of their number as an avatar', () => {
     expect(avatarText(NAMELESS)).toBe('22');
+  });
+});
+
+describe('senderLabel', () => {
+  it('calls a bot\'s message "Bot"', () => {
+    expect(senderLabel({ ...TEXT, direction: 'OUTGOING', status: 'SENT', sender: 'BOT' })).toBe('Bot');
+  });
+
+  it('names the agent who sent a reply', () => {
+    expect(senderLabel({ ...TEXT, direction: 'OUTGOING', status: 'SENT', sender: 'AGENT', sentByName: 'Ahmad' })).toBe('Ahmad');
+  });
+
+  it('has nothing for the customer\'s own message', () => {
+    expect(senderLabel(TEXT)).toBeNull();
   });
 });
 

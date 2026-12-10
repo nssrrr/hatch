@@ -1,0 +1,99 @@
+// Customers on the left, us on the right, like any messaging app
+:host {
+  align-self: flex-start;
+  max-width: min(75%, 520px);
+  padding: 8px 12px 6px;
+  border-radius: 18px 18px 18px 6px;
+  background: var(--surface);
+  animation: bubble-in 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+:host(.is-outgoing) {
+  align-self: flex-end;
+  border-radius: 18px 18px 6px 18px;
+  background: var(--yolk);
+  color: var(--on-yolk);
+}
+
+.bubble-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bubble-text.is-unsupported {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+// Who sent it, when, and how far it got
+.bubble-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+}
+
+:host(.is-outgoing) .bubble-meta {
+  color: var(--on-yolk);
+  opacity: 0.75;
+}
+
+// Plain robin almost disappears on yolk (005, Bugs fixed)
+:host(.is-outgoing) hatch-message-ticks.is-read {
+  color: var(--robin-on-yolk);
+}
+
+.bubble-sender {
+  font-weight: 700;
+}
+
+// A bot's message is on our side like a reply, with the bird beside it as its avatar
+:host(.is-bot) {
+  position: relative;
+  margin-right: 36px;
+}
+
+.bot-avatar {
+  position: absolute;
+  right: -36px;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--shell);
+  overflow: hidden;
+}
+
+.bot-avatar hatch-mascot {
+  width: 24px;
+  margin-top: 4px;
+}
+
+:host(.is-failed) {
+  background: var(--ember-soft);
+  color: var(--ink);
+}
+
+:host(.is-failed) .bubble-meta {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+.bubble-failure {
+  margin-top: 4px;
+  color: var(--ember);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+}

@@ -12,8 +12,8 @@ import { Conversation, InboxMessage } from './inbox.models';
 const CONVERSATIONS_URL = '/api/inbox/conversations';
 const LINA_MESSAGES_URL = '/api/inbox/conversations/c1/messages';
 
-const QUESTION: InboxMessage = { id: 'm1', direction: 'INCOMING', type: 'text', text: 'Do you have this in green?', sentAt: '2026-12-06T10:00:00Z', status: null, failureReason: null, sentByName: null };
-const PHOTO: InboxMessage = { id: 'm2', direction: 'INCOMING', type: 'image', text: null, sentAt: '2026-12-06T10:00:00Z', status: null, failureReason: null, sentByName: null };
+const QUESTION: InboxMessage = { id: 'm1', direction: 'INCOMING', type: 'text', text: 'Do you have this in green?', sentAt: '2026-12-06T10:00:00Z', status: null, failureReason: null, sender: null, sentByName: null };
+const PHOTO: InboxMessage = { id: 'm2', direction: 'INCOMING', type: 'image', text: null, sentAt: '2026-12-06T10:00:00Z', status: null, failureReason: null, sender: null, sentByName: null };
 const HOUR_MS = 3_600_000;
 // Half an hour past five, so the countdown still says 5 hours while a test runs
 const LINA: Conversation = { id: 'c1', contactWaId: '4915112345678', contactName: 'Lina Haddad', phoneNumberId: '109876543210001', replyWindowClosesAt: new Date(Date.now() + 5.5 * HOUR_MS).toISOString(), lastMessage: PHOTO };
@@ -121,15 +121,31 @@ describe('InboxPage', () => {
   });
 
   it('shows who sent a reply and how far it got', async () => {
-    const sent: InboxMessage = { id: 'm3', direction: 'OUTGOING', type: 'text', text: 'Yes!', sentAt: '2026-12-06T10:01:00Z', status: 'SENT', failureReason: null, sentByName: 'Ahmad' };
+    const sent: InboxMessage = { id: 'm3', direction: 'OUTGOING', type: 'text', text: 'Yes!', sentAt: '2026-12-06T10:01:00Z', status: 'SENT', failureReason: null, sender: 'AGENT', sentByName: 'Ahmad' };
     const fixture = await openChatWith([QUESTION, sent]);
     const lastBubble = element(fixture).querySelector('.bubble:last-child');
     expect(lastBubble?.querySelector('.bubble-sender')?.textContent).toBe('Ahmad');
     expect(lastBubble?.querySelector('hatch-message-ticks')?.getAttribute('aria-label')).toBe('Sent');
   });
 
+  it('shows a bot\'s message on our side, with the bird and "Bot"', async () => {
+    const answer: InboxMessage = { id: 'm3', direction: 'OUTGOING', type: 'text', text: 'Hi Lina! We\'re open 8 to 6.', sentAt: '2026-12-06T10:00:02Z', status: 'DELIVERED', failureReason: null, sender: 'BOT', sentByName: null };
+    const fixture = await openChatWith([QUESTION, answer]);
+    const lastBubble = element(fixture).querySelector('.bubble:last-child');
+    expect(lastBubble?.classList).toContain('is-outgoing');
+    expect(lastBubble?.querySelector('.bot-avatar hatch-mascot')).not.toBeNull();
+    expect(lastBubble?.querySelector('.bubble-sender')?.textContent).toBe('Bot');
+    expect(lastBubble?.querySelector('hatch-message-ticks')?.getAttribute('aria-label')).toBe('Delivered');
+  });
+
+  it('gives an agent\'s reply no bird', async () => {
+    const sent: InboxMessage = { id: 'm3', direction: 'OUTGOING', type: 'text', text: 'Yes!', sentAt: '2026-12-06T10:01:00Z', status: 'SENT', failureReason: null, sender: 'AGENT', sentByName: 'Ahmad' };
+    const fixture = await openChatWith([QUESTION, sent]);
+    expect(element(fixture).querySelector('.bubble:last-child .bot-avatar')).toBeNull();
+  });
+
   it('shows read ticks once the customer read a reply', async () => {
-    const read: InboxMessage = { id: 'm3', direction: 'OUTGOING', type: 'text', text: 'Yes!', sentAt: '2026-12-06T10:01:00Z', status: 'READ', failureReason: null, sentByName: 'Ahmad' };
+    const read: InboxMessage = { id: 'm3', direction: 'OUTGOING', type: 'text', text: 'Yes!', sentAt: '2026-12-06T10:01:00Z', status: 'READ', failureReason: null, sender: 'AGENT', sentByName: 'Ahmad' };
     const fixture = await openChatWith([QUESTION, read]);
     const ticks = element(fixture).querySelector('.bubble:last-child hatch-message-ticks');
     expect(ticks?.getAttribute('aria-label')).toBe('Read');
@@ -137,7 +153,7 @@ describe('InboxPage', () => {
   });
 
   it('shows why WhatsApp did not deliver a reply', async () => {
-    const failed: InboxMessage = { id: 'm3', direction: 'OUTGOING', type: 'text', text: 'Yes!', sentAt: '2026-12-06T10:01:00Z', status: 'FAILED', failureReason: 'More than 24 hours have passed since the customer last replied.', sentByName: 'Ahmad' };
+    const failed: InboxMessage = { id: 'm3', direction: 'OUTGOING', type: 'text', text: 'Yes!', sentAt: '2026-12-06T10:01:00Z', status: 'FAILED', failureReason: 'More than 24 hours have passed since the customer last replied.', sender: 'AGENT', sentByName: 'Ahmad' };
     const fixture = await openChatWith([QUESTION, failed]);
     const lastBubble = element(fixture).querySelector('.bubble:last-child');
     expect(lastBubble?.querySelector('.bubble-failure')?.textContent).toContain('Not sent: More than 24 hours have passed');

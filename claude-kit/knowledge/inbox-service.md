@@ -1,6 +1,6 @@
 # inbox-service
 
-> **Status:** on staging: stores incoming messages (004), agents' replies with their ticks, the 24-hour window, and live updates over a WebSocket (005) · **Base package:** `com.hatch.inbox` · **Port:** 8084 · **Database:** `inbox`
+> **Status:** on staging: stores incoming messages (004), agents' replies with their ticks, the 24-hour window, and live updates over a WebSocket (005), the bot's messages (009) · **Base package:** `com.hatch.inbox` · **Port:** 8084 · **Database:** `inbox`
 > Loaded automatically when working in `services/inbox-service/`. Keep it short and true. Run `/sync-knowledge inbox-service` if it drifts from the code.
 
 ## What it does
@@ -14,7 +14,7 @@ All workspace-scoped with `@TenantId`, in `com.hatch.inbox.conversation`:
 
 - `contacts`: WhatsApp ID (`wa_id`, unique per workspace) and the newest profile name. The same person messaging two workspaces is two contacts.
 - `conversations`: one per contact per WhatsApp number (`phone_number_id`), with `last_message_at` and `last_incoming_at` (for the 24-hour window). Planned: state (bot, human, closed).
-- `messages`: `wamid` (unique; null for a reply until Meta accepts it), direction, type, text, `sent_at` (Meta's time) and `stored_at` (ours, the tiebreaker). Replies also have `status` (`SENDING`, `SENT`, `DELIVERED`, `READ`, `FAILED`), `failure_reason`, `sent_by` (Keycloak subject) and `sent_by_name` (copied from the token, since users live in Keycloak). The ID of a reply comes from the browser.
+- `messages`: `wamid` (unique; null for a reply until Meta accepts it), direction, type, text, `sent_at` (Meta's time) and `stored_at` (ours, the tiebreaker). Our side's messages (replies and the bot's) also have `sender` (`AGENT` or `BOT`, null for incoming; 009), `status` (`SENDING`, `SENT`, `DELIVERED`, `READ`, `FAILED`), `failure_reason`, `sent_by` (Keycloak subject) and `sent_by_name` (copied from the token, since users live in Keycloak). The ID of a reply comes from the browser.
 
 In memory, in `com.hatch.inbox.live`: the open WebSockets, per workspace.
 
@@ -25,9 +25,10 @@ In memory, in `com.hatch.inbox.live`: the open WebSockets, per workspace.
 - `message.received` (`inbox-service.message.received`): stores the message, contact and conversation.
 - `message.sent` (`inbox-service.message.sent`): sets the reply's `wamid` and SENT.
 - `message.status` (`inbox-service.message.status`): moves the reply's status forward, with the reason when it failed.
+- `message.send` (`inbox-service.message.send`): stores the bot's messages (`sender: BOT`) as outgoing, `SENDING`, in the customer's conversation (`BotMessages`), so `message.sent` and `message.status` move their ticks like a reply's. Agents' `message.send` is left alone: `ReplyService` stored it already. Idempotent by message ID.
 - Planned: `conversation.handover.requested`.
 
-**Publishes:** `message.send` (an agent's reply), inside the request's transaction. Planned: `conversation.takeover`, `conversation.released`.
+**Publishes:** `message.send` (an agent's reply, `sender: AGENT`), inside the request's transaction. Planned: `conversation.takeover`, `conversation.released`.
 
 **REST endpoints:**
 
@@ -51,8 +52,9 @@ In memory, in `com.hatch.inbox.live`: the open WebSockets, per workspace.
 - **The socket carries IDs only, never content,** so a socket that outlives its user's access leaks nothing. Any origin is accepted (the gateway rewrites `Host`); the gateway's `SameSite=Lax` cookie stops cross-site sockets (decisions.md, 2026-12-07).
 - **Failing events:** tried 3 times, 1 second apart, then dead-lettered (`application.yml`, `MessagingConfig`). Never requeued forever.
 - Order messages by Meta's timestamp (`sent_at`), then `stored_at`: Meta's timestamps are whole seconds, so two quick messages tie (decisions.md, 2026-12-06). A conversation's times only move forward, because messages can arrive out of order.
-- Bot messages will show up in the inbox via `message.sent` (milestone 4, which adds what was sent and to whom).
-- Taking over pauses the bot for that conversation until the agent releases it (planned, milestone 4).
+- **Bot messages come from `message.send`,** not `message.sent`: a message refused before Meta never gets `message.sent`, and would be invisible. The bot's answer races the customer's message (separate queues); when it arrives first, it throws for want of a conversation and the retry stores it a second later (009).
+- **`sender` is on the event** because an agent's reply is published before its commit, so the `message.send` listener could see it before it's stored and take it for the bot's (decisions.md, 2026-12-10).
+- Taking over pauses the bot for that conversation until the agent releases it (planned, 011). Until then the bot answers whatever a person is doing in the same chat.
 - Health waits at most 5 seconds for a database connection (`spring.datasource.hikari.connection-timeout: 5000`), so the status page reacts quickly when Postgres is down.
 
 ## Gotchas
@@ -74,3 +76,4 @@ In memory, in `com.hatch.inbox.live`: the open WebSockets, per workspace.
 - [002-login-and-workspaces](../features/002-login-and-workspaces/technical.md): resource server: every request needs a valid Keycloak token (health stays public).
 - [004-connect-and-receive](../features/004-connect-and-receive/technical.md): its first tables, `WorkspaceScope`, and the `message.received` listener (slice 3); `stored_at`, the conversation list and history endpoints, and its exception handler (slice 4).
 - [005-live-chat-and-replies](../features/005-live-chat-and-replies/technical.md): replies and `message.send` (slice 1), `message.sent` and `message.status` (slices 1 and 2), `replyWindowClosesAt` (slice 3), `/ws/inbox` (slice 4).
+- [009-first-bot](../features/009-first-bot/technical.md): the `message.send` listener, `BotMessages` and `messages.sender` (slice 4).

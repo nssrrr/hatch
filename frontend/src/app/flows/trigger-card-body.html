@@ -1,0 +1,11 @@
+<p class="caption">When a customer writes</p>
+@if (hasKeywords()) {
+  <ul class="keywords">
+    @for (keyword of node().keywords; track $index) {
+      <li class="keyword">{{ keyword.text }}</li>
+    }
+  </ul>
+}
+@if (!hasKeywords()) {
+  <p class="placeholder">Add the words that start this bot</p>
+}

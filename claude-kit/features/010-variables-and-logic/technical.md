@@ -1,0 +1,201 @@
+# 010 Variables and logic: technical
+
+> **Status:** in progress · **Services:** frontend, platform-service, flow-engine, shared-events · **Started:** 2026-12-10 · **Done:** –
+> Business side: [product.md](product.md)
+
+## Summary
+
+Bots that hold a conversation. Slice 1 is the clean-up 009's close-out review asked for: node and edge everywhere in code, one inspector and one card body per node type, autosave in its own class, and flat templates. Then four node types: **Ask question** (sends a question, waits for the reply, keeps it in a variable), **Condition** (yes/no on a variable), **Set variable**, and **Parse** (a number, an email or a yes/no out of a variable, found/not found). Runs can now wait: a run that asked a question is stored `WAITING` with its variables, and the customer's next message resumes it instead of matching triggers. `{{vars.name}}` works in every text. The builder gets a variables panel. Loops become legal when they pass through an Ask question.
+
+## Plan
+
+### Approach
+
+**Slice 1: the clean-up** (no change on screen):
+
+- **Node and edge in code** (decisions.md, 2026-12-10). Rename the builder's identifiers: `moveStep` → `moveNode`, `changeStep` → `changeNode`, `problemsByStep` → `problemsByNode`, `stepProblems` → `nodeProblems`, `addStepInView` → `addNodeInView`, `dropStep` → `dropNode`, `drawLine` → `drawEdge`, `lineSelected` → `edgeSelected`, and the like. In flow-engine: `stepsById` → `nodesById`, `linesByExit` → `edgesByExit`, `stepAfter` → `nodeAfter`, `runStep` → `runNode`. Labels, hints and error messages keep step and line. `SendMessageStep` keeps its name: it's the class that runs a Send message node, and the `*Step` classes become the engine's word for "runs one node type".
+- **One inspector and one card body per node type.** `NodeInspector` keeps the head, the problems box and a `@switch (node().type)` over `TriggerInspector` and `SendMessageInspector`. `FlowNodeCard` keeps the head and ports, with a `@switch` over `TriggerCardBody` and `SendMessageCardBody`. `asTrigger()` / `asSendMessage()` and `isTrigger()` go away. Each new node type then adds two small components and two `@case` lines.
+- **`DraftAutosave`**, a plain class in `flows/` that `FlowBuilderPage` owns: `changed(definition)`, `whenSaved()`, `state` (a signal: saved, saving, unsaved, failed), and the timer, in-flight and dirty bookkeeping. The page keeps editing and publishing. The existing page specs keep passing unchanged, because they test through the page.
+- **Flat templates.** No control flow nested more than one level: `@for … @empty` for empty states, computed flags, and a component where a block needs its own logic. `flow-builder-page.html` gets `BuilderAlerts` and `InspectorPanel`. `chat-view.html`'s message becomes `ChatBubble` (005's code, agreed as part of this clean-up).
+
+**Variables.** A run keeps its variables as a map of name → text (`flow_runs.variables`, JSONB). Names are letters, digits and `_`, starting with a letter, at most 40 characters. Every value is text; Condition and Parse read numbers out of it when they need one. `{{vars.name}}` renders the value, or nothing if it isn't set. `MessageText` already renders `{{contact.*}}` and grows `{{vars.*}}`. Variables belong to one run: answers kept on the contact come later (see Assumptions).
+
+**New node types** (records in `com.hatch.events.flow`, one more line each in `@JsonSubTypes`):
+
+| Node | Fields | Outputs | What it does |
+|---|---|---|---|
+| `askQuestion` | `text`, `variable` | `next` | Sends `text` (rendered) through `message.send`, then the run waits. The customer's next text message is stored in `variable`, and the run carries on from `next`. |
+| `condition` | `variable`, `operator`, `value` | `yes`, `no` | Compares the variable with the value. Operators: `IS`, `IS_NOT`, `CONTAINS`, `IS_EMPTY`, `IS_NOT_EMPTY`, `GREATER_THAN`, `LESS_THAN`. Text comparisons are trimmed and case-insensitive, like keywords. The number comparisons take the first number in the variable; none means `no`. |
+| `setVariable` | `variable`, `value` | `next` | Stores the rendered `value` (placeholders allowed) in `variable`. |
+| `parse` | `source`, `kind`, `variable` | `found`, `notFound` | Looks in `source` for a `NUMBER` (first number, `4`, `4.5`, `1,200`), an `EMAIL`, or a `YES_NO` ("yes", "y", "yeah", "sure", "ok" → `yes`; "no", "n", "nope", "not" → `no`). Stores what it found in `variable` and leaves by `found`, or by `notFound`. |
+
+Each gets a `case` in `FlowRunner`'s `switch` and its own `*Step` class, as Send message has.
+
+**Waiting runs (flow-engine).** `IncomingMessages` for a text message, in one transaction inside `WorkspaceScope`, after dedupe:
+
+1. Look for this contact's `WAITING` run on this number, locked (`SELECT … FOR UPDATE`).
+2. If it waited more than 24 hours (the reply window), end it `EXPIRED` and go on as if there were none.
+3. If there is one: store the text in the Ask question's variable, and carry on from its `next`.
+4. If not: match triggers and start a run, as in 009.
+
+`FlowRunner` walks until a node waits, the path ends or the 50-node cap hits (per message, as now). A run that waits is saved `WAITING`, with `waiting_node_id`, `waiting_since` and its variables. A partial unique index allows one `RUNNING` or `WAITING` run per contact and number, so two messages racing to start a run can't both win: the loser's transaction fails, the listener retries, and the retry finds the waiting run.
+
+Turning a bot off ends its waiting runs `CANCELLED` (`FlowVersionService.turnOff`), so the customer's next reply gets no bot answer. Publishing a new version leaves waiting runs on their version. A non-text reply doesn't move a waiting run (the engine still skips non-text); the inbox shows it.
+
+**Checks before publishing** (`FlowChecker`, added to 009's):
+
+- Each new node type: its fields present, its text within 4096 characters, variable names valid, the operator's value present (and a number for `GREATER_THAN` / `LESS_THAN`).
+- A variable used anywhere (`{{vars.x}}` in a text, a Condition's or Parse's variable) must be set by some Ask question, Set variable or Parse in the flow: "No step keeps a value called guests."
+- **Loops:** allowed only through an Ask question. The check looks for cycles in the flow with the Ask question nodes' outgoing edges left out, because those wait for the customer.
+
+**The builder.**
+
+- A card and an inspector per new type (after slice 1, two small components each). Condition's card has two output dots labelled yes and no; Parse's has found and not found. `flow-graph.ts` already places several ports per node by index.
+- `+ <variable>` insert buttons in every text, next to `+ Customer's name`.
+- **Variables panel** (slice 4): a section under the palette listing every variable in the flow, with the nodes that set it ("set by: How many people?, Parse") and an insert button, plus the contact's name and phone. A Condition's or Parse's variable is picked from the same list.
+
+Rejected:
+
+- **Answers kept on the contact** (`contact.updated` to inbox-service, as inbox-service.md left open): useful, but it adds an event, a second store of truth and a privacy question. Later, when a flow needs to remember someone across conversations.
+- **A scheduler that expires waiting runs:** nothing has to happen at the 24-hour mark itself, because a send then would be refused anyway. Expiring on the next message is enough until 011's Delay needs a scheduler.
+- **Validation inside Ask question** ("expect a number, else ask again"): convenient, but it hides a loop inside a node. Parse plus a line back to the question shows the retry on the canvas and gives Parse to every other variable too.
+- **An expression language for Condition:** user input evaluated as code (009 already ruled out SpEL). Fixed operators instead.
+- **Several rules in one Condition (and/or):** more UI for a case two chained Conditions already cover.
+- **Dates in Parse:** formats and time zones vary too much for a first version.
+
+### Changes per service
+
+| Service | Change |
+|---|---|
+| shared-events | `AskQuestionNode`, `ConditionNode` (with an `Operator` enum), `SetVariableNode`, `ParseNode` (with a `Kind` enum) in `com.hatch.events.flow`, each in `@JsonSubTypes`. No new events. |
+| platform-service | `FlowChecker`: the new nodes' rules, their outputs in `outputsOf`, the variable rule, the loop rule through Ask question, valid variable names. `FlowService.checkedShape` refuses nulls inside the new nodes as it does for keywords. |
+| flow-engine | `V3__waiting_runs.sql`. `FlowRun`: `WAITING`, `CANCELLED`, `EXPIRED`, variables, `waitingNodeId`, `waitingSince`. `IncomingMessages`: waiting run first. `FlowRunner`: start and resume, wait, the new `case`s. `AskQuestionStep`, `ConditionStep`, `SetVariableStep`, `ParseStep`. `MessageText`: `{{vars.*}}`. `FlowVersionService.turnOff` cancels waiting runs. Renames from slice 1. |
+| frontend | Slice 1: the renames, `TriggerInspector`, `SendMessageInspector`, `TriggerCardBody`, `SendMessageCardBody`, `DraftAutosave`, `BuilderAlerts`, `InspectorPanel`, `ChatBubble`. Then a card body and an inspector per new type, port labels, variable insert buttons, `VariablesPanel`. `flow.models.ts` and `flow-graph.ts` (`NODE_KINDS`, `OUTPUT_PORTS`) learn the new types. |
+| inbox-service, whatsapp-connector, gateway | Nothing. A question is a bot message like any other. Slice 1 only moves 005's chat bubble into its own component. |
+
+### Data
+
+**flow-engine, `V3__waiting_runs.sql`:**
+
+- `flow_runs.variables` JSONB `NOT NULL DEFAULT '{}'`.
+- `flow_runs.waiting_node_id` VARCHAR(64) and `waiting_since` TIMESTAMPTZ, both null unless `WAITING`.
+- `status` gains `WAITING`, `CANCELLED` and `EXPIRED`. It's a plain VARCHAR(20) with no check constraint, so no column change.
+- A partial unique index on `(workspace_id, phone_number_id, contact_wa_id) WHERE status IN ('RUNNING', 'WAITING')`.
+
+platform-service: nothing. Definitions are JSONB already.
+
+### Events and APIs
+
+- `flow.published`: same event, but the definition can hold the four new node types. The engine must know them before platform-service publishes one, so both deploy together (one deploy ships everything anyway). Update shared-events.md when slice 2 lands.
+- No new events or REST endpoints. Run history and a view of waiting runs come later (`/api/runs` in flow-engine.md).
+
+### Slices
+
+1. [x] **A clean builder.** The four structural fixes from 009's review (above). Nothing changes on screen.
+   - Frontend: renames, per-type inspector and card body, `DraftAutosave`, flat templates, `BuilderAlerts`, `InspectorPanel`, `ChatBubble`.
+   - flow-engine: renames.
+   - **Check:** all of 009's tests pass unchanged (only renamed identifiers), plus specs for `DraftAutosave` on its own. On staging the builder, the Flows page and the inbox look and work as before.
+2. [ ] **Ask question.** The bot asks, waits and remembers.
+   - shared-events: `AskQuestionNode`. platform-service: its checks, variable names, the variable-is-set rule for `{{vars.x}}`, loops through Ask question.
+   - flow-engine: `V3`, waiting runs, resume, expiry, cancel on turn off, `{{vars.*}}`, the partial unique index.
+   - Frontend: the Ask question card (with its "waits for the reply" mark) and inspector, `+ <variable>` buttons in texts.
+   - **Check on staging, with the simulator:** "hi" → "What's your name?" → "Sam" → "Nice to meet you, Sam!". Turning the bot off while it waits: the reply gets nothing. Two quick messages from the pretend phone get one run.
+3. [ ] **Condition.** Yes and no.
+   - shared-events: `ConditionNode`. platform-service and engine: its rules and `ConditionStep`. Frontend: the card with yes/no dots, the inspector.
+   - **Check:** "Would you like the menu?" → "yes" gets the menu, "no thanks" gets "OK!". Anything else loops back to the question.
+4. [ ] **Set variable and the variables panel.**
+   - shared-events: `SetVariableNode`. platform-service and engine: its rules and `SetVariableStep`. Frontend: its card and inspector, `VariablesPanel`, a variable picker in Condition.
+   - **Check:** the panel lists each variable with where it's set; inserting one puts `{{vars.x}}` at the cursor; a Set variable value shows up in a later message.
+5. [ ] **Parse.**
+   - shared-events: `ParseNode`. platform-service and engine: its rules and `ParseStep`. Frontend: the card with found/not found, the inspector.
+   - **Check:** the table-booking bot from product.md: "we'll be 4 of us" → "Great, a table for 4!", "lots" → "Sorry, I didn't catch a number…" and the question again, "12" → "please call us".
+
+### Assumptions
+
+- **Numbered 010** as the board planned; 011 (WhatsApp actions) follows.
+- **Slice 1 shows nothing on screen.** It goes first anyway, as agreed at 009's close, so the new node types land on the per-type structure.
+- **"Parse" means finding a value in text** (a number, an email, yes/no) with found/not found exits. The board only named it; this reading keeps it separate from Ask question and reusable on any variable.
+- **Variables live on the run,** not the contact. inbox-service.md's open question (`contact.updated`) stays open until a flow needs to remember someone across conversations (decisions.md, 2026-12-10).
+- **A waiting run takes the customer's next text message,** even if it matches another bot's keyword. No escape word yet ("STOP" is still an open question in flow-engine.md).
+- **A waiting run expires after 24 hours,** checked when the next message comes. The customer's next message then matches triggers as usual.
+- **Turning a bot off cancels its waiting runs; publishing a new version doesn't.** This answers flow-engine.md's open question (decisions.md, 2026-12-10).
+- **One run per contact and number** at a time, across all bots.
+- **Values are text,** at most 1000 characters each and 50 variables per run; Condition and Parse read numbers out of text.
+- **No human takeover yet** (011): the bot keeps waiting even if a person replies in the inbox meanwhile.
+
+### Risks
+
+- **Concurrency on waiting runs:** two messages from one contact at the same moment. The lock and the partial unique index make it safe, but the second message of a racing pair can become the answer to the question the first one triggered ("hi", "hi" → name = "hi"). Acceptable; worth a test so we know the behaviour.
+- **Slice 1 is a broad refactor** across the builder and the inbox with no visible result. Keep it mechanical, lean on the existing specs, and keep it to one sitting.
+- **Multi-exit cards:** port labels and line drawing for two outputs (yes/no, found/not found) in the hand-rolled canvas. `outputAnchor` already spaces ports by index; the card's layout must match it.
+- **Deploy order:** a new node type published before the engine knows it would fail to parse in the engine and dead-letter. Both always deploy together; a test that every `@JsonSubTypes` name has an engine `case` is free (the sealed `switch` already won't compile without one).
+- **Parse rules are guesses** ("1,200" vs "1.200", "yeah nah"). Keep them small, list them in the inspector, and test each.
+- **Size:** five slices. If it drags, Parse moves to 011.
+
+## Implementation notes
+
+### Slice 1: a clean builder (2026-12-10)
+
+Nothing changes on screen; checked on staging against 009.
+
+- **Node and edge.** flow-engine: `nodesById`, `edgesByExit`, `nodeAfter`, `runNode`, `Exit(nodeId, port)`. platform-service's `FlowChecker` too (`nextNodes`, `checkNode`), which the plan didn't list. Frontend: `applyMove`, `connectNodes`, `dropNode`, `addNodeInView`, `addNodeAt`, `changeNode`, `nodeProblems`, `problemsByNode`, `NewEdge`, `EdgeStart`, `edgeStarted`, `edgeDrawn`, `edgePathsOf` and `EdgePath` (were `linesOf` and `Line`), the canvas's `edge` gesture. Comments say node and edge; labels, error messages and CSS classes (`.line-stroke`, `.remove-line`) keep step and line, because people see them. `SendMessageStep` and `MAX_STEPS` keep their names: a step is one node run (a comment in `FlowRunner` says so).
+- **One inspector and card body per type.** `NodeInspector` keeps the title, the problems box and Delete, with a `@switch` on the type over `TriggerInspector` and `SendMessageInspector`. `FlowNodeCard` keeps the title row and ports, with a `@switch` over `TriggerCardBody` and `SendMessageCardBody`. A `@let` holds the node so each `@case` sees the narrowed type; template inputs are type-checked (a wrong `[node]` fails the build, tried on purpose), so the compiler holds each case to its own node type. `asTrigger()`, `asSendMessage()`, `isTrigger()`, `keywordsOf()` and `messageOf()` are gone. Two small additions the plan didn't name: `NODE_KINDS` gained an `icon` (SVG path), so the card and the palette draw each kind's badge without a type check, and `isRemovable(node)` in `flow-graph.ts` says whether Delete shows (used by `removeNode` too). The inspectors' shared field styles live in `flows/_inspector-fields.scss`, which each type's inspector `@use`s; it's the project's first SCSS partial.
+- **`DraftAutosave`** (`flows/draft-autosave.ts`), a plain class the page creates with its save call: `changed(draft)` takes the name and definition, `whenSaved(saved, failed)` (Publish passes what to do if the save fails, which was the page reaching into the save before), `flush()` for leaving the page, `state` and `error` as read-only signals. The state `waiting` is now `unsaved`. `AUTOSAVE_DELAY_MS` moved with it, so the page spec imports it from there: its only change.
+- **Flat templates.** `BuilderAlerts` (the bars under the top bar, with the problems title worked out from the problems) and `InspectorPanel` (node inspector, line panel or tips) come out of `flow-builder-page.html`; the page lost `botProblems`, `problemsTitle`, `nothingSelected` and `hasProblems`. 005's chat message is `ChatBubble` with the selector `li[hatch-chat-bubble]`, so the `<li>` is the component and the chat stays a plain list; it works out its own body, sender and flags from the `InboxMessage`, so `ChatView's` items are just days and messages. No template in `flows/` or `inbox/` now nests control flow more than one level (measured with a small script; `@switch` and its `@case` count as one).
+
+### Slice 2: Ask question, backend (2026-12-10)
+
+The frontend half (card, inspector, `+ <variable>` buttons) and the staging check are still to do.
+
+- **shared-events:** `AskQuestionNode(id, position, text, variable)`, in `@JsonSubTypes` as `askQuestion`.
+- **platform-service, `FlowChecker`:** a question needs text and a valid name (a letter, then letters, digits or `_`, at most 40). At most 50 names per bot. Every `{{vars.x}}` in a text needs some step that keeps `x`, anywhere in the flow, not necessarily on the path before it. Loops are looked for depth first with the questions' outgoing edges left out, so a loop through a question passes and any other loop is refused.
+- **flow-engine:**
+  - `V3`: `variables` JSONB, `waiting_node_id`, `waiting_since`, and the partial unique index `flow_runs_one_active_per_contact`.
+  - `FlowRun`: `waitFor`, `answered`, `cancelled`, `expired`. Values are cut at 1000 characters, and the map is replaced rather than changed in place, so Hibernate sees the change.
+  - `IncomingMessages`: after dedupe, it takes the contact's `WAITING` run, locked. A run that waited longer than `REPLY_WINDOW` (24 hours) ends `EXPIRED` and is flushed before a new run is inserted, so it leaves the index first.
+  - `FlowRunner.start` saves and flushes the new run before walking, so a second active run fails on the index before it sends anything. `resume` loads the run's own version (`LiveFlows.version`, `LiveFlow.question`), keeps the answer, and carries on from the question's `next`. The walk stops as soon as the run is waiting.
+  - `AskQuestionStep` sends like a Send message, then the run waits. The sending moved out of `SendMessageStep` into `OutgoingMessages`, which both steps share, and the message-ID rule is unchanged.
+  - `WaitingRuns.cancelAll`, called from `FlowVersionService.turnOff`, cancels the waiting runs of the version turned off and every older one.
+  - `MessageText` fills `{{vars.x}}` (with `quoteReplacement`, so a `$` in an answer stays a `$`), and leaves it empty when the run kept nothing.
+- **Ordering:** the listener has one consumer, so one engine handles a contact's messages one at a time. The unique index is the backstop for more consumers or instances, and no test forces that race.
+
+## Problems faced
+
+Log these as they happen, newest last. A problem is anything that cost real time: a confusing API, a wrong assumption, a tooling fight.
+
+<!--
+### YYYY-MM-DD: <short title>
+**Problem:** what happened and how we noticed.
+**Why:** the cause.
+**What we did:** the fix or workaround, and what we learned.
+-->
+
+## Bugs fixed
+
+Log these as they happen, newest last. `/bugfix` adds them for you.
+
+<!--
+### YYYY-MM-DD: <short title>
+**Symptom:** what went wrong, from the outside.
+**Cause:** the real cause.
+**Fix:** what changed.
+**Test:** the test that now covers it.
+-->
+
+## Testing
+
+- Slice 1: frontend 124 tests (009's 116 unchanged, apart from the renamed `edgePathsOf` and the `AUTOSAVE_DELAY_MS` import, plus 8 in `draft-autosave.spec.ts`: one quiet save for several changes, saved state, one save out at a time, `whenSaved` now and later, a failed save drops what waited, a resend after failure, `flush`). platform-service 50 and flow-engine 32 pass unchanged. By hand on staging: the builder (trigger, message and line panels, the tips, the cards), the Flows page, and the inbox's bot bubbles, delivered and failed. Not re-run by hand: a message through the simulator, since the engine only had renames and `BotAnswersTests` covers the run.
+- Slice 2, backend: flow-engine 41, all passing (32 + 9 new).
+  - `BotAnswersTests` (6): asks and waits on `q1`; carries on with the answer kept in `name`; two quick "hi"s are the question and its answer, in one run (the race from Risks); turned off while waiting, so the reply starts nothing and gets no answer; a question older than a day expires and "hi" starts a new run; a waiting run stays on version 1 after version 2 goes live.
+  - `MessageTextTests` (3): fills variables, leaves an unkept one empty, keeps `$` and `\` as typed.
+  - platform-service 58, all passing, including the new `FlowChecker` and API tests for questions, names, unkept values and loops.
+
+## Decisions
+
+- [2026-12-10: Code says node and edge; people see step and line](../../decisions.md)
+- [2026-12-10: A bot's variables belong to its run, not to the contact](../../decisions.md)
+- [2026-12-10: Turning a bot off cancels its waiting runs; a new version doesn't](../../decisions.md)
+
+## Follow-ups
+
+- `templates/templates-page.html` (007) still nests control flow three levels deep. Not part of this clean-up; flatten it when 007 or 008 next touches the page.

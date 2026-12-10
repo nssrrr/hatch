@@ -134,21 +134,6 @@
 
 .alerts {
   grid-area: error;
-  display: flex;
-  flex-direction: column;
-}
-
-.save-error,
-.publish-error,
-.publish-problems {
-  padding: 8px 20px;
-  background: var(--ember-soft);
-  color: var(--ember);
-  font-weight: 600;
-}
-
-.publish-problem {
-  font-weight: 500;
 }
 
 @keyframes pill-pop {
@@ -177,54 +162,6 @@
   background: var(--surface);
   border-left: 1px solid var(--line);
   overflow-y: auto;
-}
-
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.panel-title {
-  font-size: 1.25rem;
-  font-weight: 700;
-}
-
-.panel-body {
-  color: var(--ink-soft);
-  font-size: 0.9rem;
-}
-
-.tips {
-  align-items: center;
-  padding-top: 24px;
-  text-align: center;
-}
-
-.tips-art {
-  width: 84px;
-}
-
-.tips-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 6px 0 0;
-  padding: 0;
-  color: var(--ink-soft);
-  font-size: 0.9rem;
-  list-style: none;
-}
-
-.remove-line {
-  align-self: flex-start;
-  padding: 8px 14px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--ember-soft);
-  color: var(--ember);
-  font-weight: 700;
-  cursor: pointer;
 }
 
 .opening {

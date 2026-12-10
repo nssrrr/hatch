@@ -306,6 +306,12 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
 **Fix:** Removed them from `postgres-setup`. `HATCH_ENCRYPTION_KEY` went into the connector's block only.
 **Test:** none automated (it's Compose config). On staging, `docker inspect` of `postgres-setup` shows no `META_*` or `HATCH_ENCRYPTION_KEY`.
 
+### 2026-12-10: Meta refusing a token showed as "Couldn't reach Meta"
+**Symptom:** found during 009's real-Meta check. Connecting a number on staging, newly pointed back at real Meta, answered 502 "Couldn't reach Meta just now". The connector logged `UnknownContentTypeException: … no suitable HttpMessageConverter found for … MetaGraphClient$ErrorResponse and content type [text/javascript;charset=UTF-8]`.
+**Cause:** Meta labels some errors, a refused access token among them, `text/javascript`, though the body is the usual JSON. `MetaGraphClient`'s JSON converter only took `application/json`, so reading Meta's reason threw a `RestClientException`, the kind the connector treats as "Meta is unreachable". `FakeMeta` labelled every answer `application/json`, so no test saw it.
+**Fix:** `MetaGraphClient`'s converter also accepts `text/javascript` (`META_JSON_TYPES`), so Meta's own reason reaches the user as a 400. `FakeMeta` now labels its token errors (invalid and expired) `text/javascript`, like Meta.
+**Test:** `WhatsAppAccountTests.explainsWhenMetaRejectsTheToken` and `TemplateTests.explainsWhatToDoWhenMetaRefusesTheToken`. With `FakeMeta` answering like Meta, both failed with "Status expected:<400> but was:<502>" before the fix, and pass after it.
+
 ## Testing
 
 ### Slice 1

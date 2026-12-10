@@ -1,6 +1,8 @@
 package com.hatch.platform.flow;
 
 import com.hatch.events.flow.FlowDefinition;
+import com.hatch.events.flow.FlowNode;
+import com.hatch.events.flow.Keyword;
 import com.hatch.events.flow.Position;
 import com.hatch.events.flow.TriggerNode;
 import java.time.Clock;
@@ -80,9 +82,21 @@ public class FlowService {
 
     private static FlowDefinition checkedShape(FlowDefinition definition) {
         if (definition == null) throw new InvalidFlowException("The flow came without its steps.");
-        if (definition.nodes() == null || definition.edges() == null) throw new InvalidFlowException("The flow needs its list of steps and its list of connections, even when they're empty.");
-        if (definition.nodes().contains(null) || definition.edges().contains(null)) throw new InvalidFlowException("The flow has an empty step or connection.");
+        if (definition.nodes() == null || definition.edges() == null) throw new InvalidFlowException("The flow needs its list of steps and its list of lines, even when they're empty.");
+        if (definition.nodes().contains(null) || definition.edges().contains(null)) throw new InvalidFlowException("The flow has an empty step or line.");
+        for (FlowNode node : definition.nodes()) {
+            if (node instanceof TriggerNode trigger) checkKeywords(trigger);
+        }
         return definition;
+    }
+
+    // The builder never sends a keyword without text; a blank one is fine in a draft and refused at publish. A null one
+    // would pass publishing and break whatever reads the keywords afterwards (009, Bugs fixed).
+    private static void checkKeywords(TriggerNode trigger) {
+        if (trigger.keywords() == null) return;
+        for (Keyword keyword : trigger.keywords()) {
+            if (keyword == null || keyword.text() == null) throw new InvalidFlowException("The trigger has a keyword with no text.");
+        }
     }
 
     private String toJson(FlowDefinition definition) {

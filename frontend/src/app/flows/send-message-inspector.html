@@ -1,0 +1,12 @@
+<section class="field">
+  <label class="field-label" for="message-text">Message</label>
+  <textarea #messageText id="message-text" class="text-area" rows="7" [attr.maxlength]="maxLength" [placeholder]="messagePlaceholder" [value]="node().text" (input)="setText(messageText.value)"></textarea>
+  <div class="message-tools">
+    <div class="insertables" role="group" aria-label="Insert">
+      @for (insertable of insertables; track insertable.token) {
+        <button class="insertable" type="button" (mousedown)="keepFocusInMessage($event)" (click)="insert(messageText, insertable.token)">+ {{ insertable.label }}</button>
+      }
+    </div>
+    <span class="count">{{ node().text.length }} / {{ maxLength }}</span>
+  </div>
+</section>

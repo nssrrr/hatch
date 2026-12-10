@@ -1,0 +1,33 @@
+:host {
+  display: block;
+}
+
+.caption {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.keywords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.keyword {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--yolk-soft);
+  font-weight: 700;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.placeholder {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  font-style: italic;
+}

@@ -6,7 +6,7 @@
     <li>
       <button class="kind" type="button" draggable="true" [attr.data-type]="kind.type" (dragstart)="startDrag($event, kind.type)" (click)="added.emit(kind.type)">
         <span class="kind-badge" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4.5 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" /></svg>
+          <svg viewBox="0 0 24 24"><path [attr.d]="kind.icon" /></svg>
         </span>
         <span class="kind-text">
           <span class="kind-label">{{ kind.label }}</span>

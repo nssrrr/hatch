@@ -1,6 +1,6 @@
 # 009 First bot: technical
 
-> **Status:** in progress · **Services:** frontend, platform-service, flow-engine, inbox-service, shared-events · **Started:** 2026-12-10 · **Done:** –
+> **Status:** done · **Services:** frontend, platform-service, flow-engine, inbox-service, shared-events (and a test helper in whatsapp-connector) · **Started:** 2026-12-10 · **Done:** 2026-12-10
 > Business side: [product.md](product.md)
 
 ## Summary
@@ -129,7 +129,7 @@ Each slice runs end to end and can be shown to someone.
 3. [x] **The bot answers.** **Done 2026-12-10**: checked on staging with the simulator (see the slice 3 notes). "Deliver again" doesn't exist, so the duplicate rests on the automated test (Problems faced).
    - flow-engine: `message.received` listener, dedupe, `TriggerMatcher`, `FlowRunner`, `SendMessageStep`, `{{contact.name}}`, `flow_runs`.
    - **Check on staging, with the simulator:** "hi" from the pretend phone gets "Hi Sam!" back within seconds; "HI " does too; "goodbye" gets nothing. "Deliver again" on the simulator's message sends no second answer. After Turn off, "hi" gets nothing.
-4. [ ] **Bot messages in the inbox.**
+4. [x] **Bot messages in the inbox.** Done 2026-12-10. Checked with the simulator, then against real Meta: every step on Hatch's side works, but Meta wouldn't deliver the answer because the test business account is now restricted until the business is verified (see Problems faced).
    - inbox-service: `message.send` listener, `sender` column, `BotMessages`.
    - Frontend: the bot's bubbles with the bird avatar and "Bot", ticks as for replies.
    - **Check on staging:** the inbox chat shows the customer's "hi" and the bot's answer below it, with ticks moving to read once the pretend phone reads it.
@@ -233,7 +233,59 @@ Tests: `BotAnswersTests` 10, `TriggerMatcherTests` 9, `MessageTextTests` 4. With
 - **`TriggerMatcher`** (pure, static): normalises exactly like `FlowChecker.normalized`. Exact beats contains across all flows; a tie goes to the first flow in `LiveFlows`' order. A blank keyword is skipped: as "contains" it would match every message.
 - **`FlowRunner`:** follows lines from the trigger's `next` through a map of (step, output) → step. Each step type is a `case` of a `switch` on the sealed `FlowNode`, and returns the output it leaves by. A problem in the flow itself (a line into the trigger, a line to a missing step, more than 50 steps) throws `FlowRunFailedException`, caught once in `start` to store the run as `FAILED` with the reason. Any other exception (RabbitMQ, database) rolls the whole message back, dedupe row included, so the listener's retry handles it again.
 - **`SendMessageStep`:** renders `{{contact.name}}` (falls back to "there") and `{{contact.phone}}` (`+` and the WhatsApp ID) with `MessageText`, then publishes `message.send` on the number the customer wrote to. The message ID is a name-based UUID of wamid, step ID and step number, so a retry after a rollback sends the same IDs, and the connector skips the ones it already sent.
-- **Until slice 4, the inbox dead-letters bot messages' `message.sent` and `message.status`:** `ReplyService` only knows agents' replies, throws for any other message ID, and after its retries the event lands in `inbox-service.message.sent.dlq` / `.message.status.dlq`. Slice 4 stores bot messages from `message.send` first. The dead letters from the slice 3 check can be purged then.
+- **Until slice 4, the inbox dead-lettered bot messages' `message.sent` and `message.status`:** `ReplyService` only knows agents' replies, throws for any other message ID, and after its retries the event lands in `inbox-service.message.sent.dlq` / `.message.status.dlq`. Slice 4 stores bot messages from `message.send` first. The dead letters from the slice 3 check can be purged then.
+
+### Slice 4: bot messages in the inbox (done 2026-12-10)
+
+Tests: `BotMessageTests` 7 (inbox-service now 40), 5 new frontend specs (116 in all). flow-engine 32 and whatsapp-connector 64 still pass with the new field.
+
+**Staging check, 2026-12-10, in Brave, with the simulator's pretend phone:**
+- "hi" from Robin Fields: the bot answered within 2 seconds. Hatch's chat list showed the answer as Robin's last message.
+- In the chat, the answer sits under the "hi" on our side, with the bird beside it and "Bot" under it.
+- The inbox moved it SENT, DELIVERED, READ within 3 seconds, and the chat showed read ticks.
+- In the database it's `sender = BOT`, `READ`, and the replies sent before slice 4 are backfilled as `AGENT`.
+- A reply typed in the inbox right after ("And on Sundays we open at 9.") shows "Ahmad Nasser" and no bird. It's stored once, as `AGENT`, and `inbox-service.message.send.dlq` stayed empty: the race the `sender` field closes didn't happen.
+- Left as they were: slice 3's dead letters (2 in `inbox-service.message.sent.dlq`, 6 in `.message.status.dlq`). They belong to bot messages sent before the inbox stored them, so replaying them would only fail again.
+- **2026-12-10, staging switched to real Meta for that check:** in `~/hatch/.env`, Meta's `META_APP_SECRET` is active again and the simulator's two lines are commented out (the file says how to switch back; the previous file is `.env.before-meta-check`). Redeployed: the connector calls `https://graph.facebook.com`. The only connected number was the simulator's Sunny Side Bakery, so the real number has to be connected again in Settings, in Ahmad's workspace, where Welcome Bot v4 is live.
+- Connecting it answered "Couldn't reach Meta": Meta's refusal came labelled `text/javascript`, which the connector couldn't read. Fixed through `/bugfix` and logged in [004's Bugs fixed](../004-connect-and-receive/technical.md), since the code is 004's.
+- The next try got Meta's real reason: "(#100) Tried accessing nonexisting field (phone_numbers)", because the business account field held the wrong ID. With the IDs from the app's WhatsApp "Step 1. Try it out" page (Messaging account ID 40314983508145690, phone number ID 1445834788619265, the test number +1 555 167 6622), it connected and synced 5 templates.
+
+**Real-Meta check, 2026-12-10 15:46, "hi" from my phone to the test number:**
+- The connector verified Meta's webhook and published the message. The engine ran Welcome Bot v4 and answered "Hi Ahmad! We're open 8 to 6, Monday to Saturday." The inbox stored the "hi", then the bot's answer, both within 0.3 seconds of the webhook.
+- The connector sent the answer and Meta accepted it (a wamid came back 1.6 seconds later). Two seconds after that, Meta's status webhook said FAILED: "Business account has been locked."
+- The inbox chat showed it correctly: the "hi", then the bot's bubble with the bird, "Bot", the warning tick and "Not sent: Business account has been locked."
+- So every step on Hatch's side works against real Meta; the phone never got the answer, for a reason outside Hatch (Problems faced).
+- Afterwards, staging went back to the simulator: in `~/hatch/.env` Meta's `META_APP_SECRET` is commented out again and the simulator's two lines are back (the file says how to switch; the previous file is `.env.before-back-to-simulator`). Redeployed: the connector calls `https://sim.62-83-135-66.sslip.io`. Meta's test number stays connected in Ahmad's workspace next to the simulator's Sunny Side Bakery; it can't send while staging uses the simulator.
+
+- **Changed from the plan: `MessageSend` has a `sender`** (`AGENT` or `BOT`, decisions.md 2026-12-10). The plan had the inbox take any `message.send` whose ID it doesn't have as a bot's. But `ReplyService` saves a reply whose ID is already set, so Spring Data merges it and the `INSERT` only runs at commit, after `message.send` has gone out. The inbox's new listener could get there first, file the agent's reply as the bot's, and make the reply's own commit fail on the duplicate ID. Now `ReplyService` sends `AGENT`, `SendMessageStep` sends `BOT`, and the inbox only stores `BOT`. The connector ignores the field; only its test helper changed.
+- **inbox-service:**
+  - `V5__message_sender.sql`: `messages.sender` (`AGENT`, `BOT`, null for incoming), existing replies set to `AGENT`.
+  - `BotMessages`, on queue `inbox-service.message.send` (with `.dlq`), finds the contact by `to` and the conversation by contact and phone number ID, then stores the message as OUTGOING, SENDING, sender BOT, with the engine's message ID and `occurredAt` as its time. It also moves `last_message_at` and pushes the change to open browsers. It is idempotent by message ID.
+  - A bot's answer that overtakes the customer's message (separate queues) finds no conversation and throws, so the retry finds it a second later. It goes to the dead letters if the conversation never comes.
+  - `markSent` and `statusChanged` needed no change: they look up any message by ID, so a bot's message gets its ticks like a reply.
+  - `MessageDto` has `sender`.
+- **frontend:** `InboxMessage.sender`. `senderLabel` in `inbox-display.ts` gives "Bot" or the agent's name. A bot's bubble is on our side like a reply (yolk, so the ticks keep their contrast), with the bird in a small round avatar beside it and "Bot" under it. The pending reply the page shows while sending is `AGENT`.
+
+### Principles review at close (2026-12-10)
+
+The `principles-reviewer` agent read every file of the feature. The hook had found nothing; most findings were in templates, which it doesn't read.
+
+- **Fixed:**
+  - `FlowRunner`'s loop is a `while` with a `stepNumber` counter. `step` was both the counter and a `FlowNode`.
+  - `SendMessageStep.run` takes `received`, not `trigger`, for the customer's message.
+  - `PublishService's` "no trigger" error names the flow ID (`LiveFlow` carries it).
+  - One name for WhatsApp's 4096-character limit, `MAX_MESSAGE_LENGTH`, in `FlowChecker` and `flow.models.ts`.
+  - The draft errors say "lines", not "connections".
+  - Template logic moved into computed signals: `hasProblems`, `hasKeywords`, `nothingSelected`, `showsHatchButton`, `showsEmptyState`, `hasFlows`, and the aria labels.
+  - `selectedLine` is `isLineSelected`.
+  - `FlowCanvas` uses `findNode`.
+  - A real bug: a keyword without text could be published (Bugs fixed).
+- **Not done here; agreed 2026-12-10 to make them the first slice of 010** (Follow-ups):
+  - One vocabulary in code: identifiers mix node/edge with step/line. Code says node and edge (decisions.md, 2026-12-10).
+  - Splitting `NodeInspector` and the card body per step type.
+  - Taking autosave out of `FlowBuilderPage` into its own class.
+  - How deep control flow may nest in a template: `@for` > `@if` > `@if` here and in 005's chat view.
+- After the fixes: every test passed, the deploy was UP, and on staging the builder opened Welcome Bot with the trigger's keywords, the line's panel and the tips.
 
 ## Problems faced
 
@@ -241,6 +293,11 @@ Tests: `BotAnswersTests` 10, `TriggerMatcherTests` 9, `MessageTextTests` 4. With
 **Problem:** slice 3's staging check planned to press "Deliver again" on a simulator message to prove the engine answers a duplicate once. The simulator has no such button.
 **Why:** the plan assumed a feature 006 never built. A duplicate from Meta stops at the connector's own dedupe anyway, so the engine's only sees RabbitMQ redeliveries.
 **What we did:** left it to `BotAnswersTests.answersAMessageDeliveredTwiceOnce`, which sends the same `message.received` twice through RabbitMQ. A "Deliver again" button is a small simulator follow-up if we want it by hand.
+
+### 2026-12-10: Meta locked the test business account until the business is verified
+**Problem:** in slice 4's real-Meta check, Meta accepted the bot's answer, then its status webhook said FAILED, "Business account has been locked." The phone never got it.
+**Why:** WhatsApp Manager now shows "Account restricted: Before you can begin messaging, you will need to verify your business" on the business portfolio (Hatch Testing), its test messaging account and the test number. On 2026-12-02 Meta's setup page called business verification optional, and the test number sent and received without it (004, Problems faced). Meta has changed that since, at least for this account. Incoming messages still arrive.
+**What we did:** recorded the check as passed on Hatch's side. Hatch handled the refusal as designed: the answer shows "Not sent" with Meta's reason. Delivering to a real phone again needs the business verified in Meta's Security Centre, which is outside the code. Until then, the simulator covers the full round trip.
 
 <!--
 ### YYYY-MM-DD: <short title>
@@ -263,6 +320,12 @@ Tests: `BotAnswersTests` 10, `TriggerMatcherTests` 9, `MessageTextTests` 4. With
 **Fix:** no more `focus()` call. The viewport has a `tabindex`, so a press focuses it anyway (Delete and Escape still work), as mouse focus, without the ring. Tabbing to the canvas still shows it.
 **Test:** none in jsdom, which doesn't model `:focus-visible`. Checked by hand on staging in Brave: clicking a step or the background no longer shows the ring.
 
+### 2026-12-10: A keyword without text could be published, and then broke the workspace's bots
+**Symptom:** found by the principles review at close, not seen on staging. A draft saved through the API with `keywords: [null, {"text": "hi", …}]` passed every check and published. After that, every publish in the workspace failed with a NullPointerException (`PublishService.addKeywords`), and the engine threw on every incoming message (`TriggerMatcher`), so each one went to the dead-letter queue. A keyword with `text: null` broke publishing the same way.
+**Cause:** saving only checked the lists of steps and lines, not inside a trigger's keywords, and `FlowChecker's` "at least one keyword" quietly skipped null ones instead of refusing them. So they reached the published definition, and everything that reads keywords assumes each one has text. The builder never sends such a keyword, so only a crafted request could do it.
+**Fix:** `FlowService.checkedShape` refuses a trigger with a null keyword or a keyword without text (400, "The trigger has a keyword with no text."). A blank keyword is still fine in a draft and refused at publish.
+**Test:** `FlowApiTests.refusesAnEmptyKeyword` and `refusesAKeywordWithoutText`: both answered 200 before the fix, and 400 after it.
+
 <!--
 ### YYYY-MM-DD: <short title>
 **Symptom:** what went wrong, from the outside.
@@ -273,21 +336,45 @@ Tests: `BotAnswersTests` 10, `TriggerMatcherTests` 9, `MessageTextTests` 4. With
 
 ## Testing
 
-Run from `services/`: `./mvnw -pl platform-service -am verify` (not the whole build: the parallel session's connector and simulator work is in the same tree). From `frontend/`: `npx ng test --watch=false`.
+Run from `services/`: `./mvnw verify` (Docker running). During the feature we ran single modules (`-pl`), because the parallel session's connector and simulator work was in the same tree. From `frontend/`: `npx ng test --watch=false`.
 
-- **platform-service, `FlowApiTests`** (through the API, real Postgres): a new bot starts with a trigger and a trimmed name; a draft saved with typed steps comes back the same; the list is newest-edited first; another workspace gets 404 and an empty list; no name, an unknown step type and a missing list of steps are each refused with 400.
+- **platform-service, `FlowApiTests`** (through the API, real Postgres): a new bot starts with a trigger and a trimmed name; a draft saved with typed steps comes back the same; the list is newest-edited first; another workspace gets 404 and an empty list; no name, an unknown step type, a missing list of steps, an empty keyword and a keyword without text are each refused with 400.
+- **platform-service, `FlowCheckerTests`** (pure, 13): a trigger joined to a message passes; refused, each with its step: no trigger, only blank keywords, nothing after the trigger, a message without text, a message longer than WhatsApp allows, a step that never runs, a loop, a keyword another live bot starts with, a line into the trigger, two lines from one output, a line from an output the step doesn't have, a line to a step that's gone.
+- **platform-service, `FlowPublishTests`** (through the API, real Postgres and RabbitMQ, 9): a ready bot publishes as version 1 and shows as live; publishing again makes the next version; a bot with problems is refused, saying which step; a keyword another live bot starts with is refused, but another workspace's bots don't count; turning off announces the version that was live; turning off a bot that's off does nothing; another workspace's bot can't be published.
+- **flow-engine, `FlowVersionTests`** (events through real RabbitMQ, 8): a published version is stored live, with its whole definition; a newer version goes live and the older doesn't stay live; a late older version never goes live; a version delivered twice is stored once; turning off turns off the version that was live, even when the turn-off arrived first; an event without a workspace goes to the dead-letter queue.
 - **frontend, `flow-graph.spec.ts`:** joining, re-joining (one line per output), refused lines (to itself, into the trigger, from a port the step lacks), removing a step takes its lines, the trigger can't be removed, new steps in whole units, line geometry, zoom keeps the cursor's point, fit never zooms past 100%.
 - **frontend, `flows-page.spec.ts`:** the egg, cards linking to the builder, hatching opens the builder, the server's reason when hatching fails.
-- **frontend, `flow-builder-page.spec.ts`:** opens with its steps and line; saves only after 800 ms of quiet; a palette click adds, selects and saves a step; a change made during a save goes in the next one; a failed save shows why; another workspace's bot shows "This bot isn't here".
+- **frontend, `flow-builder-page.spec.ts`:** opens with its steps and line; saves only after 800 ms of quiet; a palette click adds, selects and saves a step; a change made during a save goes in the next one; a failed save shows why; another workspace's bot shows "This bot isn't here". Slice 2 adds: publishing shows the bot as live and celebrates until closed; a refused publish doesn't celebrate; a waiting change is saved before publishing, and nothing is published if that save fails; a refused publish marks the steps it names and opens the first in the inspector, and puts problems about the whole bot in the banner; a mark goes as soon as its step changes; a failure that isn't the bot's says why; turning a live bot off.
+- **frontend, `node-inspector.spec.ts` and `publish-celebration.spec.ts`:** inserting the customer's name puts it in at once with the cursor after it, and leaves the focus in the message; a step's problems are listed under "Fix before publishing", and no box shows when it's fine. The celebration: a first publish is a hatching, a later one a new version going live; it takes the focus so Escape reaches it, and closes by its button, Escape or a click outside.
 - The gestures (dragging, drawing lines, zooming) aren't unit-tested. They're checked by hand on staging.
 - **flow-engine, `BotAnswersTests`** (from `services/`: `./mvnw -pl shared-events,flow-engine verify`; events in and out through real RabbitMQ, a workspace per test): answers "hi" with the rendered text on the same number; "HI " too; "goodbye" gets nothing and no run; a message delivered twice is answered once; nothing after the flow is turned off; the run is stored `COMPLETED` with its version, contact and wamid; two steps answer in order with different message IDs; a line back into the trigger fails the run with a reason; a step looping on itself stops after 50 answers as `FAILED`; a message without a workspace goes to the dead-letter queue.
+- **inbox-service, `BotMessageTests`** (from `services/`: `./mvnw -pl shared-events,inbox-service verify`; `message.send` in through real RabbitMQ, read back through the API): the bot's answer shows under the customer's message as OUTGOING, BOT, SENDING; it becomes the chat's last message; an agent's `message.send` is left to `ReplyService`; a message delivered twice is stored once; an answer that overtakes the customer's message is stored once the conversation arrives; its ticks move to READ like a reply's; an answer whose chat never arrives goes to the dead-letter queue.
+- **frontend, slice 4:** `senderLabel` ("Bot", the agent's name, nothing for the customer); the inbox page shows a bot's message on our side with the bird and "Bot", and an agent's reply without the bird.
 - **flow-engine, `TriggerMatcherTests` and `MessageTextTests`:** plain unit tests for matching (case, spaces, exact vs contains, ties, blank keywords) and for filling in the contact's name and phone.
+
+**At close, 2026-12-10:** `./mvnw verify` over every module passes: gateway 21, platform-service 50 (with the 2 tests from the null-keyword fix), whatsapp-connector 64, flow-engine 32, inbox-service 40, meta-simulator 39. `npx ng test`: 116 in 15 files. Checked only by hand, on staging: the canvas gestures, the celebration's animation, and the round trip through the simulator and real Meta (slices 3 and 4).
 
 ## Decisions
 
 - [2026-12-10: The flow builder's canvas is hand-rolled](../../decisions.md)
 - [2026-12-10: The flow definition's records live in shared-events](../../decisions.md)
+- [2026-12-10: message.send says who wrote the message](../../decisions.md)
+- [2026-12-10: Flow steps run through a switch on the sealed node type, not a NodeExecutor interface](../../decisions.md)
+- [2026-12-10: The bot's messages reach the inbox through message.send, not message.sent](../../decisions.md)
 
 ## Follow-ups
 
+- **First slice of 010, agreed 2026-12-10: the structural fixes from the close-out review.**
+  - Rename the builder's identifiers to node and edge, keeping step and line in what the user reads (decisions.md, 2026-12-10). Examples: `moveStep(NodeMove)`, `changeStep`, `problemsByStep`, `stepsById`, `linesByExit` in `flow-builder-page.ts`, `flow-problems.ts` and `FlowRunner`.
+  - One inspector and one card body per step type, picked by `@switch (node().type)`: no more `asTrigger()` / `asSendMessage()` returning null, or `!isTrigger()` standing for Send message.
+  - Autosave (`timer`, `saving`, `dirty`, `afterSave`, `whenSaved`) out of `FlowBuilderPage` into a plain class in `flows/` that the page owns.
+  - Flatten nested control flow in templates (`@for … @empty`, computed flags, a component where a block needs one): `flow-node-card.html`, `node-inspector.html`, `flow-builder-page.html` (alerts and inspector), `flows-page.html`. The chat bubble in 005's `chat-view.html` too, as its own component.
+
+- Connecting a number with the wrong kind of ID in the business account field (seen on staging 2026-12-10: Meta's dashboard shows the app ID, the business portfolio ID and the WABA ID close together) shows Meta's raw "(#100) Tried accessing nonexisting field (phone_numbers)". Settings could explain it in plain words: "That isn't a WhatsApp Business Account ID. In Meta's API Setup it's the Messaging account ID." It belongs to 004's connect flow.
+
+- **Publishing twice at once can leave the engine with a different version n** (found at close): the publish event goes out before the commit, so if the commit then fails (two tabs both pick version n, one hits `UNIQUE (flow_id, version)`), the engine may keep that n while platform-service stores the other, and the next publish reuses n, which the engine skips as already stored. Rare. An outbox, or a version ID the engine dedupes on, would close it (platform-service.md, Gotchas).
+- **Real Meta can't deliver until the business is verified** (Problems faced). Verify Hatch Testing in Meta's Security Centre before the next real-Meta check; until then use the simulator.
+- **Staging data from the checks:** Meta's test number (1445834788619265) is still connected in Ahmad's workspace next to the simulator's number. Slice 3's dead letters are still in `inbox-service.message.sent.dlq` (2) and `.message.status.dlq` (6); they can be purged, since replaying them would only fail again.
+- **A "Deliver again" button in the simulator,** to check duplicates by hand (Problems faced).
+- **Not built, as planned:** choosing which numbers a bot answers on; pausing the bot when a person takes over (011); triggers other than keywords; versions list, delete and copy in the builder; the builder is desktop-first.
 - A step added by clicking in the palette can land on top of an existing card (seen on staging: the new Send message covered half of the old one). The nudge in `FlowCanvas.visibleCentre()` only spreads new steps from each other, not from what's already on the canvas.

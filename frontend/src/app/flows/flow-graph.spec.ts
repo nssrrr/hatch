@@ -1,4 +1,4 @@
-import { addNode, connect, fitView, linesOf, moveNode, newNode, removeEdge, removeNode, toCanvas, zoomAt } from './flow-graph';
+import { addNode, connect, fitView, edgePathsOf, moveNode, newNode, removeEdge, removeNode, toCanvas, zoomAt } from './flow-graph';
 import { FlowDefinition, FlowNode } from './flow.models';
 
 const TRIGGER: FlowNode = { id: 'trigger', type: 'trigger', position: { x: 0, y: 0 }, keywords: [{ text: 'hi', match: 'EXACT' }] };
@@ -60,7 +60,7 @@ describe('flow-graph', () => {
 
   it('draws a line from the output on the right to the input on the left', () => {
     const joined = connect(flowOf(TRIGGER, GREETING), 'trigger', 'next', 'greeting');
-    expect(linesOf(joined)[0].path).toMatch(/^M 260 30 C .* 400 30$/);
+    expect(edgePathsOf(joined)[0].path).toMatch(/^M 260 30 C .* 400 30$/);
   });
 
   it('keeps the point under the cursor in place when zooming', () => {

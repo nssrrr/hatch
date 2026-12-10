@@ -1,6 +1,7 @@
 package com.hatch.inbox.messaging;
 
 import com.hatch.events.MessageReceived;
+import com.hatch.events.MessageSend;
 import com.hatch.events.MessageSent;
 import com.hatch.events.MessageStatus;
 import org.springframework.amqp.core.Binding;
@@ -24,6 +25,8 @@ public class MessagingConfig {
     public static final String MESSAGE_SENT_DEAD_LETTERS = MESSAGE_SENT_QUEUE + ".dlq";
     public static final String MESSAGE_STATUS_QUEUE = "inbox-service.message.status";
     public static final String MESSAGE_STATUS_DEAD_LETTERS = MESSAGE_STATUS_QUEUE + ".dlq";
+    public static final String MESSAGE_SEND_QUEUE = "inbox-service.message.send";
+    public static final String MESSAGE_SEND_DEAD_LETTERS = MESSAGE_SEND_QUEUE + ".dlq";
 
     // Every service declares the shared exchange. Declaring is idempotent, so it doesn't matter which service starts first.
     @Bean
@@ -76,6 +79,22 @@ public class MessagingConfig {
     @Bean
     Binding messageStatusBinding() {
         return BindingBuilder.bind(messageStatusQueue()).to(eventsExchange()).with(MessageStatus.ROUTING_KEY);
+    }
+
+    // The bots' messages come only as message.send, the request flow-engine sends the connector
+    @Bean
+    Queue messageSendQueue() {
+        return QueueBuilder.durable(MESSAGE_SEND_QUEUE).deadLetterExchange("").deadLetterRoutingKey(MESSAGE_SEND_DEAD_LETTERS).build();
+    }
+
+    @Bean
+    Queue messageSendDeadLetters() {
+        return QueueBuilder.durable(MESSAGE_SEND_DEAD_LETTERS).build();
+    }
+
+    @Bean
+    Binding messageSendBinding() {
+        return BindingBuilder.bind(messageSendQueue()).to(eventsExchange()).with(MessageSend.ROUTING_KEY);
     }
 
     // Events travel as JSON, so any service can read them without sharing Java serialisation

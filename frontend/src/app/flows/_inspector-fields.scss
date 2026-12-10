@@ -1,0 +1,43 @@
+// The look every node type's inspector shares. Each one @uses this file, so the rules land in its own scoped styles.
+
+:host {
+  display: block;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field-label {
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.field-hint,
+.empty-field {
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.match-select,
+.text-input,
+.text-area {
+  min-width: 0;
+  padding: 9px 12px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.match-select:focus,
+.text-input:focus,
+.text-area:focus {
+  border-color: var(--yolk);
+  outline: none;
+}

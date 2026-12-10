@@ -1,0 +1,14 @@
+@if (saveError(); as error) {
+  <p class="save-error" role="alert">{{ error }}</p>
+}
+@if (publishError(); as error) {
+  <p class="publish-error" role="alert">{{ error }}</p>
+}
+@if (hasProblems()) {
+  <div class="publish-problems" role="alert">
+    <p class="publish-problems-title">{{ problemsTitle() }}</p>
+    @for (message of botProblems(); track $index) {
+      <p class="publish-problem">{{ message }}</p>
+    }
+  </div>
+}

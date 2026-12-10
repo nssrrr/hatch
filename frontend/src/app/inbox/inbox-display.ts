@@ -47,6 +47,12 @@ export function nonTextLabel(message: InboxMessage): string {
   return NON_TEXT_LABELS[message.type] ?? `A ${message.type} message`;
 }
 
+// Who an outgoing message is from, under the bubble: the agent's name, or "Bot". Null for the customer's own.
+export function senderLabel(message: InboxMessage): string | null {
+  if (message.sender === 'BOT') return 'Bot';
+  return message.sentByName;
+}
+
 export function previewOf(message: InboxMessage): string {
   if (isSupported(message)) return message.text ?? '';
   return nonTextLabel(message);

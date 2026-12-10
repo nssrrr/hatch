@@ -222,6 +222,6 @@ class OutgoingMessageTests {
     }
 
     private static MessageSend textTo(UUID workspaceId, String phoneNumberId, UUID messageId, String to) {
-        return new MessageSend(UUID.randomUUID(), workspaceId, Instant.now(), messageId, phoneNumberId, to, "text", "Yes, in green too!");
+        return new MessageSend(UUID.randomUUID(), workspaceId, Instant.now(), messageId, phoneNumberId, to, "text", "Yes, in green too!", MessageSend.Sender.AGENT);
     }
 }

@@ -15,21 +15,7 @@
       </li>
     }
     @if (item.kind === 'message') {
-      <li class="bubble" [class.is-outgoing]="item.outgoing" [class.is-failed]="item.message.failureReason">
-        <p class="bubble-text" [class.is-unsupported]="item.unsupported">{{ item.body }}</p>
-        <p class="bubble-meta">
-          @if (item.message.sentByName) {
-            <span class="bubble-sender">{{ item.message.sentByName }}</span>
-          }
-          <time [attr.datetime]="item.message.sentAt">{{ item.message.sentAt | date: 'HH:mm' }}</time>
-          @if (item.message.status; as status) {
-            <hatch-message-ticks [status]="status" />
-          }
-        </p>
-        @if (item.message.failureReason) {
-          <p class="bubble-failure" role="alert">Not sent: {{ item.message.failureReason }}</p>
-        }
-      </li>
+      <li hatch-chat-bubble [message]="item.message"></li>
     }
   }
 </ol>

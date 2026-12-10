@@ -11,6 +11,6 @@ interface FlowVersionRepository extends JpaRepository<FlowVersion, UUID> {
 
     Optional<FlowVersion> findTopByFlowIdOrderByVersionDesc(UUID flowId);
 
-    @Query("select new com.hatch.platform.flow.LiveFlow(f.name, v.definition) from Flow f join FlowVersion v on v.flowId = f.id and v.version = f.liveVersion where f.id <> :flowId")
+    @Query("select new com.hatch.platform.flow.LiveFlow(f.id, f.name, v.definition) from Flow f join FlowVersion v on v.flowId = f.id and v.version = f.liveVersion where f.id <> :flowId")
     List<LiveFlow> findLiveFlowsOtherThan(UUID flowId);
 }

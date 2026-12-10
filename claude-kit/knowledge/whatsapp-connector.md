@@ -55,7 +55,9 @@ The only service that talks to Meta. It receives Meta's webhooks, turns them int
 - Duplicates and out-of-order delivery happen. `read` can arrive before `delivered`, so statuses only ever move forward.
 - Phone numbers arrive in international format without the `+`.
 - Temporary access tokens from the Meta developer dashboard expire after about 24 hours. Use a System User token for anything that should keep working.
+- Meta labels some errors, a refused or expired token among them, `Content-Type: text/javascript`, though the body is JSON. `MetaGraphClient` reads that type as JSON; a client that doesn't turns Meta's refusal into "couldn't reach Meta" (004, Bugs fixed). `FakeMeta` answers token errors the same way.
 - Meta's test phone number can only message a few recipient numbers you've verified in the dashboard.
+- Meta can accept a send (wamid returned) and then fail it in the status webhook with "Business account has been locked": the account is restricted in WhatsApp Manager. Since 2026-12-10 our test account needs business verification before it can message, though incoming messages still arrive (009, Problems faced).
 - Local development needs a public HTTPS URL for the webhook. Use ngrok or cloudflared.
 - Real webhooks need three things in Meta, and each one fails silently: the app is **published** (unpublished apps only get the dashboard's test webhooks), `messages` is ticked in the app's webhook fields, and the app is **subscribed to the WABA** (`POST /{WABA_ID}/subscribed_apps`). Meta's Step 1 "Check test webhooks" panel shows events Meta created even when it never sent them.
 - A Meta "test app" (a copy of the main app) has its own app secret and can't be published. Use the main app.

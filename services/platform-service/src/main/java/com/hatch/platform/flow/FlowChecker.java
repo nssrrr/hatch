@@ -1,5 +1,6 @@
 package com.hatch.platform.flow;
 
+import com.hatch.events.flow.AskQuestionNode;
 import com.hatch.events.flow.FlowDefinition;
 import com.hatch.events.flow.FlowEdge;
 import com.hatch.events.flow.FlowNode;
@@ -10,27 +11,38 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
-// Whether a draft can go live. Each problem points at the step to fix, so the builder can highlight it. The builder
-// already stops some of these (lines into the trigger, two lines from one output), but the draft comes from the browser,
+// Whether a draft can go live. Each problem points at the node to fix, so the builder can highlight it. The builder
+// already stops some of these (edges into the trigger, two edges from one output), but the draft comes from the browser,
 // so they're checked again here.
 class FlowChecker {
 
     // WhatsApp's limit for a text message
-    static final int MAX_TEXT_LENGTH = 4096;
+    static final int MAX_MESSAGE_LENGTH = 4096;
+
+    // The most answers one bot can keep, so a run's variables stay small
+    static final int MAX_VARIABLES = 50;
 
     private static final String NEXT = "next";
+
+    // An answer's name, as {{vars.<name>}} uses it
+    private static final Pattern VARIABLE_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_]{0,39}");
+    private static final Pattern VARIABLE_IN_TEXT = Pattern.compile("\\{\\{vars\\.([^}]*)}}");
 
     private final FlowDefinition definition;
     private final Map<String, String> keywordsInUse;
     private final Map<String, FlowNode> nodesById = new LinkedHashMap<>();
-    private final Map<String, List<String>> nextSteps = new HashMap<>();
+    private final Map<String, List<String>> nextNodes = new HashMap<>();
     private final Set<String> usedOutputs = new HashSet<>();
     private final Set<String> reached = new HashSet<>();
+    private final Set<String> keptVariables = new LinkedHashSet<>();
     private final List<FlowProblem> problems = new ArrayList<>();
 
     private FlowChecker(FlowDefinition definition, Map<String, String> keywordsInUse) {
@@ -50,11 +62,12 @@ class FlowChecker {
         return keyword.strip().toLowerCase(Locale.ROOT);
     }
 
-    // The ports a step's lines can leave from. 010's Condition adds one with "yes" and "no".
+    // The ports a node's edges can leave from. Condition (010, slice 3) adds one with "yes" and "no".
     static List<String> outputsOf(FlowNode node) {
         return switch (node) {
             case TriggerNode trigger -> List.of(NEXT);
             case SendMessageNode message -> List.of(NEXT);
+            case AskQuestionNode question -> List.of(NEXT);
         };
     }
 
@@ -67,9 +80,12 @@ class FlowChecker {
             return;
         }
         for (TriggerNode extra : triggers.subList(1, triggers.size())) problem(extra.id(), "A bot has only one trigger. Delete this one.");
-        for (FlowNode node : nodesById.values()) checkStep(node);
-        walkFrom(triggers.getFirst().id(), new HashSet<>());
+        for (FlowNode node : nodesById.values()) checkNode(node);
+        checkVariablesUsed();
+        String start = triggers.getFirst().id();
+        markReached(start);
         for (FlowNode node : nodesById.values()) checkReached(node);
+        findLoops(start);
     }
 
     private void addNode(FlowNode node) {
@@ -103,7 +119,7 @@ class FlowChecker {
             problem(from.id(), "This step has two lines from one output. Keep one.");
             return;
         }
-        nextSteps.computeIfAbsent(from.id(), id -> new ArrayList<>()).add(to.id());
+        nextNodes.computeIfAbsent(from.id(), id -> new ArrayList<>()).add(to.id());
     }
 
     private List<TriggerNode> triggers() {
@@ -114,10 +130,11 @@ class FlowChecker {
         return triggers;
     }
 
-    private void checkStep(FlowNode node) {
+    private void checkNode(FlowNode node) {
         switch (node) {
             case TriggerNode trigger -> checkTrigger(trigger);
             case SendMessageNode message -> checkMessage(message);
+            case AskQuestionNode question -> checkQuestion(question);
         }
     }
 
@@ -125,7 +142,7 @@ class FlowChecker {
         List<Keyword> keywords = nonBlank(trigger.keywords());
         if (keywords.isEmpty()) problem(trigger.id(), "Add a word that starts your bot.");
         for (Keyword keyword : keywords) checkKeyword(trigger, keyword);
-        if (!nextSteps.containsKey(trigger.id())) problem(trigger.id(), "Connect a step after the trigger, so your bot has something to do.");
+        if (!nextNodes.containsKey(trigger.id())) problem(trigger.id(), "Connect a step after the trigger, so your bot has something to do.");
     }
 
     private void checkKeyword(TriggerNode trigger, Keyword keyword) {
@@ -136,30 +153,96 @@ class FlowChecker {
     }
 
     private void checkMessage(SendMessageNode message) {
-        String text = message.text();
+        checkText(message.id(), message.text(), "Type the message this step sends.");
+    }
+
+    private void checkQuestion(AskQuestionNode question) {
+        checkText(question.id(), question.text(), "Type the question this step asks.");
+        checkVariableName(question.id(), question.variable());
+    }
+
+    private void checkText(String nodeId, String text, String whenMissing) {
         if (text == null || text.isBlank()) {
-            problem(message.id(), "Type the message this step sends.");
+            problem(nodeId, whenMissing);
             return;
         }
-        if (text.length() > MAX_TEXT_LENGTH) problem(message.id(), "A message can be at most " + MAX_TEXT_LENGTH + " characters.");
+        if (text.length() > MAX_MESSAGE_LENGTH) problem(nodeId, "A message can be at most " + MAX_MESSAGE_LENGTH + " characters.");
     }
 
-    // Depth first from the trigger. Every step it reaches runs at some point; a line back to a step still on the current
-    // path is a loop. Nothing waits for the customer yet, so a loop would only send messages until the engine's step cap.
-    private void walkFrom(String nodeId, Set<String> path) {
+    private void checkVariableName(String nodeId, String variable) {
+        if (variable == null || variable.isBlank()) {
+            problem(nodeId, "Name the answer, so later steps can use it.");
+            return;
+        }
+        if (!VARIABLE_NAME.matcher(variable).matches()) {
+            problem(nodeId, "An answer's name uses only letters, digits and _, starts with a letter, and is at most 40 characters.");
+            return;
+        }
+        keptVariables.add(variable);
+    }
+
+    // {{vars.<name>}} in a text needs a step that keeps something under that name. Whether it's kept before the text is
+    // sent isn't checked: the engine sends an unset one as nothing.
+    private void checkVariablesUsed() {
+        if (keptVariables.size() > MAX_VARIABLES) problem(null, "A bot can keep at most " + MAX_VARIABLES + " answers.");
+        for (FlowNode node : nodesById.values()) checkVariablesIn(node.id(), textOf(node));
+    }
+
+    private void checkVariablesIn(String nodeId, String text) {
+        if (text == null) return;
+        Set<String> missing = new LinkedHashSet<>();
+        Matcher used = VARIABLE_IN_TEXT.matcher(text);
+        while (used.find()) {
+            if (!keptVariables.contains(used.group(1))) missing.add(used.group(1));
+        }
+        for (String name : missing) problem(nodeId, "No step keeps a value called " + name + ".");
+    }
+
+    private static String textOf(FlowNode node) {
+        return switch (node) {
+            case TriggerNode trigger -> null;
+            case SendMessageNode message -> message.text();
+            case AskQuestionNode question -> question.text();
+        };
+    }
+
+    // Every node the trigger leads to runs at some point
+    private void markReached(String nodeId) {
+        if (!reached.add(nodeId)) return;
+        for (String next : nextNodes.getOrDefault(nodeId, List.of())) markReached(next);
+    }
+
+    // A loop is fine when an Ask question is on it: the run stops there each time round until the customer answers.
+    // Without one, the bot would send messages until the engine's step cap. So loops are looked for depth first with the
+    // edges out of Ask questions left out, from the trigger and then from every node it reaches.
+    private void findLoops(String start) {
+        Set<String> done = new HashSet<>();
+        walkFrom(start, new HashSet<>(), done);
+        for (String nodeId : nodesById.keySet()) {
+            if (!reached.contains(nodeId)) continue;
+            walkFrom(nodeId, new HashSet<>(), done);
+        }
+    }
+
+    private void walkFrom(String nodeId, Set<String> path, Set<String> done) {
+        if (done.contains(nodeId)) return;
         path.add(nodeId);
-        for (String next : nextSteps.getOrDefault(nodeId, List.of())) walkTo(nodeId, next, path);
+        for (String next : nextWithoutWaiting(nodeId)) walkTo(nodeId, next, path, done);
         path.remove(nodeId);
-        reached.add(nodeId);
+        done.add(nodeId);
     }
 
-    private void walkTo(String from, String next, Set<String> path) {
+    private void walkTo(String from, String next, Set<String> path, Set<String> done) {
         if (path.contains(next)) {
-            problem(from, "This step leads back to an earlier one, so the bot would go round in circles.");
+            problem(from, "This step leads back to an earlier one without waiting for the customer, so the bot would go round in circles.");
             return;
         }
-        if (reached.contains(next)) return;
-        walkFrom(next, path);
+        walkFrom(next, path, done);
+    }
+
+    private List<String> nextWithoutWaiting(String nodeId) {
+        if (nodesById.get(nodeId) instanceof AskQuestionNode) return List.of();
+        return nextNodes.getOrDefault(nodeId, List.of());
     }
 
     private void checkReached(FlowNode node) {

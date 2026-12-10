@@ -1,0 +1,22 @@
+@if (node(); as node) {
+  <hatch-node-inspector [node]="node" [problems]="problems()" (changed)="changed.emit($event)" (deleted)="deleted.emit()" />
+}
+@if (edgeSelected()) {
+  <div class="panel">
+    <h2 class="panel-title">Line</h2>
+    <p class="panel-body">The customer moves along this line from one step to the next. Drag from a yellow dot again to point it somewhere else.</p>
+    <button class="remove-line" type="button" (click)="deleted.emit()">Remove this line</button>
+  </div>
+}
+@if (nothingSelected()) {
+  <div class="panel tips">
+    <hatch-mascot class="tips-art" />
+    <h2 class="panel-title">Pick a step to edit it</h2>
+    <ul class="tips-list">
+      <li>Drag steps in from the left.</li>
+      <li>Drag from a yellow dot to the next step to join them.</li>
+      <li>Drag the background to move around, scroll to zoom.</li>
+      <li>Delete removes the selected step or line.</li>
+    </ul>
+  </div>
+}

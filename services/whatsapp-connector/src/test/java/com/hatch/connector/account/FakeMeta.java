@@ -39,6 +39,9 @@ public class FakeMeta {
     // Meta may answer fewer templates than the limit asks for; this one answers 2 a page, so paging is always exercised
     private static final int TEMPLATES_PER_PAGE = 2;
 
+    // Meta labels token errors text/javascript, though the body is JSON like its other errors (004, Bugs fixed)
+    private static final String TOKEN_ERROR_CONTENT_TYPE = "text/javascript; charset=UTF-8";
+
     private static final JsonMapper JSON = new JsonMapper();
 
     private final HttpServer server;
@@ -125,7 +128,7 @@ public class FakeMeta {
             return;
         }
         if (!("Bearer " + VALID_TOKEN).equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
-            respond(exchange, 401, error("Invalid OAuth access token - Cannot parse access token"));
+            respond(exchange, 401, error("Invalid OAuth access token - Cannot parse access token"), TOKEN_ERROR_CONTENT_TYPE);
             return;
         }
         if (path[3].equals("messages")) {
@@ -152,7 +155,7 @@ public class FakeMeta {
     // The cursors are plain positions here; Meta's are opaque strings, which Hatch passes back as they are
     private void listTemplates(HttpExchange exchange, String wabaId) throws IOException {
         if (expiredTokenWabas.contains(wabaId)) {
-            respond(exchange, 401, "{\"error\":{\"message\":\"Error validating access token: Session has expired.\",\"type\":\"OAuthException\",\"code\":190,\"error_subcode\":463,\"fbtrace_id\":\"AbCdEf\"}}");
+            respond(exchange, 401, "{\"error\":{\"message\":\"Error validating access token: Session has expired.\",\"type\":\"OAuthException\",\"code\":190,\"error_subcode\":463,\"fbtrace_id\":\"AbCdEf\"}}", TOKEN_ERROR_CONTENT_TYPE);
             return;
         }
         List<String> templates = templatesByWaba.getOrDefault(wabaId, List.of());
@@ -215,8 +218,12 @@ public class FakeMeta {
     }
 
     private static void respond(HttpExchange exchange, int status, String json) throws IOException {
+        respond(exchange, status, json, "application/json");
+    }
+
+    private static void respond(HttpExchange exchange, int status, String json, String contentType) throws IOException {
         byte[] body = json.getBytes(StandardCharsets.UTF_8);
-        exchange.getResponseHeaders().set("Content-Type", "application/json");
+        exchange.getResponseHeaders().set("Content-Type", contentType);
         exchange.sendResponseHeaders(status, body.length);
         try (OutputStream out = exchange.getResponseBody()) {
             out.write(body);

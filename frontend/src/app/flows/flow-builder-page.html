@@ -26,50 +26,14 @@
       <button class="publish-button" type="button" [disabled]="busy()" (click)="publish()">{{ publishLabel() }}</button>
     </header>
 
-    <div class="alerts">
-      @if (saveError(); as error) {
-        <p class="save-error" role="alert">{{ error }}</p>
-      }
-      @if (publishError(); as error) {
-        <p class="publish-error" role="alert">{{ error }}</p>
-      }
-      @if (problems().length > 0) {
-        <div class="publish-problems" role="alert">
-          <p class="publish-problems-title">{{ problemsTitle() }}</p>
-          @for (message of botProblems(); track $index) {
-            <p class="publish-problem">{{ message }}</p>
-          }
-        </div>
-      }
-    </div>
+    <hatch-builder-alerts class="alerts" [saveError]="saveError()" [publishError]="publishError()" [problems]="problems()" />
 
-    <hatch-node-palette class="palette" (added)="addStepInView($event)" />
+    <hatch-node-palette class="palette" (added)="addNodeInView($event)" />
 
-    <hatch-flow-canvas class="canvas" [definition]="definition" [selectedId]="selectedId()" [problems]="stepProblems()" (nodeMoved)="moveStep($event)" (lineDrawn)="drawLine($event)" (selected)="select($event)" (deleteRequested)="deleteSelected()" (nodeDropped)="dropStep($event)" />
+    <hatch-flow-canvas class="canvas" [definition]="definition" [selectedId]="selectedId()" [problems]="nodeProblems()" (nodeMoved)="applyMove($event)" (edgeDrawn)="connectNodes($event)" (selected)="select($event)" (deleteRequested)="deleteSelected()" (nodeDropped)="dropNode($event)" />
 
     <aside class="inspector" aria-label="Selected step">
-      @if (selectedNode(); as node) {
-        <hatch-node-inspector [node]="node" [problems]="selectedProblems()" (changed)="changeStep($event)" (deleted)="deleteSelected()" />
-      }
-      @if (selectedLine()) {
-        <div class="panel">
-          <h2 class="panel-title">Line</h2>
-          <p class="panel-body">The customer moves along this line from one step to the next. Drag from a yellow dot again to point it somewhere else.</p>
-          <button class="remove-line" type="button" (click)="deleteSelected()">Remove this line</button>
-        </div>
-      }
-      @if (!selectedNode() && !selectedLine()) {
-        <div class="panel tips">
-          <hatch-mascot class="tips-art" />
-          <h2 class="panel-title">Pick a step to edit it</h2>
-          <ul class="tips-list">
-            <li>Drag steps in from the left.</li>
-            <li>Drag from a yellow dot to the next step to join them.</li>
-            <li>Drag the background to move around, scroll to zoom.</li>
-            <li>Delete removes the selected step or line.</li>
-          </ul>
-        </div>
-      }
+      <hatch-inspector-panel [node]="selectedNode()" [problems]="selectedProblems()" [edgeSelected]="isEdgeSelected()" (changed)="changeNode($event)" (deleted)="deleteSelected()" />
     </aside>
   </div>
 }

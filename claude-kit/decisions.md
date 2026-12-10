@@ -254,3 +254,45 @@ Format for a new entry:
 - Why: the definition is the payload of `flow.published`. platform-service checks it before publishing and flow-engine runs it, so both need exactly the same shape. The builder's TypeScript mirrors it in `flow.models.ts`.
 - A new kind of step is a new record. flow-engine switches over the sealed type, so it won't compile until it can run the new step.
 - Considered: the definition as a JSON string in the event, with a model in each service (two copies of every kind of step, drifting apart).
+
+## 2026-12-10: message.send says who wrote the message
+
+- `MessageSend` gets a `sender`, `AGENT` or `BOT`. inbox-service stores the bots' messages from `message.send`, and skips any message that isn't `BOT`.
+- Why: an agent's reply is published just before its transaction commits, and the inbox now listens to `message.send` too. Guessing "an ID I don't have yet is a bot's" would race with that commit. The inbox's own listener could file the agent's reply as the bot's, and the reply's commit would then fail on the duplicate ID.
+- Considered: flushing the reply before publishing, and letting the database's duplicate key plus a retry sort it out (it works, but only through a failure and a stack trace on every reply); a separate routing key for bot messages (it changes the connector's binding).
+- Cost: a field on a shared event, so every place that builds one changes (inbox, flow-engine, one connector test). Adding a field is allowed by the event rules.
+
+## 2026-12-10: Flow steps run through a switch on the sealed node type, not a NodeExecutor interface
+
+- `FlowRunner` picks what to do with a `switch` over the sealed `FlowNode`, and each step type has its own small class (`SendMessageStep`). There's no `NodeExecutor` interface, though flow-engine.md had planned one.
+- Why: the compiler already makes the `switch` cover every step type, so a new one can't be forgotten. An interface plus a registry would add a lookup by type and a place to forget registering the new class, for no gain.
+- Considered: the planned `NodeExecutor` with one implementation per step type.
+- Cost: `FlowRunner` lists every step type, so the `switch` grows by one line per step type. If it ever needs per-step dependencies it can't easily pass, revisit.
+
+## 2026-12-10: The bot's messages reach the inbox through message.send, not message.sent
+
+- inbox-service listens to `message.send` and stores the bot's messages as soon as the engine asks to send them. `message.sent` and `message.status` then move their ticks, as they do for replies.
+- Why: a message refused before it reaches Meta (a closed window, a bad number) never gets `message.sent`, so through that event a failed bot message would be invisible in the chat. Taking `message.send` also left `MessageSent` and the connector alone.
+- Considered: adding what was sent and to whom to `message.sent`, as inbox-service.md and shared-events.md had planned.
+- Cost: the bot's answer and the customer's message travel on separate queues, so the answer can arrive first. It fails, and the listener's retry stores it a second later; a longer gap dead-letters it.
+
+## 2026-12-10: Code says node and edge; people see step and line
+
+- In code, a flow is made of nodes and edges, everywhere: identifiers, types, the JSON definition and the database. That matches `FlowNode` and `FlowEdge` in shared-events. What the user reads (labels, hints, error messages) says step and line.
+- Why: 009's close-out review found one concept under four names (`moveStep(NodeMove)`, `problemsByStep` keyed by `nodeId`, an error about "connections"). The model and the stored JSON already say node and edge, and renaming those would touch the event and the stored data. The builder's words are friendlier for a business owner.
+- Considered: step and line in code too (closer to the product's words, but the shared model and stored definitions would disagree with it).
+- Cost: the builder's identifiers get renamed in 010's first slice, alongside the other structural fixes from 009's review.
+
+## 2026-12-10: A bot's variables belong to its run, not to the contact
+
+- In 010 a variable (an Ask question's answer, a Set variable or Parse value) lives in `flow_runs.variables` and ends with the run. `{{vars.name}}` reads it.
+- Why: every 010 example (a name, a number of guests, a yes/no) is used within the same conversation. Keeping answers on the contact would add a `contact.updated` event, a second place that holds customer data, and a question about how long we keep it.
+- Considered: storing answers on the contact in inbox-service (the open question in inbox-service.md), so a later conversation could use them.
+- Cost: a returning customer is asked again. Revisit when a flow needs to remember someone across conversations; inbox-service.md's open question stays open.
+
+## 2026-12-10: Turning a bot off cancels its waiting runs; a new version doesn't
+
+- When a bot is turned off, its runs that wait for a reply end `CANCELLED`, so the customer's next message gets no bot answer. Publishing a new version leaves waiting runs on the version they started on.
+- Why: "Turn off" has to stop the bot at once (009's promise to businesses), including halfway through a conversation. A new version shouldn't cut a conversation short, and the waiting run's question belongs to its own version anyway.
+- Considered: letting waiting runs finish on their version after a turn off (the bot would keep talking after being switched off); moving waiting runs onto the new version (the node they wait on may not exist there).
+- Cost: a customer halfway through a conversation when the bot is turned off gets no answer to their reply. The inbox still shows it.

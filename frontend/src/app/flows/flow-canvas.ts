@@ -1,6 +1,6 @@
 import { afterNextRender, Component, computed, ElementRef, input, output, signal, viewChild } from '@angular/core';
-import { FlowNodeCard, LineStart } from './flow-node-card';
-import { fitView, linesOf, NODE_TYPE_MIME, NODE_WIDTH, outputAnchor, PaletteType, PALETTE, PORT_OFFSET_Y, toCanvas, View, zoomAt } from './flow-graph';
+import { FlowNodeCard, EdgeStart } from './flow-node-card';
+import { findNode, fitView, edgePathsOf, NODE_TYPE_MIME, NODE_WIDTH, outputAnchor, PaletteType, PALETTE, PORT_OFFSET_Y, toCanvas, View, zoomAt } from './flow-graph';
 import { NO_PROBLEMS } from './flow-problems';
 import { FlowDefinition, FlowNode, Position } from './flow.models';
 
@@ -14,7 +14,7 @@ export interface NodeMove {
   position: Position;
 }
 
-export interface NewLine {
+export interface NewEdge {
   from: string;
   port: string;
   to: string;
@@ -25,7 +25,7 @@ export interface NodeDrop {
   position: Position;
 }
 
-type Gesture = PanGesture | NodeGesture | LineGesture;
+type Gesture = PanGesture | NodeGesture | EdgeGesture;
 
 interface PanGesture {
   kind: 'pan';
@@ -44,8 +44,8 @@ interface NodeGesture {
   moved: boolean;
 }
 
-interface LineGesture {
-  kind: 'line';
+interface EdgeGesture {
+  kind: 'edge';
   pointerId: number;
   from: string;
   port: string;
@@ -67,7 +67,7 @@ export class FlowCanvas {
   readonly problems = input<ReadonlyMap<string, readonly string[]>>(new Map());
 
   readonly nodeMoved = output<NodeMove>();
-  readonly lineDrawn = output<NewLine>();
+  readonly edgeDrawn = output<NewEdge>();
   readonly selected = output<string | null>();
   readonly deleteRequested = output<void>();
   readonly nodeDropped = output<NodeDrop>();
@@ -78,7 +78,7 @@ export class FlowCanvas {
   protected readonly view = signal<View>({ x: 0, y: 0, zoom: 1 });
   // The line being drawn from an output to the pointer, in canvas units
   protected readonly loosePath = signal<string | null>(null);
-  protected readonly lines = computed(() => linesOf(this.definition()));
+  protected readonly edgePaths = computed(() => edgePathsOf(this.definition()));
   protected readonly worldTransform = computed(() => transformOf(this.view()));
   protected readonly zoomLabel = computed(() => `${Math.round(this.view().zoom * 100)}%`);
   protected readonly isEmpty = computed(() => this.definition().nodes.length <= 1);
@@ -126,16 +126,16 @@ export class FlowCanvas {
     this.gesture = { kind: 'node', pointerId: event.pointerId, nodeId: node.id, start: screenPoint(event), startPosition: node.position, moved: false };
   }
 
-  protected startLine(start: LineStart, node: FlowNode): void {
+  protected startEdge(start: EdgeStart, node: FlowNode): void {
     this.capture(start.event);
-    this.gesture = { kind: 'line', pointerId: start.event.pointerId, from: node.id, port: start.port };
-    this.drawLooseLine(node, start.port, start.event);
+    this.gesture = { kind: 'edge', pointerId: start.event.pointerId, from: node.id, port: start.port };
+    this.drawLooseEdge(node, start.port, start.event);
   }
 
-  protected selectLine(event: PointerEvent, lineId: string): void {
+  protected selectEdge(event: PointerEvent, edgeId: string): void {
     if (event.button !== 0) return;
     event.stopPropagation();
-    this.selected.emit(lineId);
+    this.selected.emit(edgeId);
   }
 
   protected onPointerMove(event: PointerEvent): void {
@@ -148,8 +148,8 @@ export class FlowCanvas {
       case 'node':
         this.dragNode(gesture, event);
         return;
-      case 'line':
-        this.followLine(gesture, event);
+      case 'edge':
+        this.followEdge(gesture, event);
         return;
     }
   }
@@ -159,7 +159,7 @@ export class FlowCanvas {
     if (!gesture || gesture.pointerId !== event.pointerId) return;
     this.gesture = null;
     if (gesture.kind === 'pan' && !gesture.moved) this.selected.emit(null);
-    if (gesture.kind === 'line') this.finishLine(gesture, event);
+    if (gesture.kind === 'edge') this.finishEdge(gesture, event);
   }
 
   protected onPointerCancel(): void {
@@ -214,25 +214,25 @@ export class FlowCanvas {
     this.nodeMoved.emit({ nodeId: gesture.nodeId, position: { x: gesture.startPosition.x + dx / zoom, y: gesture.startPosition.y + dy / zoom } });
   }
 
-  private followLine(gesture: LineGesture, event: PointerEvent): void {
-    const node = this.definition().nodes.find((candidate) => candidate.id === gesture.from);
+  private followEdge(gesture: EdgeGesture, event: PointerEvent): void {
+    const node = findNode(this.definition(), gesture.from);
     if (!node) return;
-    this.drawLooseLine(node, gesture.port, event);
+    this.drawLooseEdge(node, gesture.port, event);
   }
 
-  private drawLooseLine(node: FlowNode, port: string, event: PointerEvent): void {
+  private drawLooseEdge(node: FlowNode, port: string, event: PointerEvent): void {
     const end = toCanvas(this.view(), this.viewportPoint(event));
     const start = outputAnchor(node, port);
     this.loosePath.set(`M ${start.x} ${start.y} L ${end.x} ${end.y}`);
   }
 
   // The line connects to whichever card the pointer is over when it's let go
-  private finishLine(gesture: LineGesture, event: PointerEvent): void {
+  private finishEdge(gesture: EdgeGesture, event: PointerEvent): void {
     this.loosePath.set(null);
     const card = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-node-id]');
     const to = card?.getAttribute('data-node-id');
     if (!to) return;
-    this.lineDrawn.emit({ from: gesture.from, port: gesture.port, to });
+    this.edgeDrawn.emit({ from: gesture.from, port: gesture.port, to });
   }
 
   private zoomAroundCentre(factor: number): void {

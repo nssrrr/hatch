@@ -3,7 +3,7 @@
   <p class="inspector-hint">{{ kind().hint }}</p>
 </div>
 
-@if (problems().length > 0) {
+@if (hasProblems()) {
   <section class="problems" aria-labelledby="problems-label">
     <h3 id="problems-label" class="problems-label">Fix before publishing</h3>
     <ul class="problems-list">
@@ -14,48 +14,16 @@
   </section>
 }
 
-@if (trigger(); as trigger) {
-  <section class="field" aria-labelledby="keywords-label">
-    <h3 id="keywords-label" class="field-label">When a customer's message…</h3>
-    <form class="keyword-form" (submit)="addKeyword($event, keywordField)">
-      <select class="match-select" aria-label="How the keyword matches" [value]="newKeywordMatch()" (change)="setNewKeywordMatch(matchSelect.value)" #matchSelect>
-        <option value="EXACT">is exactly</option>
-        <option value="CONTAINS">contains</option>
-      </select>
-      <input #keywordField class="text-input" type="text" maxlength="100" placeholder="hi, menu, price…" aria-label="New keyword" />
-      <button class="add-button" type="submit">Add</button>
-    </form>
-
-    @if (trigger.keywords.length > 0) {
-      <ul class="keywords" aria-label="Keywords">
-        @for (keyword of trigger.keywords; track $index) {
-          <li class="keyword">
-            <button class="keyword-match" type="button" title="Switch between 'is exactly' and 'contains'" (click)="toggleMatch($index)">{{ matchLabels[keyword.match] }}</button>
-            <span class="keyword-text">{{ keyword.text }}</span>
-            <button class="keyword-remove" type="button" [attr.aria-label]="'Remove ' + keyword.text" (click)="removeKeyword($index)">×</button>
-          </li>
-        }
-      </ul>
-    }
-    @if (trigger.keywords.length === 0) {
-      <p class="empty-field">No keywords yet. Add at least one, or this bot never starts.</p>
-    }
-    <p class="field-hint">Capital letters and spaces around the message don't matter.</p>
-  </section>
+@let selected = node();
+@switch (selected.type) {
+  @case ('trigger') {
+    <hatch-trigger-inspector [node]="selected" (changed)="changed.emit($event)" />
+  }
+  @case ('sendMessage') {
+    <hatch-send-message-inspector [node]="selected" (changed)="changed.emit($event)" />
+  }
 }
 
-@if (sendMessage(); as step) {
-  <section class="field">
-    <label class="field-label" for="message-text">Message</label>
-    <textarea #messageText id="message-text" class="text-area" rows="7" [attr.maxlength]="maxLength" [placeholder]="messagePlaceholder" [value]="step.text" (input)="setText(messageText.value)"></textarea>
-    <div class="message-tools">
-      <div class="insertables" role="group" aria-label="Insert">
-        @for (insertable of insertables; track insertable.token) {
-          <button class="insertable" type="button" (mousedown)="keepFocusInMessage($event)" (click)="insert(messageText, insertable.token)">+ {{ insertable.label }}</button>
-        }
-      </div>
-      <span class="count">{{ step.text.length }} / {{ maxLength }}</span>
-    </div>
-  </section>
+@if (removable()) {
   <button class="delete-button" type="button" (click)="deleted.emit()">Delete this step</button>
 }

@@ -29,16 +29,18 @@ export interface NodeKind {
   type: NodeType;
   label: string;
   hint: string;
+  // SVG path data for the kind's badge, drawn in a 24×24 box
+  icon: string;
 }
 
-export interface Line {
+export interface EdgePath {
   id: string;
   path: string;
 }
 
 export const NODE_KINDS: Record<NodeType, NodeKind> = {
-  trigger: { type: 'trigger', label: 'Trigger', hint: 'Starts the bot when a customer writes one of its keywords.' },
-  sendMessage: { type: 'sendMessage', label: 'Send message', hint: 'Sends a text message to the customer.' },
+  trigger: { type: 'trigger', label: 'Trigger', hint: 'Starts the bot when a customer writes one of its keywords.', icon: 'M13 3 5 13h6l-1 8 8-10h-6z' },
+  sendMessage: { type: 'sendMessage', label: 'Send message', hint: 'Sends a text message to the customer.', icon: 'M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4.5 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z' },
 };
 
 // The steps you can drag in. Not the trigger: every flow has exactly one, placed when the bot is hatched.
@@ -105,10 +107,15 @@ export function canConnect(definition: FlowDefinition, from: string, port: strin
   return outputPorts(source).includes(port);
 }
 
-// Removes the step and every line into or out of it. The trigger stays: a flow can't exist without one.
+// The trigger stays: a flow can't exist without one
+export function isRemovable(node: FlowNode): boolean {
+  return node.type !== 'trigger';
+}
+
+// Removes the node and every edge into or out of it
 export function removeNode(definition: FlowDefinition, nodeId: string): FlowDefinition {
   const node = findNode(definition, nodeId);
-  if (!node || node.type === 'trigger') return definition;
+  if (!node || !isRemovable(node)) return definition;
   const nodes = definition.nodes.filter((other) => other.id !== nodeId);
   const edges = definition.edges.filter((edge) => edge.from !== nodeId && edge.to !== nodeId);
   return { nodes, edges };
@@ -134,15 +141,15 @@ export function curve(start: Position, end: Position): string {
   return `M ${start.x} ${start.y} C ${start.x + bend} ${start.y}, ${end.x - bend} ${end.y}, ${end.x} ${end.y}`;
 }
 
-export function linesOf(definition: FlowDefinition): Line[] {
-  const lines: Line[] = [];
+export function edgePathsOf(definition: FlowDefinition): EdgePath[] {
+  const paths: EdgePath[] = [];
   for (const edge of definition.edges) {
     const source = findNode(definition, edge.from);
     const target = findNode(definition, edge.to);
     if (!source || !target) continue;
-    lines.push({ id: edge.id, path: curve(outputAnchor(source, edge.port), inputAnchor(target)) });
+    paths.push({ id: edge.id, path: curve(outputAnchor(source, edge.port), inputAnchor(target)) });
   }
-  return lines;
+  return paths;
 }
 
 export function clampZoom(zoom: number): number {

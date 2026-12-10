@@ -1,8 +1,12 @@
-// Where a reply from the inbox is on its way to the customer. Customers' own messages have no status.
+// Where an outgoing message is on its way to the customer. Customers' own messages have no status.
 export type MessageStatus = 'SENDING' | 'SENT' | 'DELIVERED' | 'READ' | 'FAILED';
 
+// Who wrote an outgoing message: an agent in the inbox, or a bot. Customers' own messages have none.
+export type MessageSender = 'AGENT' | 'BOT';
+
 // What inbox-service returns. Messages come oldest first, ordered by Meta's time with ties broken by arrival.
-// status and sentByName are only set on replies sent from the inbox. failureReason explains a reply that wasn't sent.
+// status and sender are set on outgoing messages, sentByName only on an agent's reply. failureReason explains an outgoing
+// message that wasn't sent.
 export interface InboxMessage {
   id: string;
   direction: 'INCOMING' | 'OUTGOING';
@@ -10,6 +14,7 @@ export interface InboxMessage {
   text: string | null;
   sentAt: string;
   status: MessageStatus | null;
+  sender: MessageSender | null;
   sentByName: string | null;
   failureReason: string | null;
 }

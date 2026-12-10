@@ -1,6 +1,6 @@
 <div class="page-head">
   <h1 class="page-title">Flows</h1>
-  @if (!naming() && !noFlows()) {
+  @if (showsHatchButton()) {
     <button class="button-primary" type="button" (click)="startNaming()">Hatch a new bot</button>
   }
 </div>
@@ -24,7 +24,7 @@
   <p class="error" role="alert">Couldn’t load your bots. Try refreshing the page.</p>
 }
 
-@if (noFlows() && !naming()) {
+@if (showsEmptyState()) {
   <section class="empty" aria-labelledby="empty-heading">
     <hatch-mascot class="empty-art" pose="egg" />
     <h2 id="empty-heading" class="empty-heading">No bots hatched yet</h2>
@@ -33,7 +33,7 @@
   </section>
 }
 
-@if (flowList().length > 0) {
+@if (hasFlows()) {
   <ul class="flows" aria-label="Bots">
     @for (flow of flowList(); track flow.id) {
       <li>

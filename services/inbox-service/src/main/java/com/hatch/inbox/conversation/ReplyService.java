@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 // Replies from the inbox. The inbox stores a reply as "sending" and asks the connector to send it with message.send;
 // the connector answers with message.sent once Meta accepted it, and message.status as it's delivered, read or fails.
+// markSent and statusChanged move a bot's message the same way: BotMessages stores those as sending too.
 @Service
 class ReplyService {
 
@@ -82,6 +83,6 @@ class ReplyService {
     }
 
     private static MessageSend sendRequestFor(Message reply, Conversation conversation) {
-        return new MessageSend(UUID.randomUUID(), conversation.getWorkspaceId(), Instant.now(), reply.getId(), conversation.getPhoneNumberId(), conversation.getContact().getWaId(), reply.getType(), reply.getText());
+        return new MessageSend(UUID.randomUUID(), conversation.getWorkspaceId(), Instant.now(), reply.getId(), conversation.getPhoneNumberId(), conversation.getContact().getWaId(), reply.getType(), reply.getText(), MessageSend.Sender.AGENT);
     }
 }

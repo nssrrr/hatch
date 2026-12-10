@@ -1,0 +1,25 @@
+:host {
+  display: block;
+}
+
+.placeholder {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  font-style: italic;
+}
+
+// Shaped like the chat bubble the customer will get
+.bubble {
+  display: -webkit-box;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  border-top-left-radius: 4px;
+  background: var(--mist);
+  font-size: 0.92rem;
+  white-space: pre-wrap;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+}

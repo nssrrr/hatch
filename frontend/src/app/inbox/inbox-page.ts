@@ -109,7 +109,7 @@ function keepLastValue<T>(resource: HttpResourceRef<T[]>): Signal<T[]> {
 
 // The browser picks the ID: the server stores the reply under it, so a retried request can't send it twice
 function sendingReply(text: string, sentByName: string | null): InboxMessage {
-  return { id: crypto.randomUUID(), direction: 'OUTGOING', type: 'text', text, sentAt: new Date().toISOString(), status: 'SENDING', failureReason: null, sentByName };
+  return { id: crypto.randomUUID(), direction: 'OUTGOING', type: 'text', text, sentAt: new Date().toISOString(), status: 'SENDING', failureReason: null, sender: 'AGENT', sentByName };
 }
 
 function failedIfSame(reply: PendingReply, messageId: string, reason: string): PendingReply {

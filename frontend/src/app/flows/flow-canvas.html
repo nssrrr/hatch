@@ -6,10 +6,10 @@
           <path d="M0 0 10 5 0 10z" class="arrow" />
         </marker>
       </defs>
-      @for (line of lines(); track line.id) {
-        <g class="line" [class.is-selected]="line.id === selectedId()" (pointerdown)="selectLine($event, line.id)">
-          <path class="line-hit" [attr.d]="line.path" />
-          <path class="line-stroke" [attr.d]="line.path" marker-end="url(#flow-arrow)" />
+      @for (edge of edgePaths(); track edge.id) {
+        <g class="line" [class.is-selected]="edge.id === selectedId()" (pointerdown)="selectEdge($event, edge.id)">
+          <path class="line-hit" [attr.d]="edge.path" />
+          <path class="line-stroke" [attr.d]="edge.path" marker-end="url(#flow-arrow)" />
         </g>
       }
       @if (loosePath(); as path) {
@@ -18,7 +18,7 @@
     </svg>
 
     @for (node of definition().nodes; track node.id) {
-      <hatch-flow-node-card [node]="node" [selected]="node.id === selectedId()" [problems]="problemsOf(node.id)" (pointerdown)="startNodeDrag($event, node)" (lineStarted)="startLine($event, node)" />
+      <hatch-flow-node-card [node]="node" [selected]="node.id === selectedId()" [problems]="problemsOf(node.id)" (pointerdown)="startNodeDrag($event, node)" (edgeStarted)="startEdge($event, node)" />
     }
   </div>
 

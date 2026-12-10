@@ -9,6 +9,7 @@ import com.hatch.events.FlowPublished;
 import com.hatch.events.FlowUnpublished;
 import com.hatch.events.MessageReceived;
 import com.hatch.events.MessageSend;
+import com.hatch.events.flow.AskQuestionNode;
 import com.hatch.events.flow.FlowDefinition;
 import com.hatch.events.flow.FlowEdge;
 import com.hatch.events.flow.FlowNode;
@@ -88,6 +89,7 @@ class BotAnswersTests {
         assertThat(answer.phoneNumberId()).isEqualTo(PHONE_NUMBER_ID);
         assertThat(answer.workspaceId()).isEqualTo(workspace);
         assertThat(answer.type()).isEqualTo("text");
+        assertThat(answer.sender()).isEqualTo(MessageSend.Sender.BOT);
     }
 
     @Test
@@ -175,6 +177,83 @@ class BotAnswersTests {
     }
 
     @Test
+    void asksTheQuestionAndWaitsForTheAnswer() {
+        publishAndWait(UUID.randomUUID(), nameBot("Nice to meet you, {{vars.name}}!"));
+        receive(text("hi"));
+        assertThat(nextAnswer().text()).isEqualTo("What's your name, Sam?");
+        await().atMost(PATIENCE).until(() -> "WAITING".equals(runStatus()));
+        assertThat(jdbc.queryForObject("SELECT waiting_node_id FROM flow_runs WHERE workspace_id = ?", String.class, workspace)).isEqualTo("q1");
+        assertThat(answerCount()).isZero();
+    }
+
+    @Test
+    void carriesOnWithTheAnswerKeptInItsVariable() {
+        publishAndWait(UUID.randomUUID(), nameBot("Nice to meet you, {{vars.name}}!"));
+        receive(text("hi"));
+        nextAnswer();
+        receive(text("Sam Smith"));
+        assertThat(nextAnswer().text()).isEqualTo("Nice to meet you, Sam Smith!");
+        await().atMost(PATIENCE).until(() -> "COMPLETED".equals(runStatus()));
+        assertThat(jdbc.queryForObject("SELECT variables ->> 'name' FROM flow_runs WHERE workspace_id = ?", String.class, workspace)).isEqualTo("Sam Smith");
+        assertThat(runCount()).isEqualTo(1);
+    }
+
+    // Documents the race in 010's risks: a second message right behind the first is the answer, even if it's a keyword
+    @Test
+    void takesTwoQuickMessagesAsTheQuestionAndItsAnswer() {
+        publishAndWait(UUID.randomUUID(), nameBot("Nice to meet you, {{vars.name}}!"));
+        receive(text("hi"));
+        receive(text("hi"));
+        assertThat(nextAnswer().text()).isEqualTo("What's your name, Sam?");
+        assertThat(nextAnswer().text()).isEqualTo("Nice to meet you, hi!");
+        await().atMost(PATIENCE).until(() -> "COMPLETED".equals(runStatus()));
+        assertThat(runCount()).isEqualTo(1);
+    }
+
+    @Test
+    void answersNothingWhenTheBotIsTurnedOffWhileItWaits(CapturedOutput output) {
+        UUID flowId = UUID.randomUUID();
+        publishAndWait(flowId, nameBot("Nice to meet you, {{vars.name}}!"));
+        receive(text("hi"));
+        nextAnswer();
+        await().atMost(PATIENCE).until(() -> "WAITING".equals(runStatus()));
+        send(FlowUnpublished.ROUTING_KEY, new FlowUnpublished(UUID.randomUUID(), workspace, Instant.now(), flowId, 1));
+        await().atMost(PATIENCE).until(() -> "CANCELLED".equals(runStatus()));
+        MessageReceived name = text("Sam");
+        receive(name);
+        await().atMost(PATIENCE).until(() -> output.getOut().contains("Message " + name.wamid() + " starts no flow"));
+        assertThat(answerCount()).isZero();
+    }
+
+    @Test
+    void startsAgainWhenTheQuestionWaitedLongerThanADay() {
+        publishAndWait(UUID.randomUUID(), nameBot("Nice to meet you, {{vars.name}}!"));
+        receive(text("hi"));
+        nextAnswer();
+        await().atMost(PATIENCE).until(() -> "WAITING".equals(runStatus()));
+        jdbc.update("UPDATE flow_runs SET waiting_since = now() - interval '25 hours' WHERE workspace_id = ?", workspace);
+        receive(text("hi"));
+        assertThat(nextAnswer().text()).isEqualTo("What's your name, Sam?");
+        await().atMost(PATIENCE).until(() -> runCount() == 2);
+        List<String> statuses = jdbc.queryForList("SELECT status FROM flow_runs WHERE workspace_id = ? ORDER BY started_at", String.class, workspace);
+        assertThat(statuses).containsExactly("EXPIRED", "WAITING");
+    }
+
+    @Test
+    void keepsAWaitingRunOnItsVersionWhenANewOneGoesLive() {
+        UUID flowId = UUID.randomUUID();
+        publishAndWait(flowId, nameBot("Nice to meet you, {{vars.name}}!"));
+        receive(text("hi"));
+        nextAnswer();
+        await().atMost(PATIENCE).until(() -> "WAITING".equals(runStatus()));
+        publishAndWait(flowId, 2, nameBot("Welcome back, {{vars.name}}!"));
+        receive(text("Sam"));
+        assertThat(nextAnswer().text()).isEqualTo("Nice to meet you, Sam!");
+        await().atMost(PATIENCE).until(() -> "COMPLETED".equals(runStatus()));
+        assertThat(jdbc.queryForObject("SELECT version FROM flow_runs WHERE workspace_id = ?", Integer.class, workspace)).isEqualTo(1);
+    }
+
+    @Test
     void movesAMessageWithoutAWorkspaceToTheDeadLetterQueue() {
         MessageReceived withoutWorkspace = new MessageReceived(UUID.randomUUID(), null, Instant.now(), "wamid.nowhere", PHONE_NUMBER_ID, SAM, "Sam", "text", "hi", Instant.now());
         send(MessageReceived.ROUTING_KEY, withoutWorkspace);
@@ -192,8 +271,12 @@ class BotAnswersTests {
     }
 
     private void publishAndWait(UUID flowId, FlowDefinition definition) {
-        send(FlowPublished.ROUTING_KEY, new FlowPublished(UUID.randomUUID(), workspace, Instant.now(), flowId, 1, "Welcome Bot", definition));
-        await().atMost(PATIENCE).until(() -> jdbc.queryForObject("SELECT count(*) FROM flow_versions WHERE flow_id = ?", Integer.class, flowId) == 1);
+        publishAndWait(flowId, 1, definition);
+    }
+
+    private void publishAndWait(UUID flowId, int version, FlowDefinition definition) {
+        send(FlowPublished.ROUTING_KEY, new FlowPublished(UUID.randomUUID(), workspace, Instant.now(), flowId, version, "Welcome Bot", definition));
+        await().atMost(PATIENCE).until(() -> jdbc.queryForObject("SELECT count(*) FROM flow_versions WHERE flow_id = ? AND version = ?", Integer.class, flowId, version) == 1);
     }
 
     private MessageSend nextAnswer() {
@@ -220,6 +303,13 @@ class BotAnswersTests {
 
     private static FlowDefinition welcomeBot() {
         return definition(List.of(trigger(), opening()), List.of(line("trigger", "m1")));
+    }
+
+    // "hi" → "What's your name, Sam?" → the answer goes into name → thanks
+    private static FlowDefinition nameBot(String thanks) {
+        AskQuestionNode question = new AskQuestionNode("q1", new Position(420, 160), "What's your name, {{contact.name}}?", "name");
+        SendMessageNode reply = new SendMessageNode("m2", new Position(760, 160), thanks);
+        return definition(List.of(trigger(), question, reply), List.of(line("trigger", "q1"), line("q1", "m2")));
     }
 
     private static TriggerNode trigger() {

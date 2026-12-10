@@ -58,75 +58,6 @@
   font-weight: 700;
 }
 
-// Customers on the left, us on the right, like any messaging app
-.bubble {
-  align-self: flex-start;
-  max-width: min(75%, 520px);
-  padding: 8px 12px 6px;
-  border-radius: 18px 18px 18px 6px;
-  background: var(--surface);
-  animation: bubble-in 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.bubble.is-outgoing {
-  align-self: flex-end;
-  border-radius: 18px 18px 6px 18px;
-  background: var(--yolk);
-  color: var(--on-yolk);
-}
-
-.bubble-text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.bubble-text.is-unsupported {
-  color: var(--ink-soft);
-  font-style: italic;
-}
-
-// Who sent it, when, and how far it got
-.bubble-meta {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  margin-top: 2px;
-  color: var(--ink-soft);
-  font-size: 0.75rem;
-}
-
-.bubble.is-outgoing .bubble-meta {
-  color: var(--on-yolk);
-  opacity: 0.75;
-}
-
-// Plain robin almost disappears on yolk (005, Bugs fixed)
-.bubble.is-outgoing hatch-message-ticks.is-read {
-  color: var(--robin-on-yolk);
-}
-
-.bubble-sender {
-  font-weight: 700;
-}
-
-.bubble.is-failed {
-  background: var(--ember-soft);
-  color: var(--ink);
-}
-
-.bubble.is-failed .bubble-meta {
-  color: var(--ink-soft);
-  opacity: 1;
-}
-
-.bubble-failure {
-  margin-top: 4px;
-  color: var(--ember);
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
 @media (max-width: 760px) {
   .back {
     display: block;
@@ -138,12 +69,5 @@
 
   .messages {
     padding: 14px 12px;
-  }
-}
-
-@keyframes bubble-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.96);
   }
 }

@@ -1,0 +1,6 @@
+@if (hasText()) {
+  <p class="bubble">{{ node().text }}</p>
+}
+@if (!hasText()) {
+  <p class="placeholder">Write the message this step sends</p>
+}

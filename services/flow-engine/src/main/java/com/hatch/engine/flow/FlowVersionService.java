@@ -1,5 +1,6 @@
 package com.hatch.engine.flow;
 
+import com.hatch.engine.run.WaitingRuns;
 import com.hatch.events.FlowPublished;
 import com.hatch.events.FlowUnpublished;
 import java.util.List;
@@ -13,7 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
 // separate queues, late or twice, so:
 // - a version is stored once (flow ID and version are the dedupe key);
 // - a version older than one already stored is kept but never made live;
-// - turning off waits for the version it names, then covers it and every older one.
+// - turning off waits for the version it names, then covers it and every older one, and cancels their waiting runs.
 // Every method must run inside WorkspaceScope for the event's workspace.
 @Service
 class FlowVersionService {
@@ -22,10 +23,12 @@ class FlowVersionService {
 
     private final FlowVersionRepository versions;
     private final JsonMapper jsonMapper;
+    private final WaitingRuns waitingRuns;
 
-    FlowVersionService(FlowVersionRepository versions, JsonMapper jsonMapper) {
+    FlowVersionService(FlowVersionRepository versions, JsonMapper jsonMapper, WaitingRuns waitingRuns) {
         this.versions = versions;
         this.jsonMapper = jsonMapper;
+        this.waitingRuns = waitingRuns;
     }
 
     @Transactional
@@ -47,6 +50,7 @@ class FlowVersionService {
     void turnOff(FlowUnpublished event) {
         if (!versions.existsByFlowIdAndVersion(event.flowId(), event.version())) throw new IllegalStateException("Can't turn off flow " + event.flowId() + " version " + event.version() + " in workspace " + event.workspaceId() + ": that version isn't stored yet");
         turnOffAll(versions.findAllByFlowIdAndVersionLessThanEqual(event.flowId(), event.version()));
+        waitingRuns.cancelAll(event.flowId(), event.version());
         log.info("Turned off flow {} up to version {} in workspace {}", event.flowId(), event.version(), event.workspaceId());
     }
 

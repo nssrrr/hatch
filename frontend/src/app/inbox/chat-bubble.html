@@ -1,0 +1,16 @@
+@if (bot()) {
+  <span class="bot-avatar"><hatch-mascot /></span>
+}
+<p class="bubble-text" [class.is-unsupported]="unsupported()">{{ body() }}</p>
+<p class="bubble-meta">
+  @if (sender(); as sender) {
+    <span class="bubble-sender">{{ sender }}</span>
+  }
+  <time [attr.datetime]="message().sentAt">{{ message().sentAt | date: 'HH:mm' }}</time>
+  @if (message().status; as status) {
+    <hatch-message-ticks [status]="status" />
+  }
+</p>
+@if (message().failureReason; as reason) {
+  <p class="bubble-failure" role="alert">Not sent: {{ reason }}</p>
+}

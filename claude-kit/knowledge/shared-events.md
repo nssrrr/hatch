@@ -1,6 +1,6 @@
 # shared-events
 
-> **Status:** `account.connected`, `message.received` (004), `message.send`, `message.sent` and `message.status` (005) in use · **Package:** `com.hatch.events`
+> **Status:** `account.connected`, `message.received` (004), `message.send`, `message.sent` and `message.status` (005), `flow.published` and `flow.unpublished` (009) in use · **Package:** `com.hatch.events`
 > Loaded automatically when working in `services/shared-events/`. Keep it short and true. Run `/sync-knowledge shared-events` if it drifts from the code.
 
 ## What it is
@@ -25,15 +25,17 @@ Built so far (the rest are planned):
 
 - `account.connected` (004 slice 2): `AccountConnected(eventId, workspaceId, occurredAt, phoneNumberId, displayNumber, verifiedName)`. Published on every connect, including a reconnect with a new token. Nobody listens yet.
 - `message.received` (004 slice 3): `MessageReceived(eventId, workspaceId, occurredAt, wamid, phoneNumberId, contactWaId, contactName, type, text, sentAt)`. `wamid` is the dedupe key, not `eventId`: a Meta retry after a failed commit is a new event with the same `wamid`. `sentAt` is Meta's timestamp. `text` is null for anything but text. inbox-service listens (`inbox-service.message.received`).
-- `message.send` (005 slice 1): `MessageSend(eventId, workspaceId, occurredAt, messageId, phoneNumberId, to, type, text)`. `messageId` is the sender's ID for the message and the dedupe key: the connector sends each `messageId` at most once. `to` is the customer's WhatsApp ID. `type` is `text` for now. inbox-service publishes; whatsapp-connector listens (`whatsapp-connector.message.send`).
-- `message.sent` (005 slice 1): `MessageSent(eventId, workspaceId, occurredAt, messageId, wamid)`. Meta accepted the message; `wamid` is what its status updates refer to. inbox-service listens (`inbox-service.message.sent`). Fields for bot messages (what was sent, to whom) get added in milestone 4.
+- `message.send` (005 slice 1; `sender` since 009): `MessageSend(eventId, workspaceId, occurredAt, messageId, phoneNumberId, to, type, text, sender)`. `messageId` is the sender's ID for the message and the dedupe key: the connector sends each `messageId` at most once. `to` is the customer's WhatsApp ID. `type` is `text` for now. `sender` is the nested enum `AGENT` or `BOT` (decisions.md, 2026-12-10). inbox-service publishes agents' replies, flow-engine the bot's messages. whatsapp-connector listens (`whatsapp-connector.message.send`) and ignores `sender`; inbox-service listens (`inbox-service.message.send`) and stores the `BOT` ones.
+- `message.sent` (005 slice 1): `MessageSent(eventId, workspaceId, occurredAt, messageId, wamid)`. Meta accepted the message; `wamid` is what its status updates refer to. inbox-service listens (`inbox-service.message.sent`), for replies and bot messages alike.
+- `flow.published` (009 slice 2): `FlowPublished(eventId, workspaceId, occurredAt, flowId, version, name, definition)`, with the whole `FlowDefinition`, so the engine never calls back. Dedupe: the engine's unique `(workspace_id, flow_id, version)`. platform-service publishes just before its commit; flow-engine listens (`flow-engine.flow.published`).
+- `flow.unpublished` (009 slice 2): `FlowUnpublished(eventId, workspaceId, occurredAt, flowId, version)`, the version that was live. Idempotent by nature. flow-engine listens (`flow-engine.flow.unpublished`).
 - `message.status` (005 slice 2): `MessageStatus(eventId, workspaceId, occurredAt, messageId, wamid, status, reason, at)`. `status` is the nested enum `SENT`, `DELIVERED`, `READ` or `FAILED`. `wamid` is null when the message never reached Meta. `reason` is set only for `FAILED`, written for the agent. `at` is Meta's timestamp for webhook statuses. No dedupe: consumers only ever move a status forward, so duplicates and out-of-order statuses are harmless. whatsapp-connector publishes; inbox-service listens (`inbox-service.message.status`).
 
 | Event | From | To | Meaning |
 |---|---|---|---|
 | `message.received` | whatsapp-connector | flow-engine, inbox-service, platform-service | A customer sent a message. |
-| `message.send` | flow-engine, inbox-service | whatsapp-connector | Please send this message. |
-| `message.sent` | whatsapp-connector | inbox-service, platform-service | Meta accepted the message. Includes the `wamid`; what was sent and to whom are added in milestone 4. |
+| `message.send` | flow-engine, inbox-service | whatsapp-connector, inbox-service (bot messages) | Please send this message. Says whether an agent or the bot wrote it. |
+| `message.sent` | whatsapp-connector | inbox-service, platform-service | Meta accepted the message. Includes the `wamid`. |
 | `message.status` | whatsapp-connector | inbox-service | Delivered, read, or failed with a reason. |
 | `account.connected` | whatsapp-connector | platform-service (later, for badges and onboarding) | A WhatsApp number was connected, or connected again. |
 | `flow.published` | platform-service | flow-engine | A new published version, with the full definition. |
@@ -54,3 +56,4 @@ Built so far (the rest are planned):
 - [001-project-skeleton](../features/001-project-skeleton/technical.md): the module exists and every service depends on it. No events yet; the `hatch.events` exchange is declared by each service.
 - [004-connect-and-receive](../features/004-connect-and-receive/technical.md): `AccountConnected` (slice 2), `MessageReceived` (slice 3).
 - [005-live-chat-and-replies](../features/005-live-chat-and-replies/technical.md): `MessageSend` and `MessageSent` (slice 1), `MessageStatus` (slice 2).
+- [009-first-bot](../features/009-first-bot/technical.md): `com.hatch.events.flow` (slice 1), `FlowPublished` and `FlowUnpublished` (slice 2), `MessageSend.sender` (slice 4).

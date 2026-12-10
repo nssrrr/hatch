@@ -86,16 +86,16 @@ public class PublishService {
     }
 
     private void addKeywords(Map<String, String> keywords, LiveFlow live) {
-        TriggerNode trigger = triggerOf(readDefinition(live.definition()), live.name());
+        TriggerNode trigger = triggerOf(readDefinition(live.definition()), live.flowId());
         for (Keyword keyword : trigger.keywords()) keywords.put(FlowChecker.normalized(keyword.text()), live.name());
     }
 
     // A live version passed the checks, so it has exactly one trigger
-    private static TriggerNode triggerOf(FlowDefinition definition, String botName) {
+    private static TriggerNode triggerOf(FlowDefinition definition, UUID flowId) {
         for (FlowNode node : definition.nodes()) {
             if (node instanceof TriggerNode trigger) return trigger;
         }
-        throw new IllegalStateException("The live version of " + botName + " has no trigger");
+        throw new IllegalStateException("The live version of flow " + flowId + " has no trigger");
     }
 
     private FlowDefinition readDefinition(String definition) {

@@ -5,14 +5,14 @@ import { FlowProblem } from './flow.models';
 
 export const NO_PROBLEMS: readonly string[] = [];
 
-export function problemsByStep(problems: FlowProblem[]): ReadonlyMap<string, readonly string[]> {
-  const byStep = new Map<string, string[]>();
+export function problemsByNode(problems: FlowProblem[]): ReadonlyMap<string, readonly string[]> {
+  const byNode = new Map<string, string[]>();
   for (const problem of problems) {
     if (problem.nodeId === null) continue;
-    const messages = byStep.get(problem.nodeId) ?? [];
-    byStep.set(problem.nodeId, [...messages, problem.message]);
+    const messages = byNode.get(problem.nodeId) ?? [];
+    byNode.set(problem.nodeId, [...messages, problem.message]);
   }
-  return byStep;
+  return byNode;
 }
 
 export function problemsOfTheBot(problems: FlowProblem[]): string[] {
@@ -24,6 +24,6 @@ export function problemsOfTheBot(problems: FlowProblem[]): string[] {
 }
 
 // Once a step changes, its old problems may be fixed: Publish checks it again anyway
-export function withoutProblemsOf(problems: FlowProblem[], stepIds: string[]): FlowProblem[] {
-  return problems.filter((problem) => problem.nodeId === null || !stepIds.includes(problem.nodeId));
+export function withoutProblemsOf(problems: FlowProblem[], nodeIds: string[]): FlowProblem[] {
+  return problems.filter((problem) => problem.nodeId === null || !nodeIds.includes(problem.nodeId));
 }

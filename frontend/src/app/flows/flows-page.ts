@@ -28,6 +28,10 @@ export class FlowsPage {
   // hasValue() first: a resource that failed to load throws when its value is read
   protected readonly flowList = computed(() => (this.flows.hasValue() ? this.flows.value() : []));
   protected readonly noFlows = computed(() => this.flows.status() === 'resolved' && this.flowList().length === 0);
+  protected readonly hasFlows = computed(() => this.flowList().length > 0);
+  // The empty state has its own hatch button, and the name form replaces both
+  protected readonly showsHatchButton = computed(() => !this.naming() && !this.noFlows());
+  protected readonly showsEmptyState = computed(() => this.noFlows() && !this.naming());
   protected readonly loadFailed = computed(() => this.flows.error() !== undefined);
   protected readonly hatchLabel = computed(() => (this.hatching() ? 'Hatching…' : 'Hatch'));
 

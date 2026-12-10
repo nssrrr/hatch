@@ -66,6 +66,16 @@ class FlowApiTests {
     }
 
     @Test
+    void savesAnAskQuestionWithTheNameOfItsAnswer() throws Exception {
+        UUID ours = newWorkspace();
+        String flowId = hatch(ours, "Draft");
+        String withQuestion = WELCOME_DRAFT.replace("{\"id\": \"n7f3k2\", \"type\": \"sendMessage\", \"position\": {\"x\": 420, \"y\": 160}, \"text\": \"Hi {{contact.name}}!\"}", "{\"id\": \"n7f3k2\", \"type\": \"askQuestion\", \"position\": {\"x\": 420, \"y\": 160}, \"text\": \"What's your name?\", \"variable\": \"name\"}");
+        mockMvc.perform(inWorkspace(ours, put("/api/flows/" + flowId)).content(withQuestion)).andExpect(status().isOk());
+        ResultActions opened = mockMvc.perform(inWorkspace(ours, get("/api/flows/" + flowId)));
+        opened.andExpect(jsonPath("$.definition.nodes[1].type").value("askQuestion")).andExpect(jsonPath("$.definition.nodes[1].text").value("What's your name?")).andExpect(jsonPath("$.definition.nodes[1].variable").value("name"));
+    }
+
+    @Test
     void listsTheMostRecentlyEditedBotFirst() throws Exception {
         UUID ours = newWorkspace();
         String older = hatch(ours, "Older");
@@ -103,6 +113,23 @@ class FlowApiTests {
         UUID ours = newWorkspace();
         String flowId = hatch(ours, "Draft");
         mockMvc.perform(inWorkspace(ours, put("/api/flows/" + flowId)).content("{\"name\": \"Draft\", \"definition\": {\"edges\": []}}")).andExpect(status().isBadRequest());
+    }
+
+    // A null keyword used to pass every check and publish, and then broke the next publish and every incoming message
+    @Test
+    void refusesAnEmptyKeyword() throws Exception {
+        UUID ours = newWorkspace();
+        String flowId = hatch(ours, "Draft");
+        String emptyKeyword = "{\"name\": \"Draft\", \"definition\": {\"nodes\": [{\"id\": \"trigger\", \"type\": \"trigger\", \"position\": {\"x\": 0, \"y\": 0}, \"keywords\": [null, {\"text\": \"hi\", \"match\": \"EXACT\"}]}], \"edges\": []}}";
+        mockMvc.perform(inWorkspace(ours, put("/api/flows/" + flowId)).content(emptyKeyword)).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void refusesAKeywordWithoutText() throws Exception {
+        UUID ours = newWorkspace();
+        String flowId = hatch(ours, "Draft");
+        String keywordWithoutText = "{\"name\": \"Draft\", \"definition\": {\"nodes\": [{\"id\": \"trigger\", \"type\": \"trigger\", \"position\": {\"x\": 0, \"y\": 0}, \"keywords\": [{\"text\": null, \"match\": \"EXACT\"}]}], \"edges\": []}}";
+        mockMvc.perform(inWorkspace(ours, put("/api/flows/" + flowId)).content(keywordWithoutText)).andExpect(status().isBadRequest());
     }
 
     private String hatch(UUID workspaceId, String name) throws Exception {

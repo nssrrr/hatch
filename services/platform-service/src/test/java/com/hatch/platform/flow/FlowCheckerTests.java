@@ -2,6 +2,7 @@ package com.hatch.platform.flow;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.hatch.events.flow.AskQuestionNode;
 import com.hatch.events.flow.FlowDefinition;
 import com.hatch.events.flow.FlowEdge;
 import com.hatch.events.flow.FlowNode;
@@ -64,7 +65,7 @@ class FlowCheckerTests {
     @Test
     void refusesALoop() {
         FlowDefinition flow = flow(List.of(trigger("hi"), message("m1", "Hi!"), message("m2", "Again!")), List.of(line("trigger", "m1"), line("m1", "m2"), line("m2", "m1")));
-        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("m2", "This step leads back to an earlier one, so the bot would go round in circles."));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("m2", "This step leads back to an earlier one without waiting for the customer, so the bot would go round in circles."));
     }
 
     @Test
@@ -99,6 +100,48 @@ class FlowCheckerTests {
         assertThat(problemsIn(flow)).containsExactly(new FlowProblem("m1", "A line from this step goes to a step that isn't there any more. Delete the line."));
     }
 
+    @Test
+    void passesAQuestionWhoseAnswerALaterMessageUses() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), question("q1", "What's your name?", "name"), message("m1", "Nice to meet you, {{vars.name}}!")), List.of(line("trigger", "q1"), line("q1", "m1")));
+        assertThat(problemsIn(flow)).isEmpty();
+    }
+
+    @Test
+    void refusesAQuestionWithoutText() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), question("q1", "", "name")), List.of(line("trigger", "q1")));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("q1", "Type the question this step asks."));
+    }
+
+    @Test
+    void refusesAQuestionThatDoesNotNameItsAnswer() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), question("q1", "What's your name?", " ")), List.of(line("trigger", "q1")));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("q1", "Name the answer, so later steps can use it."));
+    }
+
+    @Test
+    void refusesAnAnswerNameWithASpace() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), question("q1", "How many?", "table size")), List.of(line("trigger", "q1")));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("q1", "An answer's name uses only letters, digits and _, starts with a letter, and is at most 40 characters."));
+    }
+
+    @Test
+    void refusesAValueNoStepKeeps() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), message("m1", "A table for {{vars.guests}}, {{vars.guests}}!")), List.of(line("trigger", "m1")));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("m1", "No step keeps a value called guests."));
+    }
+
+    @Test
+    void passesALoopThroughAQuestion() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), question("q1", "Menu?", "choice"), message("m1", "Sorry, try again.")), List.of(line("trigger", "q1"), line("q1", "m1"), line("m1", "q1")));
+        assertThat(problemsIn(flow)).isEmpty();
+    }
+
+    @Test
+    void refusesALoopAfterAQuestionThatNeverComesBackToIt() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), question("q1", "Menu?", "choice"), message("m1", "One"), message("m2", "Two")), List.of(line("trigger", "q1"), line("q1", "m1"), line("m1", "m2"), line("m2", "m1")));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("m2", "This step leads back to an earlier one without waiting for the customer, so the bot would go round in circles."));
+    }
+
     private static List<FlowProblem> problemsIn(FlowDefinition flow) {
         return FlowChecker.check(flow, NOTHING_ELSE_LIVE);
     }
@@ -113,6 +156,10 @@ class FlowCheckerTests {
 
     private static SendMessageNode message(String id, String text) {
         return new SendMessageNode(id, HERE, text);
+    }
+
+    private static AskQuestionNode question(String id, String text, String variable) {
+        return new AskQuestionNode(id, HERE, text, variable);
     }
 
     private static FlowEdge line(String from, String to) {

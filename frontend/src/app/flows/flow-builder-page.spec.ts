@@ -4,7 +4,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { workspaceInterceptor } from '../workspace/workspace.interceptor';
 import { WorkspaceService } from '../workspace/workspace.service';
-import { AUTOSAVE_DELAY_MS, FlowBuilderPage } from './flow-builder-page';
+import { AUTOSAVE_DELAY_MS } from './draft-autosave';
+import { FlowBuilderPage } from './flow-builder-page';
 import { Flow, FlowProblem, PublishRefusal, SaveFlowRequest } from './flow.models';
 
 const FLOW_URL = '/api/flows/f1';

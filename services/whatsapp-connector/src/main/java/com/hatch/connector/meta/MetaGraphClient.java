@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.stereotype.Component;
@@ -27,11 +28,17 @@ public class MetaGraphClient {
     private static final String TEMPLATE_FIELDS = "id,name,language,status,category,components,rejected_reason";
     private static final int TEMPLATES_PER_PAGE = 100;
 
+    // Meta labels some errors, an invalid or expired token among them, text/javascript, though the body is JSON. Without it
+    // here, Meta's reason can't be read, and a refusal looks like Meta being unreachable (004, Bugs fixed).
+    private static final List<MediaType> META_JSON_TYPES = List.of(MediaType.APPLICATION_JSON, new MediaType("application", "*+json"), new MediaType("text", "javascript"));
+
     private final RestClient graph;
 
     MetaGraphClient(MetaProperties meta, JsonMapper jsonMapper) {
         RestClient.Builder builder = RestClient.builder().baseUrl(meta.graphUrl() + "/" + meta.graphApiVersion()).requestFactory(withTimeouts());
-        builder.configureMessageConverters((converters) -> converters.withJsonConverter(new JacksonJsonHttpMessageConverter(jsonMapper)));
+        JacksonJsonHttpMessageConverter json = new JacksonJsonHttpMessageConverter(jsonMapper);
+        json.setSupportedMediaTypes(META_JSON_TYPES);
+        builder.configureMessageConverters((converters) -> converters.withJsonConverter(json));
         this.graph = builder.build();
     }
 

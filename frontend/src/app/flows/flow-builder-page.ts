@@ -3,31 +3,28 @@ import { Component, computed, DestroyRef, inject, input, linkedSignal, signal, v
 import { RouterLink } from '@angular/router';
 import { Mascot } from '../shared/mascot/mascot';
 import { ProblemDetail } from '../shared/problem-detail';
-import { FlowCanvas, NewLine, NodeDrop, NodeMove } from './flow-canvas';
+import { BuilderAlerts } from './builder-alerts';
+import { DraftAutosave, SaveState } from './draft-autosave';
+import { FlowCanvas, NewEdge, NodeDrop, NodeMove } from './flow-canvas';
 import { addNode, connect, findNode, moveNode, newNode, PaletteType, removeEdge, removeNode, replaceNode } from './flow-graph';
-import { NO_PROBLEMS, problemsByStep, problemsOfTheBot, withoutProblemsOf } from './flow-problems';
+import { NO_PROBLEMS, problemsByNode, withoutProblemsOf } from './flow-problems';
 import { FlowDefinition, FlowNode, FlowProblem, PublishRefusal } from './flow.models';
 import { FlowsService } from './flows.service';
-import { NodeInspector } from './node-inspector';
+import { InspectorPanel } from './inspector-panel';
 import { NodePalette } from './node-palette';
 import { PublishCelebration } from './publish-celebration';
 
-// Saves once the builder has been quiet this long, so a drag or a sentence is one save, not fifty
-export const AUTOSAVE_DELAY_MS = 800;
-
-type SaveState = 'saved' | 'waiting' | 'saving' | 'failed';
-
 type PublishState = 'idle' | 'publishing' | 'turningOff';
 
-const SAVE_LABELS: Record<SaveState, string> = { saved: 'Saved', waiting: 'Unsaved changes', saving: 'Saving…', failed: 'Not saved' };
+const SAVE_LABELS: Record<SaveState, string> = { saved: 'Saved', unsaved: 'Unsaved changes', saving: 'Saving…', failed: 'Not saved' };
 
 // The flow builder. It loads the flow once and then owns the draft: every change from the canvas, the palette or the
-// inspector replaces the draft (see flow-graph.ts) and saves after a quiet moment. Last save wins.
+// inspector replaces the draft (see flow-graph.ts), and DraftAutosave saves it.
 // Publish saves whatever is still waiting first, so it always publishes what's on screen. A refused Publish marks the
-// steps to fix; a step's marks go as soon as it changes, and Publish checks everything again.
+// nodes to fix; a node's marks go as soon as it changes, and Publish checks everything again.
 @Component({
   selector: 'hatch-flow-builder-page',
-  imports: [RouterLink, Mascot, FlowCanvas, NodePalette, NodeInspector, PublishCelebration],
+  imports: [RouterLink, Mascot, BuilderAlerts, FlowCanvas, NodePalette, InspectorPanel, PublishCelebration],
   templateUrl: './flow-builder-page.html',
   styleUrl: './flow-builder-page.scss',
 })
@@ -44,8 +41,9 @@ export class FlowBuilderPage {
   protected readonly name = linkedSignal(() => this.loaded()?.name ?? '');
   protected readonly definition = linkedSignal<FlowDefinition | null>(() => this.loaded()?.definition ?? null);
   protected readonly selectedId = signal<string | null>(null);
-  protected readonly saveState = signal<SaveState>('saved');
-  protected readonly saveError = signal<string | null>(null);
+  private readonly autosave = new DraftAutosave((draft) => this.flowsService.save(this.id(), draft));
+  protected readonly saveState = this.autosave.state;
+  protected readonly saveError = this.autosave.error;
 
   protected readonly liveVersion = linkedSignal(() => this.loaded()?.liveVersion ?? null);
   protected readonly publishState = signal<PublishState>('idle');
@@ -60,22 +58,15 @@ export class FlowBuilderPage {
   protected readonly publishLabel = computed(() => publishLabelOf(this.publishState(), this.isLive()));
   protected readonly turnOffLabel = computed(() => (this.publishState() === 'turningOff' ? 'Turning off…' : 'Turn off'));
   protected readonly busy = computed(() => this.publishState() !== 'idle');
-  protected readonly stepProblems = computed(() => problemsByStep(this.problems()));
-  protected readonly botProblems = computed(() => problemsOfTheBot(this.problems()));
-  protected readonly problemsTitle = computed(() => (this.stepProblems().size > 0 ? 'Not live yet. Fix the steps marked in red, then publish again.' : 'Not live yet.'));
-  protected readonly selectedProblems = computed(() => this.stepProblems().get(this.selectedId() ?? '') ?? NO_PROBLEMS);
+  protected readonly nodeProblems = computed(() => problemsByNode(this.problems()));
+  protected readonly selectedProblems = computed(() => this.nodeProblems().get(this.selectedId() ?? '') ?? NO_PROBLEMS);
   protected readonly opening = computed(() => this.flow.isLoading() && !this.definition());
   protected readonly loadFailed = computed(() => this.flow.error() !== undefined);
   protected readonly selectedNode = computed(() => this.nodeById(this.selectedId()));
-  protected readonly selectedLine = computed(() => this.lineSelected());
-
-  private timer: ReturnType<typeof setTimeout> | undefined;
-  private saving = false;
-  private dirty = false;
-  private afterSave: (() => void) | undefined;
+  protected readonly isEdgeSelected = computed(() => this.edgeSelected());
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.saveBeforeLeaving());
+    inject(DestroyRef).onDestroy(() => this.autosave.flush());
   }
 
   protected rename(name: string): void {
@@ -83,26 +74,26 @@ export class FlowBuilderPage {
     this.changed();
   }
 
-  protected moveStep(move: NodeMove): void {
+  protected applyMove(move: NodeMove): void {
     this.edit((definition) => moveNode(definition, move.nodeId, move.position));
   }
 
-  protected drawLine(line: NewLine): void {
-    this.edit((definition) => connect(definition, line.from, line.port, line.to));
-    this.clearProblems([line.from, line.to]);
+  protected connectNodes(edge: NewEdge): void {
+    this.edit((definition) => connect(definition, edge.from, edge.port, edge.to));
+    this.clearProblems([edge.from, edge.to]);
   }
 
-  protected dropStep(drop: NodeDrop): void {
-    this.addStep(drop.type, drop.position);
+  protected dropNode(drop: NodeDrop): void {
+    this.addNodeAt(drop.type, drop.position);
   }
 
-  protected addStepInView(type: PaletteType): void {
+  protected addNodeInView(type: PaletteType): void {
     const canvas = this.canvas();
     if (!canvas) return;
-    this.addStep(type, canvas.visibleCentre());
+    this.addNodeAt(type, canvas.visibleCentre());
   }
 
-  protected changeStep(node: FlowNode): void {
+  protected changeNode(node: FlowNode): void {
     this.edit((definition) => replaceNode(definition, node));
     this.clearProblems([node.id]);
   }
@@ -124,7 +115,7 @@ export class FlowBuilderPage {
     if (this.busy()) return;
     this.publishState.set('publishing');
     this.publishError.set(null);
-    this.whenSaved(() => this.sendPublish());
+    this.autosave.whenSaved(() => this.sendPublish(), () => this.publishState.set('idle'));
   }
 
   protected closeCelebration(): void {
@@ -138,7 +129,7 @@ export class FlowBuilderPage {
     this.flowsService.unpublish(this.id()).subscribe({ next: () => this.turnedOff(), error: (failure: HttpErrorResponse) => this.publishFailed(failure) });
   }
 
-  private addStep(type: PaletteType, position: { x: number; y: number }): void {
+  private addNodeAt(type: PaletteType, position: { x: number; y: number }): void {
     const node = newNode(type, position);
     this.edit((definition) => addNode(definition, node));
     this.selectedId.set(node.id);
@@ -154,59 +145,9 @@ export class FlowBuilderPage {
   }
 
   private changed(): void {
-    this.dirty = true;
-    this.saveState.set('waiting');
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.save(), AUTOSAVE_DELAY_MS);
-  }
-
-  // One save at a time. Changes made while a save is out are sent when it comes back.
-  private save(): void {
     const definition = this.definition();
-    if (!definition || this.saving) return;
-    this.saving = true;
-    this.dirty = false;
-    this.saveState.set('saving');
-    this.flowsService.save(this.id(), { name: this.name(), definition }).subscribe({ next: () => this.saved(), error: (failure: HttpErrorResponse) => this.saveFailed(failure) });
-  }
-
-  private saved(): void {
-    this.saving = false;
-    this.saveError.set(null);
-    if (this.dirty) {
-      this.save();
-      return;
-    }
-    this.saveState.set('saved');
-    this.runAfterSave();
-  }
-
-  // The changes are still only here, so they count as unsaved: the next change, Publish or leaving the page sends them
-  // again. A Publish that was waiting for this save is dropped, and the save error says why.
-  private saveFailed(failure: HttpErrorResponse): void {
-    this.saving = false;
-    this.dirty = true;
-    this.saveState.set('failed');
-    this.saveError.set(explain(failure));
-    this.afterSave = undefined;
-    this.publishState.set('idle');
-  }
-
-  private whenSaved(next: () => void): void {
-    clearTimeout(this.timer);
-    this.afterSave = next;
-    if (this.saving) return;
-    if (this.dirty) {
-      this.save();
-      return;
-    }
-    this.runAfterSave();
-  }
-
-  private runAfterSave(): void {
-    const next = this.afterSave;
-    this.afterSave = undefined;
-    next?.();
+    if (!definition) return;
+    this.autosave.changed({ name: this.name(), definition });
   }
 
   private sendPublish(): void {
@@ -234,22 +175,17 @@ export class FlowBuilderPage {
       this.publishError.set(explainPublish(failure));
       return;
     }
-    this.selectFirstStepWithAProblem(problems);
+    this.selectFirstNodeWithAProblem(problems);
   }
 
-  private selectFirstStepWithAProblem(problems: FlowProblem[]): void {
+  private selectFirstNodeWithAProblem(problems: FlowProblem[]): void {
     const first = problems.find((problem) => problem.nodeId !== null && this.nodeById(problem.nodeId));
     if (!first) return;
     this.selectedId.set(first.nodeId);
   }
 
-  private clearProblems(stepIds: string[]): void {
-    this.problems.update((problems) => withoutProblemsOf(problems, stepIds));
-  }
-
-  private saveBeforeLeaving(): void {
-    clearTimeout(this.timer);
-    if (this.dirty) this.save();
+  private clearProblems(nodeIds: string[]): void {
+    this.problems.update((problems) => withoutProblemsOf(problems, nodeIds));
   }
 
   private nodeById(id: string | null): FlowNode | undefined {
@@ -258,7 +194,7 @@ export class FlowBuilderPage {
     return findNode(definition, id);
   }
 
-  private lineSelected(): boolean {
+  private edgeSelected(): boolean {
     const id = this.selectedId();
     const definition = this.definition();
     if (!id || !definition) return false;
@@ -269,12 +205,6 @@ export class FlowBuilderPage {
 function removeSelected(definition: FlowDefinition, id: string): FlowDefinition {
   if (findNode(definition, id)) return removeNode(definition, id);
   return removeEdge(definition, id);
-}
-
-function explain(failure: HttpErrorResponse): string {
-  const detail = (failure.error as ProblemDetail | null)?.detail;
-  if (detail) return detail;
-  return "Couldn't save your changes just now. Hatch will try again with your next change.";
 }
 
 function explainPublish(failure: HttpErrorResponse): string {

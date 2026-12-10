@@ -1,0 +1,17 @@
+:host {
+  display: flex;
+  flex-direction: column;
+}
+
+.save-error,
+.publish-error,
+.publish-problems {
+  padding: 8px 20px;
+  background: var(--ember-soft);
+  color: var(--ember);
+  font-weight: 600;
+}
+
+.publish-problem {
+  font-weight: 500;
+}
