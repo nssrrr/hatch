@@ -1,0 +1,10 @@
+@if (hasVariable()) {
+  <p class="keeps">
+    <span class="variable">{{ node().variable }}</span>
+    <span class="equals">=</span>
+    <span class="value">{{ node().value }}</span>
+  </p>
+}
+@if (!hasVariable()) {
+  <p class="placeholder">Name the value this step keeps</p>
+}

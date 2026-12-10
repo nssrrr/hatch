@@ -1,12 +1,12 @@
 <section class="field">
   <label class="field-label" [for]="fieldId()">{{ label() }}</label>
-  <textarea #textBox class="text-area" rows="7" [id]="fieldId()" [attr.maxlength]="maxLength" [placeholder]="placeholder()" [value]="text()" (input)="textChanged.emit(textBox.value)"></textarea>
+  <textarea #textBox class="text-area" rows="7" [id]="fieldId()" [attr.maxlength]="maxLength()" [placeholder]="placeholder()" [value]="text()" (input)="textChanged.emit(textBox.value)"></textarea>
   <div class="text-tools">
     <div class="insertables" role="group" aria-label="Insert">
       @for (insertable of insertables(); track insertable.token) {
         <button class="insertable" type="button" [attr.data-token]="insertable.token" (mousedown)="keepFocusInText($event)" (click)="insert(textBox, insertable.token)">+ {{ insertable.label }}</button>
       }
     </div>
-    <span class="count">{{ text().length }} / {{ maxLength }}</span>
+    <span class="count">{{ text().length }} / {{ maxLength() }}</span>
   </div>
 </section>

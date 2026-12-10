@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { AskQuestionNode, ConditionNode, FlowNode, SendMessageNode } from './flow.models';
+import { AskQuestionNode, ConditionNode, FlowNode, SendMessageNode, SetVariableNode } from './flow.models';
 import { NodeInspector } from './node-inspector';
 
 const GREETING: SendMessageNode = { id: 'greeting', type: 'sendMessage', position: { x: 0, y: 0 }, text: 'Hi !' };
 const CHECK: ConditionNode = { id: 'check', type: 'condition', position: { x: 0, y: 0 }, variable: '', operator: 'IS', value: '' };
+const PLAN: SetVariableNode = { id: 'plan', type: 'setVariable', position: { x: 0, y: 0 }, variable: 'plan', value: '' };
 const GUESTS: AskQuestionNode = { id: 'guests', type: 'askQuestion', position: { x: 0, y: 0 }, text: 'How many of you?', variable: 'guests' };
 
 describe('NodeInspector', () => {
@@ -94,6 +95,31 @@ describe('NodeInspector', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.empty-field')?.textContent).toContain('Add an Ask question');
   });
 
+  it('names the value a Set variable keeps', async () => {
+    const { fixture, changes } = await inspect(PLAN);
+    typeInto(valueName(fixture), 'tier');
+    expect(changes.at(-1)).toEqual({ ...PLAN, variable: 'tier' });
+  });
+
+  it('says how to fix a value’s name as soon as it’s typed', async () => {
+    const { fixture } = await inspect({ ...PLAN, variable: 'my plan' });
+    expect(valueName(fixture).getAttribute('aria-invalid')).toBe('true');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.field-error')?.textContent).toContain('Use letters, digits and _');
+  });
+
+  it('puts the customer’s details and kept answers in a Set variable’s value', async () => {
+    const { fixture, changes } = await inspect(PLAN, ['guests']);
+    tokenButton(fixture, '{{vars.guests}}').click();
+    expect(changes.at(-1)).toEqual({ ...PLAN, value: '{{vars.guests}}' });
+    expect(tokenButton(fixture, '{{contact.name}}')).toBeTruthy();
+  });
+
+  it('holds a Set variable’s value to what the bot keeps', async () => {
+    const { fixture } = await inspect(PLAN);
+    expect(textArea(fixture).getAttribute('maxlength')).toBe('1000');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.count')?.textContent).toContain('/ 1000');
+  });
+
   it('says what to fix on this step before it can be published', async () => {
     const { fixture } = await inspect(GREETING);
     fixture.componentRef.setInput('problems', ['This step never runs: connect it or delete it.']);
@@ -149,4 +175,8 @@ function choose(field: HTMLSelectElement, value: string): void {
 
 function valueField(fixture: ComponentFixture<NodeInspector>): HTMLInputElement | null {
   return (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#condition-value');
+}
+
+function valueName(fixture: ComponentFixture<NodeInspector>): HTMLInputElement {
+  return (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#value-name')!;
 }

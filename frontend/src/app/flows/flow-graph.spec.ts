@@ -77,6 +77,17 @@ describe('flow-graph', () => {
     expect(keptVariables(flow)).toEqual([]);
   });
 
+  it('adds a new Set variable with no name and no value yet', () => {
+    const step = newNode('setVariable', { x: 0, y: 0 });
+    expect(step).toEqual({ id: expect.stringMatching(/^n[a-z0-9]{6}$/), type: 'setVariable', position: { x: 0, y: 0 }, variable: '', value: '' });
+  });
+
+  it('lists the names Set variables keep values under with the questions’ answers', () => {
+    const plan: FlowNode = { id: 's1', type: 'setVariable', position: { x: 0, y: 0 }, variable: 'plan', value: 'gold' };
+    const sameAsQuestion: FlowNode = { id: 's2', type: 'setVariable', position: { x: 0, y: 0 }, variable: 'guests', value: '4' };
+    expect(keptVariables(flowOf(TRIGGER, GUESTS, plan, sameAsQuestion))).toEqual(['guests', 'plan']);
+  });
+
   it('adds a new condition that checks nothing yet, with "is" picked', () => {
     const step = newNode('condition', { x: 0, y: 0 });
     expect(step).toEqual({ id: expect.stringMatching(/^n[a-z0-9]{6}$/), type: 'condition', position: { x: 0, y: 0 }, variable: '', operator: 'IS', value: '' });

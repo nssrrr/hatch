@@ -8,6 +8,7 @@ import com.hatch.events.flow.FlowEdge;
 import com.hatch.events.flow.FlowNode;
 import com.hatch.events.flow.Keyword;
 import com.hatch.events.flow.SendMessageNode;
+import com.hatch.events.flow.SetVariableNode;
 import com.hatch.events.flow.TriggerNode;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -31,6 +32,9 @@ class FlowChecker {
 
     // The most answers one bot can keep, so a run's variables stay small
     static final int MAX_VARIABLES = 50;
+
+    // The engine keeps at most this much of any value (FlowRun.MAX_VALUE_LENGTH)
+    static final int MAX_VALUE_LENGTH = 1000;
 
     private static final String NEXT = "next";
     private static final String YES = "yes";
@@ -75,6 +79,7 @@ class FlowChecker {
             case SendMessageNode message -> List.of(NEXT);
             case AskQuestionNode question -> List.of(NEXT);
             case ConditionNode condition -> List.of(YES, NO);
+            case SetVariableNode set -> List.of(NEXT);
         };
     }
 
@@ -143,6 +148,7 @@ class FlowChecker {
             case SendMessageNode message -> checkMessage(message);
             case AskQuestionNode question -> checkQuestion(question);
             case ConditionNode condition -> checkCondition(condition);
+            case SetVariableNode set -> checkSetVariable(set);
         }
     }
 
@@ -166,7 +172,7 @@ class FlowChecker {
 
     private void checkQuestion(AskQuestionNode question) {
         checkText(question.id(), question.text(), "Type the question this step asks.");
-        checkVariableName(question.id(), question.variable());
+        checkVariableName(question.id(), question.variable(), "Name the answer, so later steps can use it.", "An answer's name uses only letters, digits and _, starts with a letter, and is at most 40 characters.");
     }
 
     private void checkCondition(ConditionNode condition) {
@@ -186,6 +192,15 @@ class FlowChecker {
         if (comparesNumbers && !NUMBER.matcher(value.strip()).matches()) problem(condition.id(), "Type a number to compare the answer with, like 8 or 2.5.");
     }
 
+    private void checkSetVariable(SetVariableNode set) {
+        checkVariableName(set.id(), set.variable(), "Name the value, so later steps can use it.", "A value's name uses only letters, digits and _, starts with a letter, and is at most 40 characters.");
+        if (set.value() == null || set.value().isBlank()) {
+            problem(set.id(), "Type the value this step keeps.");
+            return;
+        }
+        if (set.value().length() > MAX_VALUE_LENGTH) problem(set.id(), "A value can be at most " + MAX_VALUE_LENGTH + " characters.");
+    }
+
     private void checkText(String nodeId, String text, String whenMissing) {
         if (text == null || text.isBlank()) {
             problem(nodeId, whenMissing);
@@ -194,13 +209,13 @@ class FlowChecker {
         if (text.length() > MAX_MESSAGE_LENGTH) problem(nodeId, "A message can be at most " + MAX_MESSAGE_LENGTH + " characters.");
     }
 
-    private void checkVariableName(String nodeId, String variable) {
+    private void checkVariableName(String nodeId, String variable, String whenMissing, String whenInvalid) {
         if (variable == null || variable.isBlank()) {
-            problem(nodeId, "Name the answer, so later steps can use it.");
+            problem(nodeId, whenMissing);
             return;
         }
         if (!VARIABLE_NAME.matcher(variable).matches()) {
-            problem(nodeId, "An answer's name uses only letters, digits and _, starts with a letter, and is at most 40 characters.");
+            problem(nodeId, whenInvalid);
             return;
         }
         keptVariables.add(variable);
@@ -242,6 +257,7 @@ class FlowChecker {
             case SendMessageNode message -> message.text();
             case AskQuestionNode question -> question.text();
             case ConditionNode condition -> null;
+            case SetVariableNode set -> set.value();
         };
     }
 

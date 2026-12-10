@@ -3,6 +3,8 @@
 
 // WhatsApp's limit for a text message; platform-service's FlowChecker refuses longer ones under the same name
 export const MAX_MESSAGE_LENGTH = 4096;
+// The most the engine keeps of a value (platform-service FlowChecker.MAX_VALUE_LENGTH)
+export const MAX_VALUE_LENGTH = 1000;
 
 export type KeywordMatch = 'EXACT' | 'CONTAINS';
 
@@ -56,7 +58,16 @@ export interface ConditionNode {
   value: string;
 }
 
-export type FlowNode = TriggerNode | SendMessageNode | AskQuestionNode | ConditionNode;
+// Keeps value (filled in like a message's text) under variable, and sends nothing
+export interface SetVariableNode {
+  id: string;
+  type: 'setVariable';
+  position: Position;
+  variable: string;
+  value: string;
+}
+
+export type FlowNode = TriggerNode | SendMessageNode | AskQuestionNode | ConditionNode | SetVariableNode;
 
 export type NodeType = FlowNode['type'];
 

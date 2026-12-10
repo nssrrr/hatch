@@ -18,6 +18,7 @@ import com.hatch.events.flow.FlowNode;
 import com.hatch.events.flow.Keyword;
 import com.hatch.events.flow.Position;
 import com.hatch.events.flow.SendMessageNode;
+import com.hatch.events.flow.SetVariableNode;
 import com.hatch.events.flow.TriggerNode;
 import java.time.Duration;
 import java.time.Instant;
@@ -288,6 +289,29 @@ class BotAnswersTests {
     }
 
     @Test
+    void sendsAValueKeptByASetVariable() {
+        SetVariableNode greeting = new SetVariableNode("s1", new Position(420, 160), "greeting", "Hello {{contact.name}}");
+        SendMessageNode reply = new SendMessageNode("m2", new Position(760, 160), "{{vars.greeting}}!");
+        publishAndWait(UUID.randomUUID(), definition(List.of(trigger(), greeting, reply), List.of(line("trigger", "s1"), line("s1", "m2"))));
+        receive(text("hi"));
+        assertThat(nextAnswer().text()).isEqualTo("Hello Sam!");
+        await().atMost(PATIENCE).until(() -> "COMPLETED".equals(runStatus()));
+        assertThat(runVariables()).isEqualTo("{\"greeting\": \"Hello Sam\"}");
+    }
+
+    @Test
+    void changesAnAnswerWithASetVariable() {
+        SetVariableNode title = new SetVariableNode("s1", new Position(760, 160), "name", "Dr {{vars.name}}");
+        AskQuestionNode question = new AskQuestionNode("q1", new Position(420, 160), "What's your name?", "name");
+        SendMessageNode reply = new SendMessageNode("m2", new Position(1100, 160), "Hello {{vars.name}}");
+        publishAndWait(UUID.randomUUID(), definition(List.of(trigger(), question, title, reply), List.of(line("trigger", "q1"), line("q1", "s1"), line("s1", "m2"))));
+        receive(text("hi"));
+        nextAnswer();
+        receive(text("Sam"));
+        assertThat(nextAnswer().text()).isEqualTo("Hello Dr Sam");
+    }
+
+    @Test
     void movesAMessageWithoutAWorkspaceToTheDeadLetterQueue() {
         MessageReceived withoutWorkspace = new MessageReceived(UUID.randomUUID(), null, Instant.now(), "wamid.nowhere", PHONE_NUMBER_ID, SAM, "Sam", "text", "hi", Instant.now());
         send(MessageReceived.ROUTING_KEY, withoutWorkspace);
@@ -329,6 +353,10 @@ class BotAnswersTests {
 
     private String runStatus() {
         return jdbc.queryForObject("SELECT max(status) FROM flow_runs WHERE workspace_id = ?", String.class, workspace);
+    }
+
+    private String runVariables() {
+        return jdbc.queryForObject("SELECT max(variables::text) FROM flow_runs WHERE workspace_id = ?", String.class, workspace);
     }
 
     private MessageReceived text(String text) {

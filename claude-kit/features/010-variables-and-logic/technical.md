@@ -178,6 +178,20 @@ The frontend half is in the next section, and the staging check is under Testing
   - `ConditionCardBody` reads as a sentence: the answer as a chip, the operator, the value.
   - `ConditionInspector`: "Check the answer" picks from `keptVariables` (so slice 4's "variable picker in Condition" is already done for answers; Set variable's names will join the same list). "If it…" picks the operator. "…this" is hidden for the emptiness checks and asks for a number pad for the number ones. The hint explains the matching rule for the chosen operator. A name no step keeps any more stays on the list rather than silently changing the choice; Publish then says what to fix. With no answers kept yet, it says to add an Ask question first.
 
+### Slice 4a: Set variable (2026-12-10)
+
+Slice 4 is split in two sittings: Set variable end to end first, then the variables panel.
+
+- **shared-events:** `SetVariableNode(id, position, variable, value)`, in `@JsonSubTypes` as `setVariable`. One `next` output.
+- **platform-service, `FlowChecker`:** the name follows the answer-name rule, with its own wording ("Name the value…", "A value's name…"): `checkVariableName` now takes the two messages. The value can't be blank and is at most `MAX_VALUE_LENGTH` (1000, the engine's `FlowRun.MAX_VALUE_LENGTH`). Its name counts as kept, so `{{vars.x}}` and Conditions accept it. `{{vars.x}}` inside its value is checked like a message's text. It doesn't wait, so a loop through it alone is still refused.
+- **flow-engine, `SetVariableStep`:** fills in the value with `MessageText.render` (contact details and other kept values, so `name = Dr {{vars.name}}` reads the old answer), then `FlowRun.keep`. Sends nothing. A blank name fails the run with the node's ID; `FlowChecker` stops that at publish.
+- **Frontend:**
+  - `SetVariableNode` and `MAX_VALUE_LENGTH` in `flow.models.ts`. `NODE_KINDS.setVariable` (a pencil badge), last in the palette.
+  - `keptVariables` now takes Set variables' names too, so the insert buttons and the Condition's list get them with no other change. The Condition's empty note says "Add an Ask question or a Set variable…".
+  - `MessageTextField` gained a `maxLength` input (default `MAX_MESSAGE_LENGTH`), so the value uses the same field, insert buttons and count, limited to 1000.
+  - `SetVariableInspector`: "Keep a value as" with the same as-you-type name check as Ask question, then "Value". The name field is a copy of `AskQuestionInspector`'s (input, error, hint, a few lines of SCSS); a third copy (Parse) is the time to make it a component.
+  - `SetVariableCardBody`: "greeting = Hello {{contact.name}}", the value clamped to two lines.
+
 ## Problems faced
 
 Log these as they happen, newest last. A problem is anything that cost real time: a confusing API, a wrong assumption, a tooling fight.
@@ -230,6 +244,12 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
   - 18:01:55: `lunch` → the question; `Yes` → "Here's the menu." Run `COMPLETED`, `{"choice": "Yes"}`.
   - 18:02:09: `lunch` → the question; `maybe` → the question again; `no thanks` → "OK!". One run, `COMPLETED`, `{"choice": "no thanks"}`. No errors in the engine's log.
   - Menu Bot is still live on `lunch` in the staging workspace.
+
+- Slice 4a (Set variable): platform-service 77 (69 + 8 `FlowCheckerTests`: a value a later message uses passes; no name, a name with a space, no value, a value over 1000, a value using a name nothing keeps are refused; a Condition on a set value passes; a loop through a Set variable alone is refused). flow-engine 54 (52 + 2 `BotAnswersTests`: "Hello {{contact.name}}" kept and sent as "Hello Sam!", stored as `{"greeting": "Hello Sam"}`; a Set variable after a question changes the answer, "Dr {{vars.name}}" → "Hello Dr Sam"). Frontend 147 (141 + 2 in `flow-graph.spec.ts`: a new Set variable, its names join `keptVariables`; + 4 in `node-inspector.spec.ts`: naming it, a wrong name flagged as typed, insert buttons in the value, the 1000 limit). `ng build` clean.
+- **Slice 4a by hand on staging** (2026-12-10, Brave): in the builder, "Greeting Bot": trigger `greet` → Set variable `greeting` = "Hello {{contact.name}}" (typed, then the customer's-name button) → Send message, whose insert buttons offered `+ greeting`, "{{vars.greeting}}!". The card read "greeting = Hello {{contact.name}}". Publish took it as v1.
+  - 18:31:42 and 18:31:47 UTC: `greet` from the pretend phone (Robin Fields) got "Hello Robin Fields!" both times. Both runs `COMPLETED`, `{"greeting": "Hello Robin Fields"}`. No errors in the engine's log.
+  - Greeting Bot is still live on `greet` in the staging workspace.
+  - The simulator asked for its Basic sign-in again in a new Brave window; Claude can't enter it, so the user signed in.
 
 ## Decisions
 

@@ -49,6 +49,7 @@ export const NODE_KINDS: Record<NodeType, NodeKind> = {
   sendMessage: { type: 'sendMessage', label: 'Send message', hint: 'Sends a text message to the customer.', icon: 'M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4.5 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z' },
   askQuestion: { type: 'askQuestion', label: 'Ask question', hint: 'Asks the customer something and keeps their answer for later steps.', icon: 'M11.07 12.85c.77-1.39 2.25-2.21 3.11-3.44.91-1.29.4-3.7-2.18-3.7-1.69 0-2.52 1.28-2.87 2.34L6.54 6.96C7.25 4.83 9.18 3 11.99 3c2.35 0 3.96 1.07 4.78 2.41.7 1.15 1.11 3.3.03 4.9-1.2 1.77-2.35 2.31-2.97 3.45-.25.46-.35.76-.35 2.24h-2.89c-.01-.78-.13-2.05.48-3.15zM14 20c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2z' },
   condition: { type: 'condition', label: 'Condition', hint: 'Sends the customer one way or the other, depending on an answer.', icon: 'M14 4l2.29 2.29-2.88 2.88 1.42 1.42 2.88-2.88L20 10V4zm-4 0H4v6l2.29-2.29 4.71 4.7V20h2v-8.41l-5.29-5.3z' },
+  setVariable: { type: 'setVariable', label: 'Set variable', hint: 'Keeps a value of your choosing for later steps, without sending anything.', icon: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z' },
 };
 
 export const CONDITION_OPERATORS: OperatorChoice[] = [
@@ -78,14 +79,15 @@ export function comparesNumbers(operator: ConditionOperator): boolean {
 
 // The steps you can drag in. Not the trigger: every flow has exactly one, placed when the bot is hatched.
 export type PaletteType = Exclude<NodeType, 'trigger'>;
-export const PALETTE: PaletteType[] = ['sendMessage', 'askQuestion', 'condition'];
+export const PALETTE: PaletteType[] = ['sendMessage', 'askQuestion', 'condition', 'setVariable'];
 
-const OUTPUT_PORTS: Record<NodeType, string[]> = { trigger: ['next'], sendMessage: ['next'], askQuestion: ['next'], condition: ['yes', 'no'] };
+const OUTPUT_PORTS: Record<NodeType, string[]> = { trigger: ['next'], sendMessage: ['next'], askQuestion: ['next'], condition: ['yes', 'no'], setVariable: ['next'] };
 
 const NEW_NODES: Record<PaletteType, (id: string, position: Position) => FlowNode> = {
   sendMessage: (id, position) => ({ id, type: 'sendMessage', position, text: '' }),
   askQuestion: (id, position) => ({ id, type: 'askQuestion', position, text: '', variable: '' }),
   condition: (id, position) => ({ id, type: 'condition', position, variable: '', operator: 'IS', value: '' }),
+  setVariable: (id, position) => ({ id, type: 'setVariable', position, variable: '', value: '' }),
 };
 
 // The same rule as platform-service's FlowChecker: what {{vars.<name>}} can hold
@@ -95,12 +97,12 @@ export function isVariableName(name: string): boolean {
   return VARIABLE_NAME.test(name);
 }
 
-// The names the flow's steps keep answers under, once each and sorted, for the insert buttons. A name that isn't valid
-// yet is left out: it can't be used until it's fixed.
+// The names the flow's steps keep values under (questions' answers and Set variables), once each and sorted, for the
+// insert buttons and the Condition's list. A name that isn't valid yet is left out: it can't be used until it's fixed.
 export function keptVariables(definition: FlowDefinition): string[] {
   const names = new Set<string>();
   for (const node of definition.nodes) {
-    if (node.type !== 'askQuestion') continue;
+    if (node.type !== 'askQuestion' && node.type !== 'setVariable') continue;
     if (!isVariableName(node.variable)) continue;
     names.add(node.variable);
   }

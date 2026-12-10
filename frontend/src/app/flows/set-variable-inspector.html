@@ -1,0 +1,14 @@
+<section class="field">
+  <label class="field-label" for="value-name">Keep a value as</label>
+  <input #valueName id="value-name" class="text-input" type="text" maxlength="40" placeholder="greeting" autocomplete="off" spellcheck="false" [class.is-wrong]="nameIsWrong()" [attr.aria-invalid]="nameIsWrong()" [attr.aria-describedby]="'value-name-hint'" [value]="node().variable" (input)="setVariable(valueName.value)" />
+  @if (nameIsWrong()) {
+    <p id="value-name-hint" class="field-error">Use letters, digits and _, starting with a letter.</p>
+  }
+  @if (!nameIsWrong()) {
+    <p id="value-name-hint" class="field-hint">Using a name a question already keeps replaces its answer from here on.</p>
+  }
+</section>
+
+<hatch-message-text-field class="value" label="Value" fieldId="value-text" [placeholder]="placeholder" [maxLength]="maxLength" [text]="node().value" [variables]="variables()" (textChanged)="setValue($event)" />
+
+<p class="field-hint">The bot keeps this without sending anything. Later steps can use it with its + button, or check it in a Condition.</p>

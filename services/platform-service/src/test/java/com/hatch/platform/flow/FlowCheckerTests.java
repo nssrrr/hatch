@@ -11,6 +11,7 @@ import com.hatch.events.flow.FlowNode;
 import com.hatch.events.flow.Keyword;
 import com.hatch.events.flow.Position;
 import com.hatch.events.flow.SendMessageNode;
+import com.hatch.events.flow.SetVariableNode;
 import com.hatch.events.flow.TriggerNode;
 import java.util.List;
 import java.util.Map;
@@ -213,6 +214,57 @@ class FlowCheckerTests {
     }
 
     // trigger → "Menu?" kept as choice → the condition → yes: the menu, no: "OK!"
+    @Test
+    void passesASetVariableThatALaterMessageUses() {
+        assertThat(problemsIn(greetingBot(set("s1", "greeting", "Hello {{contact.name}}")))).isEmpty();
+    }
+
+    @Test
+    void refusesASetVariableWithoutAName() {
+        assertThat(problemsIn(greetingBot(set("s1", " ", "Hello")))).contains(new FlowProblem("s1", "Name the value, so later steps can use it."));
+    }
+
+    @Test
+    void refusesAValueNameWithASpace() {
+        assertThat(problemsIn(greetingBot(set("s1", "the greeting", "Hello")))).contains(new FlowProblem("s1", "A value's name uses only letters, digits and _, starts with a letter, and is at most 40 characters."));
+    }
+
+    @Test
+    void refusesASetVariableWithoutAValue() {
+        assertThat(problemsIn(greetingBot(set("s1", "greeting", "  ")))).containsExactly(new FlowProblem("s1", "Type the value this step keeps."));
+    }
+
+    @Test
+    void refusesAValueLongerThanTheEngineKeeps() {
+        assertThat(problemsIn(greetingBot(set("s1", "greeting", "a".repeat(1001))))).containsExactly(new FlowProblem("s1", "A value can be at most 1000 characters."));
+    }
+
+    @Test
+    void refusesASetVariableUsingAValueNoStepKeeps() {
+        assertThat(problemsIn(greetingBot(set("s1", "greeting", "Hello {{vars.name}}")))).containsExactly(new FlowProblem("s1", "No step keeps a value called name."));
+    }
+
+    @Test
+    void passesAConditionOnASetValue() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), set("s1", "plan", "gold"), condition("c1", "plan", Operator.IS, "gold"), message("m1", "Welcome back!")), List.of(line("trigger", "s1"), line("s1", "c1"), line("c1", "yes", "m1")));
+        assertThat(problemsIn(flow)).isEmpty();
+    }
+
+    @Test
+    void refusesALoopThroughASetVariable() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), set("s1", "plan", "gold"), message("m1", "Hi!")), List.of(line("trigger", "s1"), line("s1", "m1"), line("m1", "s1")));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("m1", "This step leads back to an earlier one without waiting for the customer, so the bot would go round in circles."));
+    }
+
+    // "hi" → the Set variable → "{{vars.greeting}}!"
+    private static FlowDefinition greetingBot(SetVariableNode set) {
+        return flow(List.of(trigger("hi"), set, message("m1", "{{vars.greeting}}!")), List.of(line("trigger", set.id()), line(set.id(), "m1")));
+    }
+
+    private static SetVariableNode set(String id, String variable, String value) {
+        return new SetVariableNode(id, HERE, variable, value);
+    }
+
     private static FlowDefinition menuBot(ConditionNode condition) {
         List<FlowNode> nodes = List.of(trigger("hi"), question("q1", "Would you like the menu?", "choice"), condition, message("yes", "Here's the menu."), message("no", "OK!"));
         return flow(nodes, List.of(line("trigger", "q1"), line("q1", condition.id()), line(condition.id(), "yes", "yes"), line(condition.id(), "no", "no")));

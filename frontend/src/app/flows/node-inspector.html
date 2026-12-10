@@ -28,6 +28,9 @@
   @case ('condition') {
     <hatch-condition-inspector [node]="selected" [variables]="variables()" (changed)="changed.emit($event)" />
   }
+  @case ('setVariable') {
+    <hatch-set-variable-inspector [node]="selected" [variables]="variables()" (changed)="changed.emit($event)" />
+  }
 }
 
 @if (removable()) {

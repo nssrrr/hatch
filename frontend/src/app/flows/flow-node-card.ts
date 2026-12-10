@@ -1,6 +1,7 @@
 import { Component, computed, input, output } from '@angular/core';
 import { AskQuestionCardBody } from './ask-question-card-body';
 import { ConditionCardBody } from './condition-card-body';
+import { SetVariableCardBody } from './set-variable-card-body';
 import { hasInput, NODE_KINDS, outputPorts } from './flow-graph';
 import { FlowNode } from './flow.models';
 import { SendMessageCardBody } from './send-message-card-body';
@@ -16,7 +17,7 @@ export interface EdgeStart {
 // data-node-id is how the canvas finds the card under the pointer when an edge is dropped on it.
 @Component({
   selector: 'hatch-flow-node-card',
-  imports: [TriggerCardBody, SendMessageCardBody, AskQuestionCardBody, ConditionCardBody],
+  imports: [TriggerCardBody, SendMessageCardBody, AskQuestionCardBody, ConditionCardBody, SetVariableCardBody],
   templateUrl: './flow-node-card.html',
   styleUrl: './flow-node-card.scss',
   host: { '[attr.data-node-id]': 'node().id', '[attr.data-type]': 'node().type', '[class.is-selected]': 'selected()', '[class.has-problems]': 'hasProblems()', '[style.left.px]': 'node().position.x', '[style.top.px]': 'node().position.y' },

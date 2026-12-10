@@ -25,9 +25,10 @@ export class MessageTextField {
   readonly text = input.required<string>();
   // The names the flow keeps answers under (keptVariables in flow-graph.ts)
   readonly variables = input<readonly string[]>([]);
+  // A Set variable's value is shorter than a message
+  readonly maxLength = input(MAX_MESSAGE_LENGTH);
   readonly textChanged = output<string>();
 
-  protected readonly maxLength = MAX_MESSAGE_LENGTH;
   protected readonly insertables = computed(() => [...CONTACT_INSERTABLES, ...this.variables().map(variableInsertable)]);
 
   // The insert buttons never take the focus, so the cursor stays in the text (009, Bugs fixed)
