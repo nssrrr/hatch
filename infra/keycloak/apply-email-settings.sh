@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Gives an existing hatch realm the email settings hatch-realm.json gives a new one (018): verify email on sign-up,
 # Keycloak's SMTP server, a verify-email link that lasts 24 hours, and Hatch's email theme. Change both together.
-# Runs inside the Keycloak container, with its environment (the admin password, SMTP_HOST, SMTP_PORT, MAIL_FROM):
+# Runs inside the Keycloak container, with its environment (the admin password, SMTP_HOST, SMTP_PORT, MAIL_FROM, and
+# SMTP_AUTH, SMTP_STARTTLS, SMTP_USER, SMTP_PASSWORD for a real provider). Keycloak masks the password when it's read back:
 #   docker compose -f infra/docker-compose.yml exec -T keycloak bash < infra/keycloak/apply-email-settings.sh
 set -euo pipefail
 
@@ -16,7 +17,7 @@ trap 'rm -f "$CONFIG"' EXIT
 {
   "verifyEmail": true,
   "emailTheme": "hatch",
-  "smtpServer": { "host": "$SMTP_HOST", "port": "$SMTP_PORT", "from": "$MAIL_FROM", "fromDisplayName": "Hatch", "auth": "false", "ssl": "false", "starttls": "false" },
+  "smtpServer": { "host": "$SMTP_HOST", "port": "$SMTP_PORT", "from": "$MAIL_FROM", "fromDisplayName": "Hatch", "auth": "$SMTP_AUTH", "user": "$SMTP_USER", "password": "$SMTP_PASSWORD", "ssl": "false", "starttls": "$SMTP_STARTTLS" },
   "attributes": { "actionTokenGeneratedByUserLifespan.verify-email": "86400" }
 }
 JSON

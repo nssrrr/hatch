@@ -75,10 +75,15 @@ services:
       # Read by the realm import (keycloak/hatch-realm.json)
       HATCH_APP_URL: ${HATCH_APP_URL:-http://localhost:4200}
       GATEWAY_CLIENT_SECRET: ${GATEWAY_CLIENT_SECRET:-local-gateway-secret}
-      # Where Keycloak sends its emails (verify email). Mailpit, below, unless a real mail provider is set.
+      # Where Keycloak sends its emails (verify email). Mailpit, below, unless a real mail provider is set: on staging,
+      # Gmail's SMTP server with the account's app password (decisions.md, 2026-12-13).
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
       MAIL_FROM: ${MAIL_FROM:-no-reply@hatch.test}
+      SMTP_AUTH: ${SMTP_AUTH:-false}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
     ports:
       - "8180:8180"
     volumes:

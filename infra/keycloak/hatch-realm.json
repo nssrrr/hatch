@@ -18,9 +18,11 @@
     "port": "${SMTP_PORT}",
     "from": "${MAIL_FROM}",
     "fromDisplayName": "Hatch",
-    "auth": "false",
+    "auth": "${SMTP_AUTH}",
+    "user": "${SMTP_USER}",
+    "password": "${SMTP_PASSWORD}",
     "ssl": "false",
-    "starttls": "false"
+    "starttls": "${SMTP_STARTTLS}"
   },
   "attributes": {
     "actionTokenGeneratedByUserLifespan.verify-email": "86400"

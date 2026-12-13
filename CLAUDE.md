@@ -70,7 +70,7 @@ After every file edit, a hook checks Java and TypeScript against the code princi
 - **Database:** PostgreSQL. Each service owns its own database. Flyway for migrations.
 - **Messaging between services:** RabbitMQ.
 - **Auth:** Keycloak (OAuth2 / OpenID Connect). The gateway is the OAuth2 client and keeps the tokens; the browser only gets an HttpOnly session cookie. Services are OAuth2 resource servers that validate the token. Keycloak knows who you are; platform-service owns workspaces and memberships.
-- **Email:** Keycloak sends its own emails (verify email) over SMTP. Mailpit catches them, locally and on staging, so nothing reaches a real inbox yet (decisions.md, 2026-12-13).
+- **Email:** Keycloak sends its own emails (verify email) over SMTP. Locally, Mailpit catches them. On staging they go out for real through Gmail's SMTP server, as `myhatchbot@gmail.com` (decisions.md, 2026-12-13).
 - **Multi-tenancy:** a workspace is a tenant. Shared database per service, a `workspace_id` on every customer table, enforced with Hibernate's `@TenantId`.
 - **Local setup:** Docker Compose for Postgres, RabbitMQ, Keycloak, Mailpit and any service I'm not working on.
 - **Tests:** JUnit 5 and Testcontainers on the backend, Angular's default setup on the frontend.
@@ -195,7 +195,7 @@ On the server, `~/hatch/app` is replaced on every deploy, and `~/hatch/.env` hol
 
 Keycloak on staging: sign-in at `https://auth.hatchbot.chat`. The admin console is only reachable through an SSH tunnel (`-L 8180:localhost:8180`, then `http://localhost:8180/admin`); details in `infra/keycloak/README.md`.
 
-Mailpit on staging: every email Hatch sends lands at `https://mail.hatchbot.chat` (user `hatch`, password `MAILPIT_PASSWORD` in `~/hatch/.env`). Keycloak's email settings on an existing realm: `infra/keycloak/apply-email-settings.sh`; a new app address for the gateway client: `infra/keycloak/apply-site-address.sh`. Both as in `infra/keycloak/README.md`.
+Email on staging: Keycloak sends through `smtp.gmail.com:587` as `myhatchbot@gmail.com`, with the `SMTP_*` and `MAIL_FROM` values in `~/hatch/.env` (`SMTP_PASSWORD` is the account's app password, which only I set). Mailpit still runs at `https://mail.hatchbot.chat` (user `hatch`, password `MAILPIT_PASSWORD`), and gets Hatch's email again if those lines are removed, staging is redeployed and `apply-email-settings.sh` runs again. Keycloak's email settings on an existing realm: `infra/keycloak/apply-email-settings.sh`; a new app address for the gateway client: `infra/keycloak/apply-site-address.sh`. Both as in `infra/keycloak/README.md`.
 
 Meta simulator (`https://sim.hatchbot.chat`; details in `infra/simulator/README.md`):
 - It runs on the staging server as its own compose project, with its code in `~/meta-simulator/app` and its secrets in `~/meta-simulator/.env`, so Hatch deploys don't restart it.

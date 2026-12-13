@@ -125,6 +125,12 @@ Each slice runs end to end and can be shown to someone.
 **Why:** the admin endpoint only returns overrides set on the realm, not a theme's messages. The pages themselves need a session for the new account.
 **What we did:** checked each part another way. The wording through Keycloak's public `/resources/hatch/login/en`, which returns a theme's resolved messages; the email through Mailpit's API on the server (the password never left it); the theme's card in light and dark on the "different user" page, which also got Hatch's wording as a result. Ahmad did the sign-ups in the browser. Lesson: Keycloak's pages can be checked piece by piece, but the sign-up journey itself stays a human check on staging.
 
+### 2026-12-13: The staging server can't reach any mail submission port
+
+**Problem:** the follow-up "a real mail provider" started with Gmail's SMTP server (`smtp.gmail.com`, a new `myhatchbot@gmail.com` account). Before setting it up, a check from the server found that ports 587, 465 and 25 never answer, on Gmail, Office 365 and Brevo alike. Port 443 out works, and so does Brevo's alternative port 2525.
+**Why:** not our firewall: `infra/server/setup.sh` only filters incoming traffic. The block is upstream, most likely netcup's, which we couldn't confirm from their docs. Many hosts block outgoing mail ports on new servers to stop spam.
+**What we did:** kept the code change that's needed either way (`SMTP_AUTH`, `SMTP_STARTTLS`, `SMTP_USER` and `SMTP_PASSWORD` on Keycloak, in `hatch-realm.json` and `apply-email-settings.sh`, defaulting to Mailpit's no sign-in) and stopped before touching staging's settings. The choice was netcup opening 587 or a provider on another port (Brevo's 2525 answered). Ahmad asked netcup, they opened it the same day, and Gmail's `220` greeting came back on 587 (and on 25). Lesson: test outgoing ports from the server before choosing a provider.
+
 ## Bugs fixed
 
 None reported. The "different user" page's wording (slice 2) was a gap found while checking, not a bug in what had shipped.
@@ -173,7 +179,7 @@ Close-out, 2026-12-13:
 
 ## Follow-ups
 
-- **A real mail provider before going live.** New `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`, an SMTP user and password in the realm, and a sender domain with SPF and DKIM records. No code (`infra/keycloak/README.md`).
+- **A real mail provider before going live.** Started on 2026-12-13: staging sends through Gmail as `myhatchbot@gmail.com` (decisions.md, 2026-12-13). Keycloak gained `SMTP_AUTH`, `SMTP_STARTTLS`, `SMTP_USER` and `SMTP_PASSWORD` (compose, `hatch-realm.json`, `apply-email-settings.sh`), and staging's `.env` has Gmail's values, with the app password set by Ahmad on the server. `apply-email-settings.sh` read back host `smtp.gmail.com`, port 587, auth and STARTTLS on, the password masked. A real sign-up on staging then got the verification email from Hatch <myhatchbot@gmail.com> (Ahmad checked, 2026-12-13). Still open: a sender on our own domain (SPF and DKIM on `hatchbot.chat`) before going live.
 - **Now that Hatch can send email:** "Forgot password" (`resetPasswordAllowed` is still false) and invites by email (017 shares a link instead). Each its own feature.
 - **The local realm** doesn't have the settings yet: run `apply-email-settings.sh` locally (README) before signing in there again, or local sign-ups won't be asked to confirm.
 - **Sign out from the join page loses the invite.** Both the wrong-account and the confirm-first states send the person away to sign in again, and they have to open the link once more. Saving the return-to before signing out would bring them straight back.

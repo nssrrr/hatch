@@ -9,13 +9,15 @@
 
 - New accounts verify their email before they can sign in (`verifyEmail`), and existing unverified accounts are asked at their next sign-in. The link lasts 24 hours; the "verify your email" page can send it again.
 - Keycloak sends the email over SMTP to `SMTP_HOST:SMTP_PORT` from `MAIL_FROM` (Keycloak's environment in `infra/docker-compose.yml`): Mailpit by default, which keeps every email instead of delivering it.
-- Mailpit's inbox: http://localhost:8025 locally. On staging, https://mail.hatchbot.chat, user `hatch`, password `MAILPIT_PASSWORD` in `~/hatch/.env` (generated on deploy).
+- Mailpit's inbox: http://localhost:8025 locally. On staging, https://mail.hatchbot.chat, user `hatch`, password `MAILPIT_PASSWORD` in `~/hatch/.env` (generated on deploy). It gets nothing while staging sends through Gmail (below).
+- **Staging sends through Gmail (since 2026-12-13).** `~/hatch/.env` sets `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_AUTH=true`, `SMTP_STARTTLS=true`, and `SMTP_USER` and `MAIL_FROM` to `myhatchbot@gmail.com`. `SMTP_PASSWORD` is that account's app password (it needs 2-Step Verification). Only Ahmad sets it, straight on the server. Keycloak keeps it in the realm and shows it masked. Gmail caps a free account at a few hundred emails a day. Back to Mailpit: remove those lines, redeploy, and run `apply-email-settings.sh` again.
+- netcup blocked outgoing mail ports (25, 465, 587) on the server until Ahmad asked them to open them (2026-12-13). If sending stops, check that first: `timeout 8 bash -c 'exec 3<>/dev/tcp/smtp.gmail.com/587 && head -c 40 <&3'` on the server should print Gmail's `220` greeting.
 - **An existing realm needs the settings once.** `hatch-realm.json` sets them on a fresh import; `apply-email-settings.sh` sets the same ones on a realm that already exists, with `kcadm.sh` inside the Keycloak container and that container's own environment, so no password is typed. Change both together.
   - Locally: `docker compose -f infra/docker-compose.yml exec -T keycloak bash < infra/keycloak/apply-email-settings.sh`
   - On staging, from the project root: `ssh -i claude-kit/ssh/keys/claude_ed25519.pem claude@62.83.135.66 'cd ~/hatch/app/infra && docker compose --env-file ../../.env -f docker-compose.yml -f docker-compose.staging.yml --profile apps exec -T keycloak bash' < infra/keycloak/apply-email-settings.sh`
   - Applied on staging on 2026-12-13. Not yet on the local realm.
 - Someone stuck because mail is broken: admin console → realm **hatch** → Users → the user → tick **Email verified** → Save.
-- A real mail provider later: set `SMTP_HOST`, `SMTP_PORT` and `MAIL_FROM` in `~/hatch/.env`, add the provider's user and password to the realm's `smtpServer` (`auth: true`, `starttls: true`), and run the script again.
+- Another provider: set the same `SMTP_*` and `MAIL_FROM` values in `~/hatch/.env` to the provider's, redeploy, and run the script again. No code.
 
 ## The Hatch sign-in theme
 
