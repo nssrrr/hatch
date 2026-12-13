@@ -326,6 +326,12 @@ The `principles-reviewer` agent read every file of the feature. The hook had fou
 **Fix:** `FlowService.checkedShape` refuses a trigger with a null keyword or a keyword without text (400, "The trigger has a keyword with no text."). A blank keyword is still fine in a draft and refused at publish.
 **Test:** `FlowApiTests.refusesAnEmptyKeyword` and `refusesAKeywordWithoutText`: both answered 200 before the fix, and 400 after it.
 
+### 2026-12-13: Cards in one row of the Flows page ended at different heights
+**Symptom:** on staging, a card whose "Edited …" line wrapped (iih, XP Check Bot) was taller than its neighbour in the same row ("flow test"), so the row's bottoms didn't line up.
+**Cause:** the grid stretches each `li` to the row's height, but the `.flow-card` link inside it only took its own content's height.
+**Fix:** `.flow-card` has `height: 100%` (`flows-page.scss`), so it fills the stretched `li`.
+**Test:** none in jsdom, which doesn't lay out. Checked on staging: before, the "flow test" card was 90px in a 105px row; after, every card's height matches its `li`.
+
 <!--
 ### YYYY-MM-DD: <short title>
 **Symptom:** what went wrong, from the outside.

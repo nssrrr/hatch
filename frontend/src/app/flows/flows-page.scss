@@ -111,8 +111,10 @@
   list-style: none;
 }
 
+// The grid stretches each li to its row's height; the card has to fill it, or cards in one row end at different heights
 .flow-card {
   display: flex;
+  height: 100%;
   align-items: center;
   gap: 14px;
   padding: 18px;
