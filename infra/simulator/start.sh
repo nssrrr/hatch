@@ -7,7 +7,7 @@ set -euo pipefail
 
 ENV_FILE="$HOME/meta-simulator/.env"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-SITE_ADDRESS="sim.62-83-135-66.sslip.io"
+SITE_ADDRESS="sim.hatchbot.chat"
 NETWORK="hatch-simulator"
 COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$HERE/docker-compose.yml")
 
@@ -28,7 +28,7 @@ mkdir -p "$(dirname "$ENV_FILE")"
 touch "$ENV_FILE"
 ensure_secret SIMULATOR_PASSWORD
 ensure_secret SIMULATOR_APP_SECRET
-ensure_setting SIMULATOR_WEBHOOK_URL "https://62-83-135-66.sslip.io/webhooks/meta"
+ensure_setting SIMULATOR_WEBHOOK_URL "https://hatchbot.chat/webhooks/meta"
 
 if ! docker network inspect "$NETWORK" > /dev/null 2>&1; then
     echo "==> The $NETWORK network doesn't exist yet. Deploy Hatch first (node infra/deploy.mjs): its compose creates it."

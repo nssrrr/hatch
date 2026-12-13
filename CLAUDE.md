@@ -21,7 +21,7 @@ We integrate with Meta's WhatsApp Cloud API, plus the Business Management API fo
 - Ask me before you add a new service, add a dependency, make a big database schema change, or change anything in the Stack or Architecture sections.
 - Don't touch code that isn't part of the task. No drive-by refactors.
 - Anything bigger than a small fix goes through the feature pipeline below.
-- **Run and check on the staging server, not my laptop.** Write code locally, run the automated tests locally (Testcontainers needs Docker Desktop), then deploy with `node infra/deploy.mjs` and check the slice on `https://62-83-135-66.sslip.io`. Don't leave the Compose stack running on my laptop; stop local containers when the tests are done.
+- **Run and check on the staging server, not my laptop.** Write code locally, run the automated tests locally (Testcontainers needs Docker Desktop), then deploy with `node infra/deploy.mjs` and check the slice on `https://hatchbot.chat`. Don't leave the Compose stack running on my laptop; stop local containers when the tests are done.
 - If something in this file or the kit is out of date, tell me and update it.
 
 ## Code principles
@@ -183,7 +183,7 @@ npx ng build                   # production build
 
 Ports: gateway 8080, platform-service 8081, whatsapp-connector 8082, flow-engine 8083, inbox-service 8084, meta-simulator 8090, Mailpit 8025, frontend 4200. Health through the gateway: `/api/status/{gateway,platform,connector,engine,inbox}`. The app's status page is `localhost:4200/status`.
 
-Staging server (`https://62-83-135-66.sslip.io`, details in `claude-kit/features/003-staging-server/technical.md`):
+Staging server (`https://hatchbot.chat`, details in `claude-kit/features/003-staging-server/technical.md`):
 
 ```
 node infra/deploy.mjs                                                                   # deploy the working tree, wait until everything is UP
@@ -193,14 +193,14 @@ cd ~/hatch/app/infra && docker compose --env-file ~/hatch/.env -f docker-compose
 
 On the server, `~/hatch/app` is replaced on every deploy, and `~/hatch/.env` holds the staging secrets (never in git, never overwritten; missing ones are generated on deploy).
 
-Keycloak on staging: sign-in at `https://auth.62-83-135-66.sslip.io`. The admin console is only reachable through an SSH tunnel (`-L 8180:localhost:8180`, then `http://localhost:8180/admin`); details in `infra/keycloak/README.md`.
+Keycloak on staging: sign-in at `https://auth.hatchbot.chat`. The admin console is only reachable through an SSH tunnel (`-L 8180:localhost:8180`, then `http://localhost:8180/admin`); details in `infra/keycloak/README.md`.
 
-Mailpit on staging: every email Hatch sends lands at `https://mail.62-83-135-66.sslip.io` (user `hatch`, password `MAILPIT_PASSWORD` in `~/hatch/.env`). Keycloak's email settings on an existing realm: `infra/keycloak/apply-email-settings.sh`, as in `infra/keycloak/README.md`.
+Mailpit on staging: every email Hatch sends lands at `https://mail.hatchbot.chat` (user `hatch`, password `MAILPIT_PASSWORD` in `~/hatch/.env`). Keycloak's email settings on an existing realm: `infra/keycloak/apply-email-settings.sh`; a new app address for the gateway client: `infra/keycloak/apply-site-address.sh`. Both as in `infra/keycloak/README.md`.
 
-Meta simulator (`https://sim.62-83-135-66.sslip.io`; details in `infra/simulator/README.md`):
+Meta simulator (`https://sim.hatchbot.chat`; details in `infra/simulator/README.md`):
 - It runs on the staging server as its own compose project, with its code in `~/meta-simulator/app` and its secrets in `~/meta-simulator/.env`, so Hatch deploys don't restart it.
 - To update it, copy the code over and run `infra/simulator/start.sh` there, detached, as in the README. Deploy Hatch first: its compose creates the network Caddy uses to reach the simulator.
-- Staging uses it while `~/hatch/.env` has `META_GRAPH_URL=https://sim.62-83-135-66.sslip.io` and `META_APP_SECRET` set to the simulator's `SIMULATOR_APP_SECRET`. To go back to Meta, restore both and redeploy.
+- Staging uses it while `~/hatch/.env` has `META_GRAPH_URL=https://sim.hatchbot.chat` and `META_APP_SECRET` set to the simulator's `SIMULATOR_APP_SECRET`. To go back to Meta, restore both and redeploy.
 - Until 2026-12-10 it ran on a shared server (`ahmad-claude-hatch@92.204.167.137`, key `claude-kit/ssh/keys/ahmad-claude-hatch_ed25519.pem`). Nothing of ours runs there now; only files are left in `~/meta-simulator/`. Other users run their services on that server, so if you ever log in, never stop, delete or change anything outside `~/meta-simulator/`.
 
 Root changes on the server go in `infra/server/` scripts that I run myself. `claude` has Docker but no sudo.

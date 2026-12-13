@@ -3,7 +3,7 @@
 set -euo pipefail
 
 ENV_FILE="$HOME/hatch/.env"
-SITE_ADDRESS="${SITE_ADDRESS:-62-83-135-66.sslip.io}"
+SITE_ADDRESS="${SITE_ADDRESS:-hatchbot.chat}"
 COMPOSE=(docker compose --env-file "$ENV_FILE" -f docker-compose.yml -f docker-compose.staging.yml --profile apps)
 
 # Secrets live only on the server. Each one is generated the first time it's needed, then kept across deploys.

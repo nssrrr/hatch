@@ -17,7 +17,7 @@ simulator:
   # The page's password (user "hatch"). No default: the simulator won't start without one.
   password: ${SIMULATOR_PASSWORD:}
   # Where Meta would send this app's webhooks
-  webhook-url: ${SIMULATOR_WEBHOOK_URL:https://62-83-135-66.sslip.io/webhooks/meta}
+  webhook-url: ${SIMULATOR_WEBHOOK_URL:https://hatchbot.chat/webhooks/meta}
   # Fixed, so they survive restarts: Hatch stores the phone number ID when a number is connected.
   # The tokens are fake and only open these pretend businesses.
   # Templates mix every status and the component kinds Hatch has to show. Like Meta, a template that isn't rejected has

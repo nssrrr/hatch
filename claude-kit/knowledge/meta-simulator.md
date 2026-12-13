@@ -1,6 +1,6 @@
 # meta-simulator
 
-> **Status:** slice 1 (006), replies and status webhooks (005), templates with a review panel and status webhooks (007), templates on the phone and quick-reply taps (008), buttons, lists and taps (011), and each business's own system for Webhook steps, with a set answer and signature checks (013) deployed at `https://sim.62-83-135-66.sslip.io`, on the staging server; slice 2 planned · **Base package:** `com.hatch.simulator` · **Port:** 8090 · **Database:** none
+> **Status:** slice 1 (006), replies and status webhooks (005), templates with a review panel and status webhooks (007), templates on the phone and quick-reply taps (008), buttons, lists and taps (011), and each business's own system for Webhook steps, with a set answer and signature checks (013) deployed at `https://sim.hatchbot.chat`, on the staging server; slice 2 planned · **Base package:** `com.hatch.simulator` · **Port:** 8090 · **Database:** none
 > Loaded automatically when working in `services/meta-simulator/`. Keep it short and true. Run `/sync-knowledge meta-simulator` if it drifts from the code.
 
 ## What it does

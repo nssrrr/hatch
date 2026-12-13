@@ -9,7 +9,7 @@
 
 - New accounts verify their email before they can sign in (`verifyEmail`), and existing unverified accounts are asked at their next sign-in. The link lasts 24 hours; the "verify your email" page can send it again.
 - Keycloak sends the email over SMTP to `SMTP_HOST:SMTP_PORT` from `MAIL_FROM` (Keycloak's environment in `infra/docker-compose.yml`): Mailpit by default, which keeps every email instead of delivering it.
-- Mailpit's inbox: http://localhost:8025 locally. On staging, https://mail.62-83-135-66.sslip.io, user `hatch`, password `MAILPIT_PASSWORD` in `~/hatch/.env` (generated on deploy).
+- Mailpit's inbox: http://localhost:8025 locally. On staging, https://mail.hatchbot.chat, user `hatch`, password `MAILPIT_PASSWORD` in `~/hatch/.env` (generated on deploy).
 - **An existing realm needs the settings once.** `hatch-realm.json` sets them on a fresh import; `apply-email-settings.sh` sets the same ones on a realm that already exists, with `kcadm.sh` inside the Keycloak container and that container's own environment, so no password is typed. Change both together.
   - Locally: `docker compose -f infra/docker-compose.yml exec -T keycloak bash < infra/keycloak/apply-email-settings.sh`
   - On staging, from the project root: `ssh -i claude-kit/ssh/keys/claude_ed25519.pem claude@62.83.135.66 'cd ~/hatch/app/infra && docker compose --env-file ../../.env -f docker-compose.yml -f docker-compose.staging.yml --profile apps exec -T keycloak bash' < infra/keycloak/apply-email-settings.sh`
@@ -31,12 +31,13 @@
 
 ## Staging
 
-- Sign-in pages: https://auth.62-83-135-66.sslip.io/realms/hatch/account
+- Sign-in pages: https://auth.hatchbot.chat/realms/hatch/account
 - The admin console is blocked on the public address. Open it through an SSH tunnel, then go to http://localhost:8180/admin:
   `ssh -i claude-kit/ssh/keys/claude_ed25519.pem -L 8180:localhost:8180 claude@62.83.135.66`
-- Use Chrome for the admin console. In Brave it loops forever after you sign in: the console is on `localhost:8180` but signs in at `auth.62-83-135-66.sslip.io`, and Brave's Shields block that cross-site session, so every token refresh fails (2026-12-12). Turning Shields off for both sites also works.
+- Use Chrome for the admin console. In Brave it loops forever after you sign in: the console is on `localhost:8180` but signs in at `auth.hatchbot.chat`, and Brave's Shields block that cross-site session, so every token refresh fails (2026-12-12). Turning Shields off for both sites also works.
 - The console opens on the `master` realm. Switch to **hatch** (top left) before changing Hatch's settings.
 - The admin user is `admin`. Its password is `KEYCLOAK_ADMIN_PASSWORD` in `~/hatch/.env` on the server, generated on the first deploy.
+- **A new app address needs the gateway client updated once.** The realm was imported with `HATCH_APP_URL` baked into the `hatch-gateway` client (root URL, sign-in callback, web origin, sign-out return), and `--import-realm` skips a realm that exists. After changing `HATCH_APP_URL` and `KEYCLOAK_URL` in `~/hatch/.env` and deploying, run `apply-site-address.sh` the same way as `apply-email-settings.sh` above. Applied on staging on 2026-12-13, for the move to `hatchbot.chat`.
 
 ## Local test account
 

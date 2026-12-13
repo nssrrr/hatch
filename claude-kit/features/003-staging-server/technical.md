@@ -45,6 +45,7 @@ None new.
 2. [x] **HTTPS hello.** A Caddy container serves a placeholder page at `https://62-83-135-66.sslip.io` with a valid certificate. Quick and visible. Check: opens in Brave with a padlock. **Done 2026-12-01.**
 3. [x] **Hatch on staging.** **Done 2026-12-01.** *Needs: 001 slice 4 (Dockerfiles).* Staging Compose, frontend image, server `.env`, `deploy.mjs`. Check: `node infra/deploy.mjs` ends with everything `UP`, and `https://…/status` shows five chicks. Only 22, 80 and 443 answer from outside.
 4. [ ] **SSH keys only.** Turn off password login and root password login, after confirming key login in a second session. Check: password login refused, key login works. Needs root, so this becomes a second script that I run.
+5. [ ] **A real domain.** Added 2026-12-13. Staging moves from `62-83-135-66.sslip.io` to `hatchbot.chat` (decisions.md, 2026-12-13). Check: the app, sign-in, Mailpit and the simulator all answer on the new names with valid certificates, sign-in works end to end, and a message from the simulator's phone reaches the inbox.
 
 Order: slices 1 and 2 can happen now. Slice 3 waits for 001 slice 4.
 
@@ -84,6 +85,14 @@ Order: slices 1 and 2 can happen now. Slice 3 waits for 001 slice 4.
 - `infra/staging/Caddyfile`: `/api/*`, `/ws/*` and `/webhooks/*` go to `gateway:8080`. Everything else is the app, with `try_files {path} /index.html` so page reloads work.
 - `docker-compose.staging.yml` resets the ports of every container except Caddy, and sets `restart: unless-stopped` everywhere.
 - The first deploy took 123 seconds, including building six images from scratch on the server.
+
+**Slice 5 (a real domain):**
+
+- DNS at Porkbun: two A records to `62.83.135.66`, `hatchbot.chat` and `*.hatchbot.chat`. The wildcard covers `auth.`, `mail.` and `sim.`, which the Caddyfile already builds from `{$SITE_ADDRESS}`. No AAAA record, so Let's Encrypt can't try a parked IPv6 address.
+- The default address changed from `62-83-135-66.sslip.io` to `hatchbot.chat` in `remote-deploy.sh`, `docker-compose.staging.yml`, `deploy.mjs`, `infra/simulator/start.sh` and the simulator's `application.yml`.
+- `remote-deploy.sh` only writes a setting that's missing, so the server's existing values had to be changed by hand: `HATCH_APP_URL`, `KEYCLOAK_URL` and `META_GRAPH_URL` in `~/hatch/.env`, and `SIMULATOR_WEBHOOK_URL` in `~/meta-simulator/.env`. Both files were backed up first, as `.env.before-hatchbot-chat`.
+- Keycloak imported the realm once, with the old `HATCH_APP_URL` baked into the `hatch-gateway` client, and `--import-realm` skips a realm that exists. `infra/keycloak/apply-site-address.sh` sets the client's root URL, sign-in callback, web origin and sign-out return from `HATCH_APP_URL`, like `apply-email-settings.sh` does for email.
+- The simulator reads its webhook URL at start, so it was redeployed, which forgets its subscriptions and chats.
 
 ## Problems faced
 
@@ -166,6 +175,15 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
 - `~/hatch/.env` is mode 600, owned by `claude`, with 6 secrets, and the services' database passwords aren't the defaults.
 - Reloading `/status` and `/flows` returns the app. `/api/flows/x` returns platform-service's 404 through Caddy and the gateway.
 - The whole stack uses 2.0 GB of 7.8 GB RAM.
+
+**By hand, slice 5 (2026-12-13):**
+
+- Google's and Cloudflare's resolvers give `62.83.135.66` for `hatchbot.chat`, `auth.`, `mail.` and `sim.`. There's no AAAA record.
+- On the first deploy Caddy got Let's Encrypt certificates for all four names within seconds. `node infra/deploy.mjs` ended with every part `UP` at `https://hatchbot.chat`, and Keycloak's issuer is `https://auth.hatchbot.chat/realms/hatch`.
+- `apply-site-address.sh` on staging: the `hatch-gateway` client now has root URL `https://hatchbot.chat`, callback `https://hatchbot.chat/api/auth/callback/keycloak`, web origin `https://hatchbot.chat` and sign-out return `https://hatchbot.chat/*`.
+- `/api/auth/login/keycloak` redirects to `auth.hatchbot.chat` with the new callback, and Keycloak answers 200 with the sign-in form, not "Invalid redirect_uri". `/status` returns 200, Mailpit and the simulator 401 (their passwords), and `auth.hatchbot.chat/admin/` 404.
+- The simulator was redeployed and runs with `SIMULATOR_WEBHOOK_URL=https://hatchbot.chat/webhooks/meta`.
+- Still to do by me: sign in with a real account, connect Sunny Side Bakery again (the simulator's restart forgot the subscription), and send a message from its phone into the inbox.
 
 ## Decisions
 

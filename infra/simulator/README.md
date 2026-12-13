@@ -1,10 +1,10 @@
 # Meta simulator: install on the staging server
 
-The simulator pretends to be Meta for Hatch (see `claude-kit/knowledge/meta-simulator.md`). It runs on the staging server next to Hatch, at `https://sim.62-83-135-66.sslip.io`.
+The simulator pretends to be Meta for Hatch (see `claude-kit/knowledge/meta-simulator.md`). It runs on the staging server next to Hatch, at `https://sim.hatchbot.chat`.
 
 - **Its own compose project** (`meta-simulator`), with its own copy of the code in `~/meta-simulator/app` and its own `.env`. Hatch deploys never restart it, so its in-memory subscriptions and chats survive them.
 - **No ports of its own.** Staging's Caddy serves `sim.<staging address>` and forwards to it over the `hatch-simulator` network, which staging's compose creates. Only Caddy joins that network from Hatch's side, so the simulator can't reach Hatch's database or RabbitMQ.
-- **Hatch still reaches it the way it reaches Meta:** the connector calls `https://sim.62-83-135-66.sslip.io`, and the simulator sends its webhooks to `https://62-83-135-66.sslip.io/webhooks/meta`. Both go out through public HTTPS addresses.
+- **Hatch still reaches it the way it reaches Meta:** the connector calls `https://sim.hatchbot.chat`, and the simulator sends its webhooks to `https://hatchbot.chat/webhooks/meta`. Both go out through public HTTPS addresses.
 
 Until 2026-12-10 it ran on a shared server of its own (`92.204.167.137`). Another user's service took that server's ports 80 and 443, so it moved here (decisions.md, 2026-12-10).
 
@@ -26,7 +26,7 @@ Deploy Hatch first (`node infra/deploy.mjs`): its compose creates the `hatch-sim
    ```
 
 3. The first run writes `~/meta-simulator/.env`: a generated `SIMULATOR_PASSWORD` and `SIMULATOR_APP_SECRET`, and `SIMULATOR_WEBHOOK_URL` (staging's `/webhooks/meta`). Later runs keep them.
-4. Open `https://sim.62-83-135-66.sslip.io` and sign in as `hatch` with `SIMULATOR_PASSWORD`.
+4. Open `https://sim.hatchbot.chat` and sign in as `hatch` with `SIMULATOR_PASSWORD`.
 
 A restart forgets which businesses subscribed Hatch and the phone's messages, because both are kept in memory. After an update, connect the number again in Hatch's Settings, or nothing from the simulator reaches Hatch. Like Meta, the simulator fails a reply to a customer who hasn't written in the last 24 hours (error 131047). After a restart, that's every customer until they write again.
 
@@ -35,7 +35,7 @@ A restart forgets which businesses subscribed Hatch and the phone's messages, be
 In `~/hatch/.env` on the staging server (keep Meta's real values in a comment, to switch back):
 
 ```
-META_GRAPH_URL=https://sim.62-83-135-66.sslip.io
+META_GRAPH_URL=https://sim.hatchbot.chat
 META_APP_SECRET=<SIMULATOR_APP_SECRET from ~/meta-simulator/.env, also shown on the simulator's page>
 ```
 

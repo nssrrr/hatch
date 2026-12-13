@@ -8,8 +8,8 @@ import { existsSync } from 'node:fs';
 
 const SERVER = 'claude@62.83.135.66';
 const SSH_KEY = 'claude-kit/ssh/keys/claude_ed25519.pem';
-const SITE = 'https://62-83-135-66.sslip.io';
-const SIGN_IN_SITE = 'https://auth.62-83-135-66.sslip.io';
+const SITE = 'https://hatchbot.chat';
+const SIGN_IN_SITE = 'https://auth.hatchbot.chat';
 const PARTS = ['gateway', 'platform', 'connector', 'engine', 'inbox'];
 const READY_TIMEOUT_MS = 5 * 60 * 1000;
 const CHECK_EVERY_MS = 5000;

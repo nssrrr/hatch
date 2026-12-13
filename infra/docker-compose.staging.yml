@@ -64,7 +64,7 @@ services:
       - "443:443"
       - "443:443/udp"
     environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:-62-83-135-66.sslip.io}
+      SITE_ADDRESS: ${SITE_ADDRESS:-hatchbot.chat}
     volumes:
       - ./staging/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
