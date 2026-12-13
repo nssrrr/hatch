@@ -3,6 +3,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal, WritableSignal } from '@angular/core';
 import { initialsOf } from '../auth/auth.models';
 import { Mascot } from '../shared/mascot/mascot';
+import { TeamCard } from '../team/team-card';
+import { WebhookSecretCard } from './webhook-secret-card';
 import { ProblemDetail } from '../shared/problem-detail';
 import { ConnectAccountRequest, WhatsAppAccount } from './whatsapp-account.models';
 import { WhatsAppAccountsService } from './whatsapp-accounts.service';
@@ -11,7 +13,7 @@ const META_ID = /^\d+$/;
 
 @Component({
   selector: 'hatch-settings-page',
-  imports: [DatePipe, Mascot],
+  imports: [DatePipe, Mascot, TeamCard, WebhookSecretCard],
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.scss',
 })

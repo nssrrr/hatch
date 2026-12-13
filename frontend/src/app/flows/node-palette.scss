@@ -9,21 +9,48 @@
 }
 
 .palette-title {
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 700;
 }
 
-.palette-hint,
-.soon {
+.palette-hint {
   color: var(--ink-soft);
   font-size: 0.85rem;
+}
+
+// Each group gets a heading and a line above it, so the kinds of step are easy to tell apart
+.group {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--ink-soft);
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.group-title::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--group);
 }
 
 .kinds {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin: 10px 0 0;
+  gap: 6px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -33,18 +60,19 @@
   align-items: flex-start;
   gap: 10px;
   width: 100%;
-  padding: 12px;
-  border: 2px solid var(--line);
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--group);
   border-radius: var(--radius-control);
   background: var(--surface);
   text-align: left;
   cursor: grab;
-  transition: border-color 120ms ease, transform 150ms ease;
+  transition: border-color 120ms ease, background-color 120ms ease;
 }
 
 .kind:hover {
-  border-color: var(--yolk);
-  transform: translateY(-2px);
+  border-color: var(--group);
+  background: var(--group-soft);
 }
 
 .kind:active {
@@ -55,16 +83,16 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--robin-soft);
-  color: var(--robin);
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-control);
+  background: var(--group-soft);
+  color: var(--group);
 }
 
 .kind-badge svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   fill: currentColor;
 }
 
@@ -75,15 +103,12 @@
 }
 
 .kind-label {
-  font-weight: 700;
+  font-weight: 600;
+  font-size: 0.92rem;
 }
 
 .kind-hint {
   color: var(--ink-soft);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   line-height: 1.35;
-}
-
-.soon {
-  margin-top: 14px;
 }

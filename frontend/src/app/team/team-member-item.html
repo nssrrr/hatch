@@ -1,0 +1,23 @@
+<span class="avatar" aria-hidden="true">{{ member().initials }}</span>
+<div class="person-text">
+  <p class="person-name">
+    <span class="member-name">{{ member().name }}</span>
+    @if (member().isYou) {
+      <span class="you">You</span>
+    }
+  </p>
+  <p class="person-meta">{{ member().email }}</p>
+</div>
+<span class="pill" [class.owner]="member().isOwner">{{ member().roleLabel }}</span>
+@if (canAct()) {
+  <button class="button quiet small" type="button" (click)="ask()">{{ actionLabel() }}</button>
+}
+@if (confirming()) {
+  <div class="confirm" role="group" [attr.aria-label]="actionLabel()">
+    <p class="confirm-question">{{ question() }}</p>
+    <div class="confirm-buttons">
+      <button class="button danger small" type="button" [disabled]="busy()" (click)="confirmed.emit()">{{ confirmLabel() }}</button>
+      <button class="button quiet small" type="button" [disabled]="busy()" (click)="cancel()">{{ cancelLabel() }}</button>
+    </div>
+  </div>
+}

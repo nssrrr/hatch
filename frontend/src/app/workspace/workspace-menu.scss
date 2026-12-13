@@ -35,7 +35,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
   background: var(--surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+  box-shadow: var(--shadow-lifted);
 }
 
 .workspace-menu[hidden] {
@@ -46,7 +46,7 @@
   width: 100%;
   padding: 8px 10px;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   background: none;
   text-align: left;
   cursor: pointer;

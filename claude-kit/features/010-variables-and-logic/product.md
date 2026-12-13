@@ -1,6 +1,6 @@
 # 010 Variables and logic
 
-> **Status:** in progress · Technical side: [technical.md](technical.md)
+> **Status:** done (2026-12-10) · Technical side: [technical.md](technical.md)
 
 ## The problem
 
@@ -71,7 +71,26 @@ Before any of that, the builder gets a tidy-up behind the scenes, so the new ste
 - Conditions with several rules in one step ("guests more than 8 and the day is Saturday"). Chain two Condition steps instead.
 - Sending answers to the business's own systems: milestone 5.
 - Reports on what customers answered.
+- A word that gets a customer out of a question ("STOP", "cancel"). While the bot waits, the next message is the answer, even if it's another bot's keyword; after a day it stops waiting.
+
+## As built
+
+Everything above shipped as planned, with two refinements:
+
+- **Parse's yes/no:** "not" doesn't count as a no. A "not" before a yes or no word means the answer isn't clear, so "not sure" goes along **not found** and the bot can ask again. The rules for each kind are listed in the step's settings.
+- **Parse's numbers:** "1,200" is 1200 and "2.5" is two and a half. What it finds is kept as a plain number, so a Condition can compare it.
 
 ## Demo
 
-Filled in when the feature is done.
+Two minutes, on staging, with the Meta simulator's pretend phone next to the builder. Table Bot (keyword `table`) is already built there; to build it live, start from step 1.
+
+1. **Flows → Hatch a new bot,** "Table Bot". Give the trigger the keyword `table`.
+2. **Ask question** "How many people is the table for?", kept as `guests`. Point out the hourglass mark: the bot waits here.
+3. **Parse:** read `guests`, look for a number, keep it as `guests`. Show the rules it lists and its two exits, found and not found.
+4. **Condition** on found: `guests` is more than 8. Yes → "For groups over 8, please call us." No → type "Great, a table for ", click `guests` in the variables panel, then type "! See you soon."
+5. **Not found** → "Sorry, I didn't catch a number." → a line back to the question. Show the variables panel: `guests`, set by the question and by Parse.
+6. **Publish.** The bird hatches.
+7. **On the pretend phone:** `table` → "we'll be 4 of us" → "Great, a table for 4! See you soon." Then `table` → "lots" → "Sorry, I didn't catch a number." and the question again → "12" → "For groups over 8, please call us."
+8. **Inbox:** the whole conversation, with the bot's messages marked with the bird.
+
+Optional: draw the sorry message's line straight back to Parse instead, and publish. Hatch refuses and rings the step: that loop never waits for the customer.

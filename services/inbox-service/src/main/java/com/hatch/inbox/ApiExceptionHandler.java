@@ -1,7 +1,9 @@
 package com.hatch.inbox;
 
 import com.hatch.inbox.conversation.ConversationNotFoundException;
+import com.hatch.inbox.conversation.InvalidPageException;
 import com.hatch.inbox.conversation.InvalidReplyException;
+import com.hatch.inbox.conversation.MessageNotFoundException;
 import com.hatch.inbox.conversation.ReplyWindowClosedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,6 +22,17 @@ class ApiExceptionHandler {
     ProblemDetail conversationNotFound(ConversationNotFoundException missing) {
         log.info(missing.getMessage());
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "This chat doesn't exist in this workspace.");
+    }
+
+    @ExceptionHandler(MessageNotFoundException.class)
+    ProblemDetail messageNotFound(MessageNotFoundException missing) {
+        log.info(missing.getMessage());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "This message isn't in this chat.");
+    }
+
+    @ExceptionHandler(InvalidPageException.class)
+    ProblemDetail invalidPage(InvalidPageException invalid) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, invalid.getMessage());
     }
 
     @ExceptionHandler(InvalidReplyException.class)

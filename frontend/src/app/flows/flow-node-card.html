@@ -12,7 +12,7 @@
   @for (port of ports(); track port) {
     <span class="port port-out" [style.--port-index]="$index" [attr.data-port]="port" title="Drag to the next step" (pointerdown)="startEdge($event, port)"></span>
   }
-  @for (port of labelledPorts(); track port) {
+  @for (port of labelledPorts(); track $index) {
     <span class="port-label" [style.--port-index]="$index" aria-hidden="true">{{ port }}</span>
   }
 </div>
@@ -26,14 +26,35 @@
     @case ('sendMessage') {
       <hatch-send-message-card-body [node]="shown" />
     }
+    @case ('sendTemplate') {
+      <hatch-send-template-card-body [node]="shown" />
+    }
     @case ('askQuestion') {
       <hatch-ask-question-card-body [node]="shown" />
+    }
+    @case ('buttons') {
+      <hatch-buttons-card-body [node]="shown" />
+    }
+    @case ('list') {
+      <hatch-list-card-body [node]="shown" />
     }
     @case ('condition') {
       <hatch-condition-card-body [node]="shown" />
     }
     @case ('setVariable') {
       <hatch-set-variable-card-body [node]="shown" />
+    }
+    @case ('parse') {
+      <hatch-parse-card-body [node]="shown" />
+    }
+    @case ('handOver') {
+      <hatch-hand-over-card-body [node]="shown" />
+    }
+    @case ('delay') {
+      <hatch-delay-card-body [node]="shown" />
+    }
+    @case ('webhook') {
+      <hatch-webhook-card-body [node]="shown" />
     }
   }
 </div>

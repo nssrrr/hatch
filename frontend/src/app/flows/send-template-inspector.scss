@@ -1,0 +1,22 @@
+@use 'inspector-fields';
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.field-warning {
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  background: var(--ember-soft);
+  font-size: 0.85rem;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  cursor: pointer;
+}

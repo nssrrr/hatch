@@ -5,7 +5,7 @@ import { replyTimeLeft } from './inbox-display';
 export const MAX_REPLY_LENGTH = 4096;
 
 // The reply box under an open chat. Enter sends, Shift+Enter starts a new line, like any messaging app. Once WhatsApp's
-// 24-hour window has closed, it says so instead: only templates may be sent then.
+// 24-hour window has closed, it says so instead: only templates may be sent then. Either way, a template can be picked.
 @Component({
   selector: 'hatch-composer',
   templateUrl: './composer.html',
@@ -15,6 +15,7 @@ export class Composer {
   readonly windowClosesAt = input.required<string | null>();
   readonly now = input.required<number>();
   readonly reply = output<string>();
+  readonly pickTemplate = output<void>();
 
   protected readonly maxLength = MAX_REPLY_LENGTH;
   protected readonly text = signal('');

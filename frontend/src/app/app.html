@@ -1,14 +1,19 @@
-<div class="shell">
+<div class="shell" [class.is-collapsed]="collapsed()">
   <nav class="rail" aria-label="Main">
-    <a class="brand" routerLink="/dashboard" aria-label="Hatch home">
-      <hatch-mascot class="brand-mark" />
-      <span class="brand-name">Hatch</span>
-    </a>
+    <div class="rail-head">
+      <a class="brand" routerLink="/dashboard" aria-label="Hatch home">
+        <hatch-mascot class="brand-mark" />
+        <span class="brand-name">Hatch</span>
+      </a>
+      <button class="icon-button sidebar-toggle" type="button" (click)="toggleSidebar()" [attr.aria-label]="sidebarToggleLabel()" [attr.title]="sidebarToggleLabel()" [attr.aria-expanded]="!collapsed()">
+        <hatch-icon [name]="sidebarToggleIcon()" />
+      </button>
+    </div>
 
     <ul class="nav">
       @for (item of navItems; track item.path) {
         <li>
-          <a class="nav-link" [routerLink]="item.path" routerLinkActive="is-active" ariaCurrentWhenActive="page">
+          <a class="nav-link" [routerLink]="item.path" routerLinkActive="is-active" ariaCurrentWhenActive="page" [attr.title]="collapsed() ? item.label : null">
             <hatch-icon [name]="item.icon" />
             <span class="nav-label">{{ item.label }}</span>
           </a>
@@ -19,7 +24,7 @@
     <div class="tools">
       @if (auth.user(); as user) {
         <div class="account">
-          <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+          <span class="avatar" aria-hidden="true" [attr.title]="collapsed() ? user.name : null">{{ initials() }}</span>
           <div class="account-text">
             <span class="account-name">{{ user.name }}</span>
             <hatch-workspace-menu [workspaces]="user.workspaces" />
@@ -30,7 +35,7 @@
         </div>
       }
       <div class="controls">
-        <a class="nav-link" routerLink="/status" routerLinkActive="is-active" ariaCurrentWhenActive="page">
+        <a class="nav-link" routerLink="/status" routerLinkActive="is-active" ariaCurrentWhenActive="page" [attr.title]="collapsed() ? 'Status' : null">
           <hatch-icon name="status" />
           <span class="nav-label">Status</span>
         </a>

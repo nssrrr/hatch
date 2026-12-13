@@ -1,28 +1,26 @@
 import { Routes } from '@angular/router';
 import { signedInGuard } from './auth/signed-in.guard';
-import { ComingSoonPage } from './coming-soon/coming-soon-page';
-import { FlowBuilderPage } from './flows/flow-builder-page';
-import { FlowsPage } from './flows/flows-page';
-import { InboxPage } from './inbox/inbox-page';
-import { SettingsPage } from './settings/settings-page';
-import { StatusPage } from './status/status-page';
-import { TemplatesPage } from './templates/templates-page';
 
 // The status page is public, so it works while signed out or when login is down.
 // Every section lives under one guarded parent, so a new section is protected by default.
+// Each page is its own chunk, loaded the first time it's opened, so the first download stays small. A new section
+// should load the same way.
+// A route with `collapseSidebar` opens with the rail folded to icons, to give its page the room.
+// `join` is where invite links land (/join#<token>); it's guarded too, so a signed-out visitor signs in and comes back.
 export const routes: Routes = [
-  { path: 'status', title: 'Status | Hatch', component: StatusPage },
+  { path: 'status', title: 'Status | Hatch', loadComponent: () => import('./status/status-page').then((m) => m.StatusPage) },
   {
     path: '',
     canActivate: [signedInGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
-      { path: 'dashboard', title: 'Dashboard | Hatch', component: ComingSoonPage, data: { pageTitle: 'Dashboard', heading: 'Your nest is quiet', body: 'When your bots start chatting, their activity, streaks and badges show up here.' } },
-      { path: 'flows', title: 'Flows | Hatch', component: FlowsPage },
-      { path: 'flows/:id', title: 'Flow builder | Hatch', component: FlowBuilderPage },
-      { path: 'inbox', title: 'Inbox | Hatch', component: InboxPage },
-      { path: 'templates', title: 'Templates | Hatch', component: TemplatesPage },
-      { path: 'settings', title: 'Settings | Hatch', component: SettingsPage },
+      { path: 'dashboard', title: 'Dashboard | Hatch', loadComponent: () => import('./dashboard/dashboard-page').then((m) => m.DashboardPage) },
+      { path: 'flows', title: 'Flows | Hatch', loadComponent: () => import('./flows/flows-page').then((m) => m.FlowsPage) },
+      { path: 'flows/:id', title: 'Flow builder | Hatch', data: { collapseSidebar: true }, loadComponent: () => import('./flows/flow-builder-page').then((m) => m.FlowBuilderPage) },
+      { path: 'inbox', title: 'Inbox | Hatch', loadComponent: () => import('./inbox/inbox-page').then((m) => m.InboxPage) },
+      { path: 'templates', title: 'Templates | Hatch', loadComponent: () => import('./templates/templates-page').then((m) => m.TemplatesPage) },
+      { path: 'settings', title: 'Settings | Hatch', loadComponent: () => import('./settings/settings-page').then((m) => m.SettingsPage) },
+      { path: 'join', title: 'Join a workspace | Hatch', loadComponent: () => import('./team/join-page').then((m) => m.JoinPage) },
     ],
   },
   { path: '**', redirectTo: 'dashboard' },

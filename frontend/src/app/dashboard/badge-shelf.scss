@@ -1,0 +1,60 @@
+@use 'panel';
+
+.badges {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+}
+
+.badge {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+.glyph {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+  font-size: 1.05rem;
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+.badge-title {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.badge-detail {
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+
+.earned {
+  border-color: var(--yolk);
+  background: var(--yolk-soft);
+}
+
+.earned .glyph {
+  background: var(--surface);
+  filter: none;
+  opacity: 1;
+}
+
+.earned .badge-title {
+  color: var(--ink);
+}

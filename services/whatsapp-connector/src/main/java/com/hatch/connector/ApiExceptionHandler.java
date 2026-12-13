@@ -2,7 +2,6 @@ package com.hatch.connector;
 
 import com.hatch.connector.account.NumberAlreadyConnectedException;
 import com.hatch.connector.meta.MetaRejectedException;
-import com.hatch.connector.template.TemplateSyncRefusedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -27,12 +26,6 @@ class ApiExceptionHandler {
     ProblemDetail numberAlreadyConnected(NumberAlreadyConnectedException taken) {
         log.info(taken.getMessage());
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "This number is already connected to another Hatch workspace.");
-    }
-
-    @ExceptionHandler(TemplateSyncRefusedException.class)
-    ProblemDetail templateSyncRefused(TemplateSyncRefusedException refused) {
-        log.info(refused.getMessage());
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Meta wouldn't share your templates: " + refused.getCause().getMessage() + " If your access token has expired, connect your number again in Settings with a new one.");
     }
 
     // Meta answered with a 5xx, or didn't answer at all

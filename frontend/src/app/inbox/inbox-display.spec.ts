@@ -1,4 +1,4 @@
-import { avatarText, contactLabel, previewOf, replyTimeLeft, senderLabel, timeAgo } from './inbox-display';
+import { avatarText, contactLabel, teamBannerOf, previewOf, replyTimeLeft, senderLabel, timeAgo } from './inbox-display';
 import { Conversation, InboxMessage } from './inbox.models';
 
 const SENT_AT = '2026-12-06T10:00:00Z';
@@ -8,8 +8,9 @@ const HOUR = 60 * MINUTE;
 const WINDOW_CLOSES_AT = '2026-12-07T10:00:00Z';
 const WINDOW_CLOSES = Date.parse(WINDOW_CLOSES_AT);
 
-const TEXT: InboxMessage = { id: 'm1', direction: 'INCOMING', type: 'text', text: 'Hi!', sentAt: SENT_AT, status: null, failureReason: null, sender: null, sentByName: null };
-const NAMELESS: Conversation = { id: 'c1', contactWaId: '15550002222', contactName: null, phoneNumberId: '109876543210001', replyWindowClosesAt: WINDOW_CLOSES_AT, lastMessage: TEXT };
+const TEXT: InboxMessage = { id: 'm1', direction: 'INCOMING', type: 'text', text: 'Hi!', sentAt: SENT_AT, status: null, failureReason: null, sender: null, sentByName: null, templateName: null, templateLanguage: null, choices: null };
+const NAMELESS: Conversation = { id: 'c1', contactWaId: '15550002222', contactName: null, phoneNumberId: '109876543210001', replyWindowClosesAt: WINDOW_CLOSES_AT, lastMessage: TEXT, handledBy: 'BOT', handedOverBy: null, handoverNote: null, handedOverAt: null, takenOverBy: null, takenOverAt: null };
+const HANDED_OVER: Conversation = { ...NAMELESS, contactName: 'Sam', handledBy: 'TEAM', handedOverBy: 'Help Bot', handoverNote: ' Wants a person ', handedOverAt: SENT_AT };
 
 describe('replyTimeLeft', () => {
   it('counts whole hours, rounded down', () => {
@@ -34,6 +35,24 @@ describe('replyTimeLeft', () => {
 
   it('gives nothing when the customer never wrote', () => {
     expect(replyTimeLeft(null, SENT)).toBeNull();
+  });
+});
+
+describe('teamBannerOf', () => {
+  it('has nothing while bots have the chat', () => {
+    expect(teamBannerOf(NAMELESS, SENT)).toBeNull();
+  });
+
+  it('names the bot, the customer and when, with the note trimmed', () => {
+    expect(teamBannerOf(HANDED_OVER, SENT + 5 * MINUTE)).toEqual({ title: 'Help Bot handed Sam to your team · 5 min ago', note: 'Wants a person' });
+  });
+
+  it('names the agent who took the chat, and when', () => {
+    expect(teamBannerOf({ ...NAMELESS, handledBy: 'TEAM', takenOverBy: 'Ahmad', takenOverAt: SENT_AT }, SENT + 2 * HOUR)).toEqual({ title: 'Ahmad took over this chat · 2 h ago', note: null });
+  });
+
+  it('says the team has the chat when no bot handed it over', () => {
+    expect(teamBannerOf({ ...HANDED_OVER, handedOverBy: null, handoverNote: null }, SENT)).toEqual({ title: 'Your team has this chat', note: null });
   });
 });
 
@@ -71,7 +90,7 @@ describe('senderLabel', () => {
   });
 
   it('names the agent who sent a reply', () => {
-    expect(senderLabel({ ...TEXT, direction: 'OUTGOING', status: 'SENT', sender: 'AGENT', sentByName: 'Ahmad' })).toBe('Ahmad');
+    expect(senderLabel({ ...TEXT, direction: 'OUTGOING', status: 'SENT', sender: 'AGENT', sentByName: 'Ahmad', templateName: null, templateLanguage: null, choices: null })).toBe('Ahmad');
   });
 
   it('has nothing for the customer\'s own message', () => {

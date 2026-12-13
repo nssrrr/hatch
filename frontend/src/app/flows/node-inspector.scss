@@ -25,7 +25,7 @@
 .problems-label {
   font-family: var(--font-body);
   font-size: 0.9rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .problems-list {
@@ -40,11 +40,4 @@
 
 .delete-button {
   align-self: flex-start;
-  padding: 8px 14px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--ember-soft);
-  color: var(--ember);
-  font-weight: 700;
-  cursor: pointer;
 }

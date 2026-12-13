@@ -65,7 +65,37 @@ public record WebhookPayload(String object, List<Entry> entry) {
     public record Profile(String name) {
     }
 
-    public record Message(String from, String id, String timestamp, String type, Text text) {
+    // A text message has text; a tapped quick reply has button and a tapped reply button interactive, each with context
+    // naming the message it answers
+    public record Message(Context context, String from, String id, String timestamp, String type, Text text, Button button, Interactive interactive) {
+
+        public static Message text(String from, String id, String timestamp, String body) {
+            return new Message(null, from, id, timestamp, "text", new Text(body), null, null);
+        }
+
+        public static Message button(String from, String id, String timestamp, String text, Context context) {
+            return new Message(context, from, id, timestamp, "button", null, new Button(text, text), null);
+        }
+
+        // replyType is button_reply or list_reply
+        public static Message interactiveReply(String from, String id, String timestamp, String replyType, Reply reply, Context context) {
+            Interactive interactive = "list_reply".equals(replyType) ? new Interactive(replyType, null, reply) : new Interactive(replyType, reply, null);
+            return new Message(context, from, id, timestamp, "interactive", null, null, interactive);
+        }
+    }
+
+    // type says which reply is there: buttonReply or listReply
+    public record Interactive(String type, Reply buttonReply, Reply listReply) {
+    }
+
+    public record Reply(String id, String title) {
+    }
+
+    public record Button(String text, String payload) {
+    }
+
+    // from is the business's number, digits only; id is the wamid of the business's message
+    public record Context(String from, String id) {
     }
 
     public record Text(String body) {

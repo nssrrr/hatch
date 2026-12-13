@@ -31,9 +31,13 @@ ensure_secret RABBITMQ_PASSWORD
 ensure_secret KEYCLOAK_DB_PASSWORD
 ensure_secret KEYCLOAK_ADMIN_PASSWORD
 ensure_secret GATEWAY_CLIENT_SECRET
+# The password for Mailpit's inbox page at mail.<address> (user hatch)
+ensure_secret MAILPIT_PASSWORD
 ensure_secret META_VERIFY_TOKEN
 # AES-256 key for WhatsApp access tokens. Losing it makes stored tokens unreadable: back up .env before rebuilding the server.
 ensure_secret HATCH_ENCRYPTION_KEY 32
+# The engine's own AES-256 key, for the workspaces' webhook signing secrets. The same warning: back up .env.
+ensure_secret ENGINE_ENCRYPTION_KEY 32
 ensure_setting HATCH_APP_URL "https://$SITE_ADDRESS"
 ensure_setting KEYCLOAK_URL "https://auth.$SITE_ADDRESS"
 # Meta's app secret can't be generated: it comes from the Meta app dashboard, and I add it myself
@@ -45,5 +49,14 @@ echo "==> Building images and starting containers"
 # ~/hatch/app is replaced on every deploy, but a running container keeps the Caddyfile it started with (the bind mount
 # holds on to the deleted file). Compose only recreates Caddy when its image changes, so recreate it every time.
 "${COMPOSE[@]}" up -d --no-deps --force-recreate caddy
+# Keycloak keeps gzipped copies of theme files inside its container, and a restart doesn't clear them, so a changed Hatch
+# sign-in theme would still be served old. Recreate Keycloak, but only when the theme's files changed: it takes ~30 s.
+THEME_HASH_FILE="$HOME/hatch/.keycloak-theme-hash"
+theme_hash=$(find keycloak/themes -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+if [ "$theme_hash" != "$(cat "$THEME_HASH_FILE" 2>/dev/null)" ]; then
+    echo "==> The sign-in theme changed: recreating Keycloak"
+    "${COMPOSE[@]}" up -d --no-deps --force-recreate --wait keycloak
+    echo "$theme_hash" > "$THEME_HASH_FILE"
+fi
 docker image prune -f > /dev/null
 "${COMPOSE[@]}" ps --format "{{.Service}}: {{.Status}}"

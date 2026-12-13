@@ -1,0 +1,271 @@
+/* Hatch's look on Keycloak's sign-in pages. The tokens copy frontend/src/styles.scss: change both together. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap');
+
+:root {
+  --mist: #eef1f8;
+  --surface: #ffffff;
+  --surface-sunken: #e3e8f3;
+  --ink: #1d1733;
+  --ink-soft: #5b5574;
+  --line: #d5dbe8;
+  --yolk: #ffbf2e;
+  --on-yolk: #2a1d00;
+  --ember: #c9364b;
+  --ember-soft: #fbdde1;
+  --focus: #6c56f0;
+  --radius-panel: 8px;
+  --radius-control: 6px;
+  --shadow-raised: 0 1px 2px rgb(29 23 51 / 0.06), 0 1px 3px rgb(29 23 51 / 0.08);
+}
+
+/* Keycloak adds pf-v5-theme-dark to <html> when the OS is dark, as the app follows the OS until the user picks */
+html.pf-v5-theme-dark {
+  --mist: #15112a;
+  --surface: #1f1938;
+  --surface-sunken: #2a2347;
+  --ink: #f1eefc;
+  --ink-soft: #a9a2c6;
+  --line: #352d57;
+  --ember: #ff7b8c;
+  --ember-soft: #4a1f33;
+  --focus: #a596ff;
+}
+
+/* PatternFly's own colours and font, pointed at ours, so the parts not styled below match too */
+:root,
+html.pf-v5-theme-dark {
+  --pf-v5-global--FontFamily--text: 'Inter', system-ui, sans-serif;
+  --pf-v5-global--FontFamily--heading: 'Inter', system-ui, sans-serif;
+  --pf-v5-global--BackgroundColor--100: var(--surface);
+  --pf-v5-global--BackgroundColor--200: var(--mist);
+  --pf-v5-global--Color--100: var(--ink);
+  --pf-v5-global--Color--200: var(--ink-soft);
+  --pf-v5-global--BorderColor--100: var(--line);
+  --pf-v5-global--link--Color: var(--ink);
+  --pf-v5-global--link--Color--hover: var(--ink);
+  --pf-v5-global--primary-color--100: var(--focus);
+}
+
+.login-pf body {
+  background: var(--mist);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* One column, centred on the page both ways, with 24px between the bird and the card */
+.pf-v5-c-login {
+  min-height: 100vh;
+  align-items: center;
+}
+
+/* At most 26rem wide at every size: PatternFly widens its column at some breakpoints */
+.pf-v5-c-login__container {
+  width: 100%;
+  max-width: 26rem;
+  margin-inline: auto;
+  grid-template-columns: 100%;
+  row-gap: 0;
+  padding: 32px 0;
+}
+
+/* A margin, not the grid's row gap: PatternFly changes the gap at smaller widths */
+.pf-v5-c-login__header {
+  margin: 0 0 24px;
+  padding: 0;
+}
+
+/* The bird and the name, as in the app's rail */
+#kc-header-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--ink) !important;
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+#kc-header-wrapper::before {
+  content: '';
+  width: 36px;
+  height: 36px;
+  background: url('../img/bird.svg') no-repeat center / contain;
+}
+
+/* The card: 1px border, small radius, light shadow */
+.pf-v5-c-login__main {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+
+/* Inside the card: 40px at the sides, 32px above the title, 24px between the title and the form */
+.pf-v5-c-login__main-header {
+  border-top: none;
+  padding: 32px 40px 0;
+}
+
+.pf-v5-c-login__main-body {
+  padding: 24px 40px 32px;
+}
+
+.pf-v5-c-login__main > .pf-v5-c-login__main-footer:empty {
+  display: none;
+}
+
+#kc-form-login,
+#kc-register-form {
+  gap: 20px;
+}
+
+.pf-v5-c-form__group-label {
+  padding-bottom: 6px;
+}
+
+#kc-page-title {
+  color: var(--ink);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.pf-v5-c-form__label-text {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Text boxes: PatternFly draws their borders with pseudo-elements; we draw one plain border instead */
+/* Every box and the main button are 40px tall, as in the app */
+.pf-v5-c-form-control {
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after,
+.pf-v5-c-button.pf-m-control::before,
+.pf-v5-c-button.pf-m-control::after {
+  display: none;
+}
+
+.pf-v5-c-form-control:focus-within {
+  border-color: var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.pf-v5-c-form-control:has([aria-invalid='true']) {
+  border-color: var(--ember);
+}
+
+/* The box draws the focus ring, so the input inside it doesn't draw a second one */
+.pf-v5-c-form-control > input {
+  color: var(--ink);
+  outline: none;
+}
+
+/* The password box and its show button read as one control, with one focus ring around both */
+.pf-v5-c-input-group:has(.pf-v5-c-form-control:focus-within) {
+  border-radius: var(--radius-control);
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.pf-v5-c-input-group .pf-v5-c-form-control:focus-within {
+  border-color: var(--line);
+  outline: none;
+}
+
+.pf-v5-c-input-group__item.pf-m-fill .pf-v5-c-form-control {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.pf-v5-c-button.pf-m-control {
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-left: none;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background: var(--surface);
+  color: var(--ink-soft);
+}
+
+.pf-v5-c-check__input {
+  accent-color: var(--yolk);
+}
+
+.pf-v5-c-check__label {
+  font-size: 0.875rem;
+}
+
+/* Yolk is the brand and actions: the main button is yolk in both themes */
+.pf-v5-c-button.pf-m-primary {
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--yolk);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--yolk);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--yolk);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--yolk);
+  --pf-v5-c-button--m-primary--Color: var(--on-yolk);
+  --pf-v5-c-button--m-primary--hover--Color: var(--on-yolk);
+  --pf-v5-c-button--m-primary--focus--Color: var(--on-yolk);
+  --pf-v5-c-button--m-primary--active--Color: var(--on-yolk);
+  --pf-v5-c-button--BorderRadius: var(--radius-control);
+  min-height: 40px;
+  font-weight: 600;
+}
+
+.pf-v5-c-form__helper-text {
+  margin-top: 8px;
+}
+
+.pf-v5-c-button.pf-m-primary:hover {
+  filter: brightness(0.95);
+}
+
+.pf-v5-c-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.pf-v5-c-login__main a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* "New to Hatch? Create an account" under a line, like a panel's footer in the app */
+.pf-v5-c-login__main-footer-band {
+  margin-top: 24px;
+  padding: 20px 0 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.pf-v5-c-alert {
+  border-radius: var(--radius-control);
+}
+
+/* Phones: the card keeps 16px from the screen's edges, and less padding inside */
+@media (max-width: 575px) {
+  .pf-v5-c-login__container {
+    max-width: none;
+    padding-inline: 16px;
+  }
+
+  .pf-v5-c-login__main-header {
+    padding: 24px 24px 0;
+  }
+
+  .pf-v5-c-login__main-body {
+    padding: 20px 24px 24px;
+  }
+}

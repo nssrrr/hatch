@@ -1,5 +1,6 @@
 package com.hatch.inbox.messaging;
 
+import com.hatch.events.ConversationHandedOver;
 import com.hatch.events.MessageReceived;
 import com.hatch.events.MessageSend;
 import com.hatch.events.MessageSent;
@@ -27,6 +28,8 @@ public class MessagingConfig {
     public static final String MESSAGE_STATUS_DEAD_LETTERS = MESSAGE_STATUS_QUEUE + ".dlq";
     public static final String MESSAGE_SEND_QUEUE = "inbox-service.message.send";
     public static final String MESSAGE_SEND_DEAD_LETTERS = MESSAGE_SEND_QUEUE + ".dlq";
+    public static final String CONVERSATION_HANDED_OVER_QUEUE = "inbox-service.conversation.handed_over";
+    public static final String CONVERSATION_HANDED_OVER_DEAD_LETTERS = CONVERSATION_HANDED_OVER_QUEUE + ".dlq";
 
     // Every service declares the shared exchange. Declaring is idempotent, so it doesn't matter which service starts first.
     @Bean
@@ -95,6 +98,21 @@ public class MessagingConfig {
     @Bean
     Binding messageSendBinding() {
         return BindingBuilder.bind(messageSendQueue()).to(eventsExchange()).with(MessageSend.ROUTING_KEY);
+    }
+
+    @Bean
+    Queue conversationHandedOverQueue() {
+        return QueueBuilder.durable(CONVERSATION_HANDED_OVER_QUEUE).deadLetterExchange("").deadLetterRoutingKey(CONVERSATION_HANDED_OVER_DEAD_LETTERS).build();
+    }
+
+    @Bean
+    Queue conversationHandedOverDeadLetters() {
+        return QueueBuilder.durable(CONVERSATION_HANDED_OVER_DEAD_LETTERS).build();
+    }
+
+    @Bean
+    Binding conversationHandedOverBinding() {
+        return BindingBuilder.bind(conversationHandedOverQueue()).to(eventsExchange()).with(ConversationHandedOver.ROUTING_KEY);
     }
 
     // Events travel as JSON, so any service can read them without sharing Java serialisation

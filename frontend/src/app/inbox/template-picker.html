@@ -1,0 +1,44 @@
+<header class="picker-head">
+  @if (picked()) {
+    <button class="picker-back" type="button" (click)="back()" aria-label="Back to the templates">‹</button>
+  }
+  <h3 class="picker-title">Send a template</h3>
+  <button class="picker-close" type="button" (click)="close.emit()" aria-label="Close the templates">×</button>
+</header>
+
+@if (noChoices()) {
+  <p class="picker-empty">This number’s business account has no approved templates yet. Create one in WhatsApp Manager, then sync it on the Templates page.</p>
+}
+
+@if (!picked()) {
+  <ul class="choices" aria-label="Approved templates">
+    @for (choice of choices(); track choice.template.id) {
+      <li>
+        <button class="choice" type="button" [disabled]="choice.needsFile" (click)="pick(choice.template)">
+          <span class="choice-name">{{ choice.template.name }}</span>
+          <span class="choice-language">{{ choice.template.language }}</span>
+          <span class="choice-body">{{ choice.summary }}</span>
+        </button>
+      </li>
+    }
+  </ul>
+}
+
+@if (picked(); as template) {
+  <form class="fill" (submit)="submitted($event)">
+    <hatch-template-preview class="fill-preview" [template]="template" [headerValues]="headerValues()" [bodyValues]="bodyValues()" />
+    @for (field of headerFields(); track $index) {
+      <label class="field">
+        <span class="field-label">{{ field.label }}</span>
+        <input class="field-input" [value]="field.value" [placeholder]="field.placeholder" (input)="typedHeader($index, $event)" />
+      </label>
+    }
+    @for (field of bodyFields(); track $index) {
+      <label class="field">
+        <span class="field-label">{{ field.label }}</span>
+        <input class="field-input" [value]="field.value" [placeholder]="field.placeholder" (input)="typedBody($index, $event)" />
+      </label>
+    }
+    <button class="button primary fill-send" type="submit" [disabled]="!canSend()">Send template</button>
+  </form>
+}

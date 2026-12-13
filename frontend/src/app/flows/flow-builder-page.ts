@@ -6,13 +6,14 @@ import { ProblemDetail } from '../shared/problem-detail';
 import { BuilderAlerts } from './builder-alerts';
 import { DraftAutosave, SaveState } from './draft-autosave';
 import { FlowCanvas, NewEdge, NodeDrop, NodeMove } from './flow-canvas';
-import { addNode, connect, findNode, keptValues, moveNode, newNode, PaletteType, removeEdge, removeNode, replaceNode } from './flow-graph';
+import { addNode, connect, findNode, moveNode, newNode, PaletteType, removeEdge, removeNode, replaceNode, withDefaults } from './flow-graph';
 import { NO_PROBLEMS, problemsByNode, withoutProblemsOf } from './flow-problems';
 import { FlowDefinition, FlowNode, FlowProblem, PublishRefusal } from './flow.models';
 import { FlowsService } from './flows.service';
 import { InspectorPanel } from './inspector-panel';
 import { NodePalette } from './node-palette';
 import { TextInsertion } from './text-insertion';
+import { variablesOf } from './flow-variables';
 import { VariablesPanel } from './variables-panel';
 import { PublishCelebration } from './publish-celebration';
 
@@ -43,7 +44,7 @@ export class FlowBuilderPage {
   private readonly loaded = computed(() => (this.flow.hasValue() ? this.flow.value() : undefined));
 
   protected readonly name = linkedSignal(() => this.loaded()?.name ?? '');
-  protected readonly definition = linkedSignal<FlowDefinition | null>(() => this.loaded()?.definition ?? null);
+  protected readonly definition = linkedSignal<FlowDefinition | null>(() => withDefaults(this.loaded()?.definition ?? null));
   protected readonly selectedId = signal<string | null>(null);
   private readonly autosave = new DraftAutosave((draft) => this.flowsService.save(this.id(), draft));
   protected readonly saveState = this.autosave.state;
@@ -67,8 +68,8 @@ export class FlowBuilderPage {
   protected readonly opening = computed(() => this.flow.isLoading() && !this.definition());
   protected readonly loadFailed = computed(() => this.flow.error() !== undefined);
   protected readonly selectedNode = computed(() => this.nodeById(this.selectedId()));
-  protected readonly keptValues = computed(() => keptValues(this.definition() ?? { nodes: [], edges: [] }));
-  protected readonly variables = computed(() => this.keptValues().map((value) => value.name));
+  protected readonly variables = computed(() => variablesOf(this.definition() ?? { nodes: [], edges: [] }));
+  protected readonly variableNames = computed(() => this.variables().map((variable) => variable.name));
   protected readonly isEdgeSelected = computed(() => this.edgeSelected());
 
   constructor() {

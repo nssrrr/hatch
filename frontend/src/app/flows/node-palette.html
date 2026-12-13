@@ -1,22 +1,25 @@
 <h2 class="palette-title">Steps</h2>
 <p class="palette-hint">Drag one onto the canvas, or click to add it.</p>
 
-<ul class="kinds">
-  @for (kind of kinds; track kind.type) {
-    <li>
-      <button class="kind" type="button" draggable="true" [attr.data-type]="kind.type" (dragstart)="startDrag($event, kind.type)" (click)="added.emit(kind.type)">
-        <span class="kind-badge" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path [attr.d]="kind.icon" /></svg>
-        </span>
-        <span class="kind-text">
-          <span class="kind-label">{{ kind.label }}</span>
-          <span class="kind-hint">{{ kind.hint }}</span>
-        </span>
-      </button>
-    </li>
-  }
-</ul>
-
-<p class="soon">Parse, buttons and templates are hatching next.</p>
+@for (group of groups; track group.group) {
+  <section class="group" [attr.data-group]="group.group" [attr.aria-labelledby]="'palette-' + group.group">
+    <h3 class="group-title" [id]="'palette-' + group.group">{{ group.label }}</h3>
+    <ul class="kinds">
+      @for (kind of group.kinds; track kind.type) {
+        <li>
+          <button class="kind" type="button" draggable="true" [attr.data-type]="kind.type" (dragstart)="startDrag($event, kind.type)" (click)="added.emit(kind.type)">
+            <span class="kind-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path [attr.d]="kind.icon" /></svg>
+            </span>
+            <span class="kind-text">
+              <span class="kind-label">{{ kind.label }}</span>
+              <span class="kind-hint">{{ kind.hint }}</span>
+            </span>
+          </button>
+        </li>
+      }
+    </ul>
+  </section>
+}
 
 <ng-content />

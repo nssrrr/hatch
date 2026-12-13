@@ -1,0 +1,53 @@
+<h1 class="page-title">Dashboard</h1>
+<p class="page-hint">What’s been happening in your workspace lately.</p>
+
+@if (loadFailed()) {
+  <p class="error" role="alert">Couldn’t load your activity. Try refreshing the page.</p>
+}
+
+<div class="board">
+  <div class="main">
+    @if (isQuiet()) {
+      <section class="empty" aria-labelledby="empty-heading">
+        <hatch-mascot class="empty-art" pose="egg" />
+        <h2 id="empty-heading" class="empty-heading">Your nest is quiet</h2>
+        <p class="empty-body">When your team publishes bots and customers start chatting, it shows up here. Start by connecting your WhatsApp Business number, then hatch your first bot.</p>
+        <div class="empty-actions">
+          <a class="button primary" routerLink="/settings">Connect a number</a>
+          <a class="button secondary" routerLink="/flows">Hatch a new bot</a>
+        </div>
+      </section>
+    }
+
+    @if (hasTiles()) {
+      <dl class="numbers" aria-label="This week at a glance">
+        @for (tile of tiles(); track tile.label) {
+          <div class="number">
+            <dt class="number-label">{{ tile.label }}</dt>
+            <dd class="number-value">{{ tile.value }}</dd>
+          </div>
+        }
+      </dl>
+    }
+
+    @if (hasItems()) {
+      <section class="feed-panel" aria-labelledby="feed-heading">
+        <h2 id="feed-heading" class="panel-title">Activity</h2>
+        <ul class="feed">
+          @for (item of items(); track item.id) {
+            <li hatch-activity-item [item]="item" [now]="now()"></li>
+          }
+        </ul>
+      </section>
+    }
+  </div>
+
+  <aside class="rail" aria-label="Your progress">
+    @if (checklist(); as steps) {
+      <hatch-checklist-panel [steps]="steps" />
+    }
+    @if (progress(); as current) {
+      <hatch-badge-shelf [progress]="current" />
+    }
+  </aside>
+</div>

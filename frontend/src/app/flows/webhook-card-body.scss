@@ -1,0 +1,45 @@
+:host {
+  display: block;
+}
+
+.calls,
+.empty {
+  font-size: 0.9rem;
+}
+
+// A long host is cut short, so the card keeps its size
+.host {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--yolk-soft);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.keeps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.kept {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--robin-soft);
+  color: var(--robin);
+  font-weight: 700;
+}

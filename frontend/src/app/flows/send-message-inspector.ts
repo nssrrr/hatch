@@ -2,7 +2,6 @@ import { Component, input, output } from '@angular/core';
 import { MessageTextField } from './message-text-field';
 import { SendMessageNode } from './flow.models';
 
-// Edits a Send message node: its text
 @Component({
   selector: 'hatch-send-message-inspector',
   imports: [MessageTextField],

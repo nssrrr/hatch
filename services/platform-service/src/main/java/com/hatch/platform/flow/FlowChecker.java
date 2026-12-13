@@ -1,15 +1,25 @@
 package com.hatch.platform.flow;
 
 import com.hatch.events.flow.AskQuestionNode;
+import com.hatch.events.flow.ButtonsNode;
+import com.hatch.events.flow.Choice;
 import com.hatch.events.flow.ConditionNode;
 import com.hatch.events.flow.ConditionNode.Operator;
 import com.hatch.events.flow.FlowDefinition;
 import com.hatch.events.flow.FlowEdge;
 import com.hatch.events.flow.FlowNode;
+import com.hatch.events.flow.DelayNode;
+import com.hatch.events.flow.HandOverNode;
+import com.hatch.events.flow.ListNode;
 import com.hatch.events.flow.Keyword;
+import com.hatch.events.flow.ParseNode;
 import com.hatch.events.flow.SendMessageNode;
+import com.hatch.events.flow.SendTemplateNode;
 import com.hatch.events.flow.SetVariableNode;
 import com.hatch.events.flow.TriggerNode;
+import com.hatch.events.flow.WebhookNode;
+import java.net.URI;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -39,19 +49,51 @@ class FlowChecker {
     private static final String NEXT = "next";
     private static final String YES = "yes";
     private static final String NO = "no";
+    private static final String FOUND = "found";
+    private static final String NOT_FOUND = "notFound";
 
     // An answer's name, as {{vars.<name>}} uses it
     private static final Pattern VARIABLE_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_]{0,39}");
     private static final Pattern VARIABLE_IN_TEXT = Pattern.compile("\\{\\{vars\\.([^}]*)}}");
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{([^}]*)}}");
+    private static final Set<String> CONTACT_FIELDS = Set.of("contact.name", "contact.phone");
     // What a Condition compares a number with: the engine reads the same shape out of the customer's answer
     private static final Pattern NUMBER = Pattern.compile("-?\\d+(\\.\\d+)?");
+
+    // Meta's limits for reply buttons and lists
+    static final int MAX_CHOICES_TEXT_LENGTH = 1024;
+    static final int MAX_BUTTONS = 3;
+    static final int MAX_BUTTON_TITLE_LENGTH = 20;
+    static final int MAX_LIST_CHOICES = 10;
+    static final int MAX_LIST_TITLE_LENGTH = 24;
+    static final int MAX_LIST_BUTTON_LABEL_LENGTH = 20;
+    static final int MAX_DESCRIPTION_LENGTH = 72;
+
+    // A note the inbox shows in the chat's banner, so a sentence or two
+    static final int MAX_NOTE_LENGTH = 500;
+
+    // Long enough for a reminder, short enough that a run never outlives the customer's 24-hour window by more than a day
+    static final Duration MIN_DELAY = Duration.ofMinutes(1);
+    static final Duration MAX_DELAY = Duration.ofHours(24);
+
+    // Browsers and servers handle at least this much; a longer address is almost certainly pasted wrong
+    static final int MAX_URL_LENGTH = 2000;
+
+    // A handful of values per answer; more is a sign the answer should be shaped on the business's side
+    static final int MAX_SAVES = 10;
+    // Names and list positions between dots, like order.items.0.name. No spaces: a key with one can't be reached.
+    private static final Pattern ANSWER_PATH = Pattern.compile("[^.\\s]{1,100}(\\.[^.\\s]{1,100}){0,19}");
+
+    // A choice's ID names its output, so it can't be other's. The builder makes them; only a broken flow has others.
+    private static final Pattern CHOICE_ID = Pattern.compile("[A-Za-z0-9_-]{1,40}");
+    // A template's variables, {{1}}, {{2}}…, counted like the connector counts them before sending
+    private static final Pattern TEMPLATE_VARIABLE = Pattern.compile("\\{\\{(\\d+)}}");
 
     private final FlowDefinition definition;
     private final Map<String, String> keywordsInUse;
     private final Map<String, FlowNode> nodesById = new LinkedHashMap<>();
     private final Map<String, List<String>> nextNodes = new HashMap<>();
     private final Set<String> usedOutputs = new HashSet<>();
-    private final Set<String> reached = new HashSet<>();
     private final Set<String> keptVariables = new LinkedHashSet<>();
     private final List<FlowProblem> problems = new ArrayList<>();
 
@@ -77,9 +119,16 @@ class FlowChecker {
         return switch (node) {
             case TriggerNode trigger -> List.of(NEXT);
             case SendMessageNode message -> List.of(NEXT);
+            case SendTemplateNode template -> template.waitForTap() ? quickReplyOutputs(template) : List.of(NEXT);
             case AskQuestionNode question -> List.of(NEXT);
+            case ButtonsNode buttons -> choiceOutputs(buttons.choices());
+            case ListNode list -> choiceOutputs(list.choices());
             case ConditionNode condition -> List.of(YES, NO);
             case SetVariableNode set -> List.of(NEXT);
+            case ParseNode parse -> List.of(FOUND, NOT_FOUND);
+            case HandOverNode handOver -> List.of();
+            case DelayNode delay -> List.of(NEXT);
+            case WebhookNode webhook -> List.of(WebhookNode.WORKED, WebhookNode.DIDNT_WORK);
         };
     }
 
@@ -95,9 +144,7 @@ class FlowChecker {
         for (FlowNode node : nodesById.values()) checkNode(node);
         checkVariablesUsed();
         String start = triggers.getFirst().id();
-        markReached(start);
-        for (FlowNode node : nodesById.values()) checkReached(node);
-        findLoops(start);
+        problems.addAll(FlowPaths.check(nodesById, nextNodes, start));
     }
 
     private void addNode(FlowNode node) {
@@ -146,9 +193,16 @@ class FlowChecker {
         switch (node) {
             case TriggerNode trigger -> checkTrigger(trigger);
             case SendMessageNode message -> checkMessage(message);
+            case SendTemplateNode template -> checkTemplate(template);
             case AskQuestionNode question -> checkQuestion(question);
+            case ButtonsNode buttons -> checkButtons(buttons);
+            case ListNode list -> checkList(list);
             case ConditionNode condition -> checkCondition(condition);
             case SetVariableNode set -> checkSetVariable(set);
+            case ParseNode parse -> checkParse(parse);
+            case HandOverNode handOver -> checkHandOver(handOver);
+            case DelayNode delay -> checkDelay(delay);
+            case WebhookNode webhook -> checkWebhook(webhook);
         }
     }
 
@@ -170,9 +224,123 @@ class FlowChecker {
         checkText(message.id(), message.text(), "Type the message this step sends.");
     }
 
+    // Whether the template is still approved is the connector's check when it sends: it can change after publishing anyway
+    private void checkTemplate(SendTemplateNode template) {
+        if (isBlank(template.templateName()) || isBlank(template.language()) || isBlank(template.body())) {
+            problem(template.id(), "Pick the template this step sends.");
+            return;
+        }
+        checkTemplateValues(template.id(), "header", variableCount(template.header()), template.headerValues());
+        checkTemplateValues(template.id(), "message", variableCount(template.body()), template.bodyValues());
+        if (template.waitForTap()) checkWaitForTap(template);
+    }
+
+    // One output per quick reply, named by its text (what a tap sends back), and other for anything the customer types
+    private static List<String> quickReplyOutputs(SendTemplateNode template) {
+        List<String> outputs = new ArrayList<>(template.quickReplies());
+        outputs.add(Choice.OTHER);
+        return outputs;
+    }
+
+    private void checkWaitForTap(SendTemplateNode template) {
+        if (template.quickReplies().isEmpty()) problem(template.id(), "This template has no quick replies to wait for. Turn off “Wait for a tap”, or pick another template.");
+        if (template.quickReplies().contains(Choice.OTHER)) problem(template.id(), "A quick reply called “other” can’t have its own way out. Turn off “Wait for a tap”, or pick another template.");
+        if (!isBlank(template.variable())) checkVariableName(template.id(), template.variable(), null, "A tapped reply's name uses only letters, digits and _, starts with a letter, and is at most 40 characters.");
+    }
+
+    private void checkTemplateValues(String nodeId, String part, int count, List<String> values) {
+        if (values.size() > count) {
+            problem(nodeId, "This step fills in more blanks than the template's " + part + " has. Pick the template again.");
+            return;
+        }
+        for (int n = 1; n <= count; n++) checkTemplateValue(nodeId, part, n, n <= values.size() ? values.get(n - 1) : null);
+    }
+
+    private void checkTemplateValue(String nodeId, String part, int n, String value) {
+        if (isBlank(value)) {
+            problem(nodeId, "Fill in {{" + n + "}} in the template's " + part + ".");
+            return;
+        }
+        if (value.length() > MAX_VALUE_LENGTH) problem(nodeId, "What fills in {{" + n + "}} can be at most " + MAX_VALUE_LENGTH + " characters.");
+    }
+
+    private static int variableCount(String text) {
+        if (text == null) return 0;
+        Set<String> numbers = new HashSet<>();
+        Matcher found = TEMPLATE_VARIABLE.matcher(text);
+        while (found.find()) numbers.add(found.group(1));
+        return numbers.size();
+    }
+
+    private static boolean isBlank(String text) {
+        return text == null || text.isBlank();
+    }
+
     private void checkQuestion(AskQuestionNode question) {
         checkText(question.id(), question.text(), "Type the question this step asks.");
         checkVariableName(question.id(), question.variable(), "Name the answer, so later steps can use it.", "An answer's name uses only letters, digits and _, starts with a letter, and is at most 40 characters.");
+    }
+
+    // One output per choice, by its ID, and other for anything the customer types
+    private static List<String> choiceOutputs(List<Choice> choices) {
+        List<String> outputs = new ArrayList<>();
+        for (Choice choice : choices) outputs.add(choice.id());
+        outputs.add(Choice.OTHER);
+        return outputs;
+    }
+
+    private void checkButtons(ButtonsNode buttons) {
+        checkTextAbove(buttons.id(), buttons.text(), "buttons");
+        if (buttons.choices().isEmpty()) problem(buttons.id(), "Add at least one button.");
+        if (buttons.choices().size() > MAX_BUTTONS) problem(buttons.id(), "A step can have at most " + MAX_BUTTONS + " buttons.");
+        checkChoices(buttons.id(), buttons.choices(), "button", MAX_BUTTON_TITLE_LENGTH);
+        if (!isBlank(buttons.variable())) checkVariableName(buttons.id(), buttons.variable(), null, "A tapped button's name uses only letters, digits and _, starts with a letter, and is at most 40 characters.");
+    }
+
+    private void checkList(ListNode list) {
+        checkTextAbove(list.id(), list.text(), "list");
+        checkListButtonLabel(list);
+        if (list.choices().isEmpty()) problem(list.id(), "Add at least one choice.");
+        if (list.choices().size() > MAX_LIST_CHOICES) problem(list.id(), "A list can have at most " + MAX_LIST_CHOICES + " choices.");
+        checkChoices(list.id(), list.choices(), "choice", MAX_LIST_TITLE_LENGTH);
+        if (!isBlank(list.variable())) checkVariableName(list.id(), list.variable(), null, "A picked choice's name uses only letters, digits and _, starts with a letter, and is at most 40 characters.");
+    }
+
+    // what: "buttons" or "list", the thing the message sits above
+    private void checkTextAbove(String nodeId, String text, String what) {
+        if (isBlank(text)) {
+            problem(nodeId, "Type the message above the " + what + ".");
+            return;
+        }
+        if (text.length() > MAX_CHOICES_TEXT_LENGTH) problem(nodeId, "The message above the " + what + " can be at most " + MAX_CHOICES_TEXT_LENGTH + " characters.");
+    }
+
+    private void checkListButtonLabel(ListNode list) {
+        if (isBlank(list.buttonLabel())) {
+            problem(list.id(), "Name the button that opens the list.");
+            return;
+        }
+        if (list.buttonLabel().length() > MAX_LIST_BUTTON_LABEL_LENGTH) problem(list.id(), "The list's button can be at most " + MAX_LIST_BUTTON_LABEL_LENGTH + " characters.");
+    }
+
+    // noun: "button" or "choice", as the builder calls them
+    private void checkChoices(String nodeId, List<Choice> choices, String noun, int maxTitleLength) {
+        Set<String> ids = new HashSet<>();
+        Set<String> titles = new HashSet<>();
+        for (Choice choice : choices) checkChoice(nodeId, choice, ids, titles, noun, maxTitleLength);
+    }
+
+    // WhatsApp refuses two choices with the same title, and a tap couldn't tell two outputs with the same ID apart
+    private void checkChoice(String nodeId, Choice choice, Set<String> ids, Set<String> titles, String noun, int maxTitleLength) {
+        boolean validId = choice.id() != null && CHOICE_ID.matcher(choice.id()).matches() && !choice.id().equals(Choice.OTHER);
+        if (!validId || !ids.add(choice.id())) problem(nodeId, "A " + noun + " is broken. Delete it and add it again.");
+        if (choice.description() != null && choice.description().length() > MAX_DESCRIPTION_LENGTH) problem(nodeId, "A " + noun + "'s description can be at most " + MAX_DESCRIPTION_LENGTH + " characters.");
+        if (isBlank(choice.title())) {
+            problem(nodeId, "Give every " + noun + " a title.");
+            return;
+        }
+        if (choice.title().length() > maxTitleLength) problem(nodeId, "A " + noun + "'s title can be at most " + maxTitleLength + " characters.");
+        if (!titles.add(choice.title().strip().toLowerCase(Locale.ROOT))) problem(nodeId, "Two " + noun + "s are called “" + choice.title().strip() + "”. Give each its own title.");
     }
 
     private void checkCondition(ConditionNode condition) {
@@ -192,6 +360,52 @@ class FlowChecker {
         if (comparesNumbers && !NUMBER.matcher(value.strip()).matches()) problem(condition.id(), "Type a number to compare the answer with, like 8 or 2.5.");
     }
 
+    private void checkHandOver(HandOverNode handOver) {
+        if (handOver.note().length() > MAX_NOTE_LENGTH) problem(handOver.id(), "A note for your team can be at most " + MAX_NOTE_LENGTH + " characters.");
+    }
+
+    private void checkDelay(DelayNode delay) {
+        Duration wait = delay.duration();
+        if (wait.compareTo(MIN_DELAY) < 0 || wait.compareTo(MAX_DELAY) > 0) problem(delay.id(), "A delay can be from 1 minute to 24 hours.");
+    }
+
+    // Only the shape: whether the address leads somewhere public is the engine's check, on every call, since DNS can change
+    private void checkWebhook(WebhookNode webhook) {
+        checkWebhookAddress(webhook);
+        if (webhook.saves().size() > MAX_SAVES) problem(webhook.id(), "A webhook can save at most " + MAX_SAVES + " values from its answer.");
+        for (WebhookNode.Save save : webhook.saves()) checkSave(webhook.id(), save);
+    }
+
+    private void checkSave(String nodeId, WebhookNode.Save save) {
+        if (save.path() == null || !ANSWER_PATH.matcher(save.path().strip()).matches()) problem(nodeId, "Say where the value is in the answer, like order.status or items.0.name.");
+        checkVariableName(nodeId, save.variable(), "Name each value you save from the answer.", "A saved value's name uses only letters, digits and _, starts with a letter, and is at most 40 characters.");
+    }
+
+    private void checkWebhookAddress(WebhookNode webhook) {
+        if (webhook.url().isBlank()) {
+            problem(webhook.id(), "Paste the address of your system, like https://example.com/orders.");
+            return;
+        }
+        if (webhook.url().length() > MAX_URL_LENGTH) {
+            problem(webhook.id(), "An address can be at most " + MAX_URL_LENGTH + " characters.");
+            return;
+        }
+        URI address = webAddressOrNull(webhook.url().strip());
+        if (address == null || address.getHost() == null || address.getUserInfo() != null) {
+            problem(webhook.id(), "That isn't a full web address. It looks like https://example.com/orders.");
+            return;
+        }
+        if (!"https".equalsIgnoreCase(address.getScheme())) problem(webhook.id(), "Hatch only calls https:// addresses, so what it sends stays private.");
+    }
+
+    private static URI webAddressOrNull(String url) {
+        try {
+            return URI.create(url);
+        } catch (IllegalArgumentException notAnAddress) {
+            return null;
+        }
+    }
+
     private void checkSetVariable(SetVariableNode set) {
         checkVariableName(set.id(), set.variable(), "Name the value, so later steps can use it.", "A value's name uses only letters, digits and _, starts with a letter, and is at most 40 characters.");
         if (set.value() == null || set.value().isBlank()) {
@@ -199,6 +413,12 @@ class FlowChecker {
             return;
         }
         if (set.value().length() > MAX_VALUE_LENGTH) problem(set.id(), "A value can be at most " + MAX_VALUE_LENGTH + " characters.");
+    }
+
+    private void checkParse(ParseNode parse) {
+        if (parse.source() == null || parse.source().isBlank()) problem(parse.id(), "Pick the answer this step reads.");
+        if (parse.kind() == null) problem(parse.id(), "Choose what this step looks for.");
+        checkVariableName(parse.id(), parse.variable(), "Name what it finds, so later steps can use it.", "A found value's name uses only letters, digits and _, starts with a letter, and is at most 40 characters.");
     }
 
     private void checkText(String nodeId, String text, String whenMissing) {
@@ -227,7 +447,8 @@ class FlowChecker {
         if (keptVariables.size() > MAX_VARIABLES) problem(null, "A bot can keep at most " + MAX_VARIABLES + " answers.");
         for (FlowNode node : nodesById.values()) {
             checkVariablesIn(node.id(), textOf(node));
-            checkVariableKept(node.id(), variableComparedBy(node));
+            checkPlaceholdersIn(node.id(), textOf(node));
+            checkVariableKept(node.id(), variableReadBy(node));
         }
     }
 
@@ -237,8 +458,13 @@ class FlowChecker {
         problem(nodeId, "No step keeps a value called " + variable + ".");
     }
 
-    private static String variableComparedBy(FlowNode node) {
-        return node instanceof ConditionNode condition ? condition.variable() : null;
+    // The kept value a step reads directly, rather than through {{vars.x}} in a text
+    private static String variableReadBy(FlowNode node) {
+        return switch (node) {
+            case ConditionNode condition -> condition.variable();
+            case ParseNode parse -> parse.source();
+            default -> null;
+        };
     }
 
     private void checkVariablesIn(String nodeId, String text) {
@@ -251,59 +477,40 @@ class FlowChecker {
         for (String name : missing) problem(nodeId, "No step keeps a value called " + name + ".");
     }
 
+    // The engine sends any {{…}} it can't fill in as typed, so only the customer's details and {{vars.<name>}} pass
+    private void checkPlaceholdersIn(String nodeId, String text) {
+        if (text == null) return;
+        Set<String> unknown = new LinkedHashSet<>();
+        Matcher found = PLACEHOLDER.matcher(text);
+        while (found.find()) {
+            String inside = found.group(1);
+            if (CONTACT_FIELDS.contains(inside) || inside.startsWith("vars.")) continue;
+            unknown.add(inside);
+        }
+        for (String inside : unknown) problem(nodeId, unknownPlaceholder(inside));
+    }
+
+    private static String unknownPlaceholder(String inside) {
+        String typed = "{{" + inside + "}} would go out as typed. ";
+        if (VARIABLE_NAME.matcher(inside).matches()) return typed + "To use the kept value, write {{vars." + inside + "}}.";
+        return typed + "Hatch fills in {{contact.name}}, {{contact.phone}} and {{vars.<name>}}; use the buttons under the message.";
+    }
+
     private static String textOf(FlowNode node) {
         return switch (node) {
             case TriggerNode trigger -> null;
             case SendMessageNode message -> message.text();
+            case SendTemplateNode template -> String.join("\n", template.headerValues()) + "\n" + String.join("\n", template.bodyValues());
             case AskQuestionNode question -> question.text();
+            case ButtonsNode buttons -> buttons.text();
+            case ListNode list -> list.text();
             case ConditionNode condition -> null;
             case SetVariableNode set -> set.value();
+            case ParseNode parse -> null;
+            case HandOverNode handOver -> handOver.note();
+            case DelayNode delay -> null;
+            case WebhookNode webhook -> null;
         };
-    }
-
-    // Every node the trigger leads to runs at some point
-    private void markReached(String nodeId) {
-        if (!reached.add(nodeId)) return;
-        for (String next : nextNodes.getOrDefault(nodeId, List.of())) markReached(next);
-    }
-
-    // A loop is fine when an Ask question is on it: the run stops there each time round until the customer answers.
-    // Without one, the bot would send messages until the engine's step cap. So loops are looked for depth first with the
-    // edges out of Ask questions left out, from the trigger and then from every node it reaches.
-    private void findLoops(String start) {
-        Set<String> done = new HashSet<>();
-        walkFrom(start, new HashSet<>(), done);
-        for (String nodeId : nodesById.keySet()) {
-            if (!reached.contains(nodeId)) continue;
-            walkFrom(nodeId, new HashSet<>(), done);
-        }
-    }
-
-    private void walkFrom(String nodeId, Set<String> path, Set<String> done) {
-        if (done.contains(nodeId)) return;
-        path.add(nodeId);
-        for (String next : nextWithoutWaiting(nodeId)) walkTo(nodeId, next, path, done);
-        path.remove(nodeId);
-        done.add(nodeId);
-    }
-
-    private void walkTo(String from, String next, Set<String> path, Set<String> done) {
-        if (path.contains(next)) {
-            problem(from, "This step leads back to an earlier one without waiting for the customer, so the bot would go round in circles.");
-            return;
-        }
-        walkFrom(next, path, done);
-    }
-
-    private List<String> nextWithoutWaiting(String nodeId) {
-        if (nodesById.get(nodeId) instanceof AskQuestionNode) return List.of();
-        return nextNodes.getOrDefault(nodeId, List.of());
-    }
-
-    private void checkReached(FlowNode node) {
-        if (node instanceof TriggerNode) return;
-        if (reached.contains(node.id())) return;
-        problem(node.id(), "This step never runs: connect it or delete it.");
     }
 
     private void problem(String nodeId, String message) {

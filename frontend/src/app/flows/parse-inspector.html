@@ -1,0 +1,31 @@
+<section class="field">
+  <label class="field-label" for="parse-source">Read the answer</label>
+  <select #source id="parse-source" class="match-select" (change)="setSource(source.value)">
+    <option value="" [selected]="node().source === ''">Pick an answer</option>
+    @for (name of variableChoices(); track name) {
+      <option [value]="name" [selected]="name === node().source">{{ name }}</option>
+    }
+  </select>
+</section>
+
+@if (noVariablesYet()) {
+  <p class="empty-field">Before this step, add one that keeps an answer (Ask question, Buttons, List, Set variable or Parse) and name it. Then pick it here.</p>
+}
+
+<section class="field">
+  <label class="field-label" for="parse-kind">Look for</label>
+  <select #kind id="parse-kind" class="match-select" (change)="setKind(kind.value)">
+    @for (choice of kinds; track choice.kind) {
+      <option [value]="choice.kind" [selected]="choice.kind === node().kind">{{ choice.label }}</option>
+    }
+  </select>
+  <ul class="rules">
+    @for (rule of rules(); track rule) {
+      <li>{{ rule }}</li>
+    }
+  </ul>
+</section>
+
+<hatch-variable-name-field label="Keep what it finds as" fieldId="parse-name" placeholder="guests" hint="It can be the answer's own name: &quot;we'll be 4&quot; becomes 4." [name]="node().variable" (nameChanged)="setVariable($event)" />
+
+<p class="field-hint">Then the customer goes along <strong>found</strong>, or else along <strong>not found</strong>, which keeps nothing. Draw not found back to the question to ask again.</p>

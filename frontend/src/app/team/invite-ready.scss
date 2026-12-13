@@ -1,0 +1,50 @@
+// The new link, once: a quiet yolk note, like the webhook secret's "new secret made"
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--yolk-soft);
+  animation: fade-in 180ms ease-out;
+}
+
+.invite-ready-title {
+  font-weight: 700;
+}
+
+.link-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+// The whole link stays visible and selectable, wrapped, in case the browser won't copy it
+.link {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-family: ui-monospace, monospace;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.copy-failed {
+  color: var(--ember);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.invite-ready-hint {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}

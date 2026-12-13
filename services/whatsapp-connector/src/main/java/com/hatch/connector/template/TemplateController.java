@@ -12,9 +12,11 @@ import org.springframework.web.bind.annotation.RestController;
 class TemplateController {
 
     private final TemplateService templates;
+    private final TemplateSync templateSync;
 
-    TemplateController(TemplateService templates) {
+    TemplateController(TemplateService templates, TemplateSync templateSync) {
         this.templates = templates;
+        this.templateSync = templateSync;
     }
 
     @GetMapping
@@ -24,6 +26,6 @@ class TemplateController {
 
     @PostMapping("/sync")
     TemplateSyncResult sync() {
-        return templates.syncAll();
+        return templateSync.syncAll();
     }
 }

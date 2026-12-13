@@ -1,6 +1,6 @@
 # 007 Template sync: technical
 
-> **Status:** in progress · **Services:** whatsapp-connector, frontend, meta-simulator · **Started:** 2026-12-09 · **Done:** –
+> **Status:** done · **Services:** whatsapp-connector, frontend, meta-simulator · **Started:** 2026-12-09 · **Done:** 2026-12-12
 > Business side: [product.md](product.md)
 
 ## Summary
@@ -91,7 +91,7 @@ Each slice runs end to end and can be shown to someone.
    - The simulator page gets a Templates panel per business: approve, reject (with a reason), pause, and submit a new template (pending). Each change sends a signed `message_template_status_update` webhook.
    - The connector routes the webhook by `field`, finds the WABA's workspaces, and sets the status and reason. Connecting a number syncs its WABA straight away.
    - **Check on staging:** reject a template on the simulator; reloading Hatch's Templates shows it rejected with the reason, without a sync. A template submitted on the simulator shows up as pending after a sync, and turns approved by itself once approved there.
-3. [ ] **A preview you can trust.**
+3. [x] **A preview you can trust.** Built and checked on staging with the simulator (2026-12-10); checked against real Meta on 2026-12-12 (Testing).
    - A phone-style preview per card: header (text, or "Image" and so on for media), body with each `{{1}}` shown as a chip with its example value, footer, and the buttons.
    - Filters (All, Ready, In review, Rejected), the rejection reason as a sentence, "Synced 5 min ago", and "Fresh from WhatsApp: 2 new, 1 updated" after a sync.
    - **Check on staging:** every seeded template's preview matches what the simulator's page says it contains.
@@ -135,7 +135,7 @@ Each slice runs end to end and can be shown to someone.
   - For each WABA, it reads every page from Meta outside any transaction, then stores them in one `TransactionTemplate`.
   - Templates are matched by Meta's template ID: new ones are added, changed ones updated, and the ones Meta no longer lists are deleted.
   - An update is counted only when something really changed. Components are compared as JSON trees, because Postgres hands JSONB back normalised (keys reordered, spaces dropped), so the stored text never equals Meta's.
-  - A 4xx from Meta becomes `TemplateSyncRefusedException`. The answer is a 400: "Meta wouldn't share your templates: …", with advice to reconnect with a new token.
+  - A 4xx from Meta becomes `TemplateSyncRefusedException`. The answer was a 400: "Meta wouldn't share your templates: …", with advice to reconnect with a new token. **Changed 2026-12-12** (Bugs fixed): the sync now answers 200 with a `refused` list, one entry per business account Meta refused, and the page names each by its number.
   - Meta's `rejected_reason` "NONE" is stored as null.
 - **Connector, listing:** `TemplateDto` flattens the stored components into header, body, footer and buttons through `TemplateComponent`, which ignores fields it doesn't know.
 - **Not mapped yet:** V7 has `status_changed_at`, but the entity doesn't map it. Slice 2's status webhook sets it (mapped since slice 2).
@@ -178,6 +178,16 @@ Each slice runs end to end and can be shown to someone.
   - `TemplateService.syncNewlyConnected` runs inside the connect request, so it is already in the right workspace.
   - Meta refusing or not answering is logged as a warning, and the number stays connected.
 
+### Slice 3: a preview you can trust (2026-12-10)
+
+- **whatsapp-connector:** `TemplateComponent` now reads Meta's `example` (`header_text`, `body_text`) and a button's `url` and `phone_number`, all already in the stored JSON, so no migration and no new sync. `TemplateDto` adds `header.example` (the first `header_text`), `bodyExamples` (the first `body_text` list, in `{{1}}`, `{{2}}` order) and its own `Button(type, text, url, phoneNumber)`, so the page gets camelCase rather than Meta's `phone_number`.
+- **Frontend:**
+  - `template-display.ts`, plain functions: `previewParts` splits a text into plain runs and variables filled from their examples (a variable with no example shows as written, `{{1}}`); `headerParts` and `mediaLabel` ("Image", "Video"…) for the header; `previewButton` gives each button an icon and a tooltip saying where it goes; `rejectionSentence` turns Meta's reasons into a sentence; `matchesFilter` and `TEMPLATE_FILTERS`; `lastSyncedAt`.
+  - `TemplatePreview`: the message as an incoming bubble (media placeholder, bold header, body with yolk chips for the examples, footer), with the buttons under it.
+  - `TemplateCard` (`li[hatch-template-card]`): name, status pill, language and category, the rejection sentence, the preview. The status labels and tones moved into it from the page. This also flattens the page's template, which nested control flow three levels deep (the follow-up 010 logged).
+  - `TemplatesPage`: filters All, Ready (approved), In review (pending), Rejected, each with its count; paused and disabled templates only show under All. "Synced 5 min ago" beside Sync now, from the newest `syncedAt`, on a one-minute clock like the inbox's (it reuses the inbox's `timeAgo`). The sync summary now reads "Fresh from WhatsApp: 2 new, 1 updated."
+- **Real Meta's samples have no examples:** the Jasper's Market templates synced from the real test account in slice 1 carry no `example` in the list answer, so their previews show `{{1}}` as written. That's the fallback working, not a gap; the real-Meta check will show whether Meta returns examples for a business's own templates.
+
 ## Problems faced
 
 Log these as they happen, newest last. A problem is anything that cost real time: a confusing API, a wrong assumption, a tooling fight.
@@ -213,6 +223,16 @@ Log these as they happen, newest last. A problem is anything that cost real time
 - Stopped our `meta-simulator` project on the shared server. Its files are still in `~/meta-simulator/` there.
 - Lesson: on a shared server, ports 80 and 443 aren't ours between a stop and a start, even a few seconds apart.
 
+### 2026-12-10: Docker Desktop not running for the connector's tests
+**Problem:** slice 3's first `mvnw verify` couldn't reach the Docker API (`npipe:////./pipe/dockerDesktopLinuxEngine`), the third time on this machine today (010 had it twice).
+**Why:** Docker Desktop stops between sessions.
+**What we did:** started it, waited for `docker info`, re-ran. Check `docker info` before a verify.
+
+### 2026-12-10: One refused business account hides the rest of a sync
+**Problem:** on staging, Sync now answered "Meta wouldn't share your templates: Invalid OAuth access token". The workspace still has a number connected with a real Meta token from slice 1, and staging now talks to the simulator, which rejects it.
+**Why:** the sync goes account by account. The simulator's account synced (`spring_menu`'s `synced_at` moved), but the refused one fails the whole request, so the page shows the error and no "Fresh from WhatsApp" summary.
+**What we did:** nothing in this slice: the error is right, and the page's "Synced just now" after a reload shows the rest went through. Logged as a follow-up, then fixed on 2026-12-12 after the real-Meta check hit it too (Bugs fixed).
+
 ## Bugs fixed
 
 Log these as they happen, newest last. `/bugfix` adds them for you.
@@ -224,6 +244,18 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
 **Fix:** what changed.
 **Test:** the test that now covers it.
 -->
+
+### 2026-12-12: one refused business account failed the whole sync
+**Symptom:** found in the real-Meta check (Testing). With staging on real Meta, Sync now showed only "Meta wouldn't share your templates: Malformed access token", although Meta shared the test account's templates fine. The refusal was for the simulator's Sunny Side Bakery account, still connected in the same workspace, and the message didn't say which account it meant.
+**Cause:** `TemplateService.syncAll` let the first `TemplateSyncRefusedException` escape, and `ApiExceptionHandler` answered 400 for the whole request. Accounts after the refused one were never tried, and what the accounts before it brought in was synced but not reported.
+**Fix:** `syncAll` syncs each account through `syncOrSayWhyNot`, which turns a refusal into a `RefusedBusinessAccount` (WABA ID and Meta's reason) on the `TemplateSyncResult`, so the sync always answers 200 with the counts and a `refused` list. The 400 handler is gone, and the exception is package-private again. Meta not answering at all still fails the whole sync with 502. The Templates page shows one alert per refused account, naming it by its number as Settings does ("+1 555-010-0001 (Sunny Side Bakery)"), and drops "All up to date" when nothing changed but an account was refused.
+**Test:** `TemplateTests.keepsSyncingTheOtherAccountsWhenMetaRefusesOne` (failed with 400 before the fix), `saysWhichAccountMetaRefusedAndWhy` (replaces `explainsWhatToDoWhenMetaRefusesTheToken`), `refusesNothingWhenMetaSharesEveryAccount`; `templates-page.spec.ts`: 'names the number Meta refused, and why, next to what the other accounts brought in' and 'never says all is up to date when Meta refused the only account'. whatsapp-connector 80, frontend 240, all passing. On staging (simulator), Sync now synced Sunny Side Bakery's 5 templates and named "+1 555-167-6622 (Test Number)", the simulator refusing Meta's real token.
+
+### 2026-12-12: a late status webhook could undo the status a sync had just brought in
+**Symptom:** found in 007's closing review, not seen on staging. A template rejected, then approved on appeal: if Sync now shows it approved and Meta's older "rejected" webhook arrives after that, the template goes back to Rejected.
+**Cause:** `Template.changeStatus` ignores a webhook older than `status_changed_at`, but only webhooks set that time. A sync changed the status and left `status_changed_at` alone (null for a template no webhook had touched), so any late webhook won.
+**Fix:** `Template.syncedFrom` sets `status_changed_at` to the sync's time when the sync changes the status. A webhook Meta sent before the sync is older news and is ignored; one sent after still applies.
+**Test:** `TemplateStatusChangeTests`: `ignoresAWebhookOlderThanTheSyncThatChangedTheStatus` (failed before the fix), `appliesAWebhookNewerThanTheSync`, `appliesAWebhookWhenTheSyncDidNotChangeTheStatus`.
 
 ## Testing
 
@@ -288,6 +320,27 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
 - In Brave, after a reload and without a sync, Hatch's Templates page showed `weekend_offer` as Rejected with its reason and `spring_menu` as Approved.
 - The FLAGGED skip was added after this check. It reached staging with 009's deploy, and the templates came through that deploy intact.
 
+- **Slice 3:** whatsapp-connector 65 (64 + `TemplateTests.listsEachVariablesExampleAndWhereEachButtonGoes`: a header example, two body examples in order, a URL and a phone button; and the flattened-template test now checks `bodyExamples` and no header example). Frontend 179 (162 + 12 in `template-display.spec.ts`: examples in order, a variable with no example, no text, a text header with its example, a media header, link and phone hints, a quick reply's hint, a rejection sentence, an unknown or missing reason, nothing when not rejected, the filters' statuses, the newest sync time; + 5 in `templates-page.spec.ts`: a preview with the media header, a chip and a link's tooltip, the rejection sentence, filters with counts, nothing in a filter, "Synced 5 min ago"; the summary test now expects "Fresh from WhatsApp: 1 new."). `ng build` clean.
+- **Slice 3 by hand on staging** (2026-12-10, Brave): every simulator template's preview matched its seed. `order_ready` (en_US) has the header "Your order is ready", "Hi Robin, your order #1042 is ready…" with Robin and #1042 as chips, the footer, and two quick replies; the `es` one has its body with the same chips. `weekend_offer` shows the Image placeholder, "20%" as a chip and the See the menu link button. `hello_world` has its header and footer, and `free_bread` its body. The filters read All 11, Ready 9, In review 0, Rejected 2; Rejected showed `free_bread` ("It reads like marketing…") and `weekend_offer` ("Its category doesn't fit what it says", from slice 2's check). "Synced 4 h ago" became "Synced just now" after a sync and a reload. Dark mode looked right.
+  - Not seen by hand: "Fresh from WhatsApp: …", because this workspace's sync fails on the real-Meta number (Problems faced); the spec covers it.
+- **Slice 3 against real Meta** (2026-12-12, with 008's slice 4). Staging was pointed at real Meta for it (in `~/hatch/.env`, Meta's `META_APP_SECRET` active and the simulator's two lines commented out; the previous file is `.env.before-meta-check-2`), then back to the simulator the same way (`.env.before-back-to-simulator-2`; the file ended byte-for-byte as before). The test number +1 555-167-6622 was connected again in Settings with a fresh token: the first try got Meta's "Session has expired" for the old one.
+  - Connecting synced the test account's 5 templates through Meta's Graph API (no changes since 2026-12-10), and a real webhook from Meta passed the signature check.
+  - The Templates page shows Meta's `hello_world` as Approved, en_US, Utility, with Meta's own header "Hello World", body ("Welcome and congratulations!! This message demonstrates…") and footer "WhatsApp Business Platform sample message". The `jaspers_market_*` templates show too, the image one with its "Image" header and the carousel with its button.
+  - **Sync now failed**, with "Meta wouldn't share your templates: Malformed access token". Meta refused the simulator's Sunny Side Bakery account (WABA 102030405060701), whose made-up token went to real Meta, and the whole sync failed with it. That was 007's follow-up, now seen for real, and is fixed (Bugs fixed, 2026-12-12). Meta's own account had synced fine at connect, through the same `sync` method.
+
+- **The real-Meta check answered slice 3's open question:** the `jaspers_market_*` templates still show `{{1}}` as written, so Meta's list answer carries no `example` for them. The fallback is what a real business sees for a template created without examples.
+- **Closing review (2026-12-12):** the principles reviewer found 3 must-fixes and about 30 nits across 007 and 008. Fixed: the inbox picker's labels, hints and "Needs a file" moved from its HTML into the class; the simulator's `Phone` has one `receive…` method per kind of message and `ChatMessage` named factories, in place of runs of `null, false, List.of()`; `TemplateSync` split out of `TemplateService`; one `TemplateComponent.find` and `allOf` instead of copies in `SendableTemplates`, `TemplateDto` and the service; `APPROVED` and `NONE` once, on `Template`; `MetaGraphClient.postMessage` for the three sends; `OutgoingMessageService.sendTemplate`; `AccessTokens.ofBusinessAccount`; the repository's `getByPhoneNumberId` for `AccessTokens` and `BusinessAccounts`; and a handful of small ones in the Templates page, the preview, the chat bubble and the tests. It also spotted the status bug above. Left as they are, with the reason: `ChatMessage` stays one flat record, because the simulator's page reads it as JSON (`quick_replies`, `list_button`); `MessageSend.type` stays a string, because changing a shared event's field touches every service for a naming gain; `TemplateSyncResult.plus` stays, one shape for a template, an account and the whole sync; the other simulator nits (`Templates`' `AtomicLong` and double scan, `TemplateSend`'s inline statuses) and typing `Template.status` as a union in the frontend wait for the next time those files change.
+- **Closing (2026-12-12):** whatsapp-connector 83, meta-simulator 49, frontend 240, all passing. Deployed and checked on staging: the Rejected filter shows `free_bread` highlighted, and the inbox picker shows `order_ready` with its `{{1}}` and `{{2}}` fields, "e.g. Robin" and "e.g. #1042", and Send disabled until both are filled (closed without sending). The simulator's refactor isn't deployed: its server copy restarts empty, and the behaviour is the same (its tests pass). Only by hand: the status webhook against real Meta (the simulator's webhook was checked; Meta's needs `message_template_status_update` ticked in the app and a template whose status changes).
+
 ## Decisions
 
+- [2026-12-09: Templates live in the connector, kept as Meta sends them, and synced on request, on connect and by webhook](../../decisions.md)
+- [2026-12-10: The Meta simulator moves to the staging server, as its own compose project](../../decisions.md) (Problems faced)
+
 ## Follow-ups
+
+- Check the template status webhook against real Meta: tick `message_template_status_update` in the Meta app's webhook fields, then change a template's status in WhatsApp Manager. Easiest once the business is verified.
+- Disconnecting a number isn't built. When it is, it should remove that business account's templates if no other number of the workspace uses it (Assumptions).
+- Template quality updates (`message_template_quality_update`) and Meta's category changes are ignored.
+- A `template.status.changed` event for the activity feed, with milestone 6.
+

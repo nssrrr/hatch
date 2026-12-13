@@ -75,6 +75,17 @@ class FlowApiTests {
         opened.andExpect(jsonPath("$.definition.nodes[1].type").value("askQuestion")).andExpect(jsonPath("$.definition.nodes[1].text").value("What's your name?")).andExpect(jsonPath("$.definition.nodes[1].variable").value("name"));
     }
 
+    // Saved before Send template could wait for a tap (011 slice 4), so without waitForTap, quickReplies or variable
+    @Test
+    void opensASendTemplateSavedBeforeItCouldWaitForATap() throws Exception {
+        UUID ours = newWorkspace();
+        String flowId = hatch(ours, "Draft");
+        String withTemplate = WELCOME_DRAFT.replace("{\"id\": \"n7f3k2\", \"type\": \"sendMessage\", \"position\": {\"x\": 420, \"y\": 160}, \"text\": \"Hi {{contact.name}}!\"}", "{\"id\": \"n7f3k2\", \"type\": \"sendTemplate\", \"position\": {\"x\": 420, \"y\": 160}, \"templateName\": \"hello_world\", \"language\": \"en_US\", \"header\": null, \"body\": \"Welcome!\", \"headerValues\": [], \"bodyValues\": []}");
+        mockMvc.perform(inWorkspace(ours, put("/api/flows/" + flowId)).content(withTemplate)).andExpect(status().isOk());
+        ResultActions opened = mockMvc.perform(inWorkspace(ours, get("/api/flows/" + flowId))).andExpect(status().isOk());
+        opened.andExpect(jsonPath("$.definition.nodes[1].type").value("sendTemplate")).andExpect(jsonPath("$.definition.nodes[1].waitForTap").value(false));
+    }
+
     @Test
     void listsTheMostRecentlyEditedBotFirst() throws Exception {
         UUID ours = newWorkspace();

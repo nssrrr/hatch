@@ -1,0 +1,16 @@
+@use 'inspector-fields';
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.amount-row {
+  display: flex;
+  gap: 8px;
+}
+
+.amount {
+  width: 6rem;
+}

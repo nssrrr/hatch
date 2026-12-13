@@ -1,0 +1,31 @@
+:host {
+  display: block;
+}
+
+.hands-over {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.baton {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--yolk-soft);
+  white-space: nowrap;
+}
+
+// A long note stays on two lines, so the card keeps its size
+.note {
+  display: -webkit-box;
+  margin-top: 6px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  font-style: italic;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}

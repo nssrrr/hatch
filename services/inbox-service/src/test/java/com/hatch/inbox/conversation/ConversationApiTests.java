@@ -91,9 +91,52 @@ class ConversationApiTests {
     }
 
     @Test
+    void answersTheNewestPageOldestFirst() throws Exception {
+        UUID ours = UUID.randomUUID();
+        storeThree(ours, NOON, NOON.plusSeconds(60), NOON.plusSeconds(120));
+        listMessages(ours, conversationOf(ours, SAM), "?limit=2").andExpect(status().isOk()).andExpect(jsonPath("$[*].text").value(contains("Two", "Three")));
+    }
+
+    @Test
+    void answersThePageJustBeforeAMessage() throws Exception {
+        UUID ours = UUID.randomUUID();
+        storeThree(ours, NOON, NOON.plusSeconds(60), NOON.plusSeconds(120));
+        listMessages(ours, conversationOf(ours, SAM), "?limit=1&before=" + messageId(ours, "Three")).andExpect(jsonPath("$[*].text").value(contains("Two")));
+    }
+
+    @Test
+    void pagesThroughMessagesSentInTheSameSecond() throws Exception {
+        UUID ours = UUID.randomUUID();
+        storeThree(ours, NOON, NOON, NOON);
+        listMessages(ours, conversationOf(ours, SAM), "?limit=5&before=" + messageId(ours, "Three")).andExpect(jsonPath("$[*].text").value(contains("One", "Two")));
+    }
+
+    @Test
+    void answersFiftyMessagesWhenNoLimitIsGiven() throws Exception {
+        UUID ours = UUID.randomUUID();
+        for (int second = 0; second < 51; second++) store(ours, textFrom(SAM, "Message " + second, NOON.plusSeconds(second)));
+        listMessages(ours, conversationOf(ours, SAM)).andExpect(jsonPath("$.length()").value(50)).andExpect(jsonPath("$[0].text").value("Message 1"));
+    }
+
+    @Test
+    void refusesALimitAboveTheMaximum() throws Exception {
+        UUID ours = UUID.randomUUID();
+        store(ours, textFrom(SAM, "Hi", NOON));
+        listMessages(ours, conversationOf(ours, SAM), "?limit=101").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void answersNotFoundForABeforeFromAnotherConversation() throws Exception {
+        UUID ours = UUID.randomUUID();
+        store(ours, textFrom(SAM, "From Sam", NOON));
+        store(ours, textFrom(LINA, "From Lina", NOON));
+        listMessages(ours, conversationOf(ours, SAM), "?before=" + messageId(ours, "From Lina")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void sendsANonTextMessageWithItsTypeAndNoText() throws Exception {
         UUID ours = UUID.randomUUID();
-        store(ours, new MessageReceived(UUID.randomUUID(), ours, Instant.now(), newWamid(), PHONE_NUMBER_ID, SAM, "Sam", "image", null, NOON));
+        store(ours, new MessageReceived(UUID.randomUUID(), ours, Instant.now(), newWamid(), PHONE_NUMBER_ID, SAM, "Sam", "image", null, NOON, null));
         listMessages(ours, conversationOf(ours, SAM)).andExpect(jsonPath("$[0].type").value("image")).andExpect(jsonPath("$[0].text").doesNotExist());
     }
 
@@ -117,7 +160,7 @@ class ConversationApiTests {
 
     // Like MessageReceivedListener: the event's own workspace, which also says whose browsers to tell
     private void store(UUID workspaceId, MessageReceived event) {
-        MessageReceived inWorkspace = new MessageReceived(event.eventId(), workspaceId, event.occurredAt(), event.wamid(), event.phoneNumberId(), event.contactWaId(), event.contactName(), event.type(), event.text(), event.sentAt());
+        MessageReceived inWorkspace = new MessageReceived(event.eventId(), workspaceId, event.occurredAt(), event.wamid(), event.phoneNumberId(), event.contactWaId(), event.contactName(), event.type(), event.text(), event.sentAt(), null);
         WorkspaceScope.run(workspaceId, () -> incomingMessages.store(inWorkspace));
     }
 
@@ -129,12 +172,26 @@ class ConversationApiTests {
         return mockMvc.perform(get("/api/inbox/conversations/{id}/messages", conversationId).with(jwt()).header(WorkspaceTenantResolver.WORKSPACE_HEADER, workspaceId));
     }
 
+    private ResultActions listMessages(UUID workspaceId, UUID conversationId, String query) throws Exception {
+        return mockMvc.perform(get("/api/inbox/conversations/{id}/messages" + query, conversationId).with(jwt()).header(WorkspaceTenantResolver.WORKSPACE_HEADER, workspaceId));
+    }
+
+    private void storeThree(UUID workspaceId, Instant first, Instant second, Instant third) {
+        store(workspaceId, textFrom(SAM, "One", first));
+        store(workspaceId, textFrom(SAM, "Two", second));
+        store(workspaceId, textFrom(SAM, "Three", third));
+    }
+
+    private UUID messageId(UUID workspaceId, String text) {
+        return jdbc.queryForObject("SELECT id FROM messages WHERE workspace_id = ? AND text = ?", UUID.class, workspaceId, text);
+    }
+
     private UUID conversationOf(UUID workspaceId, String waId) {
         return jdbc.queryForObject("SELECT v.id FROM conversations v JOIN contacts c ON c.id = v.contact_id WHERE c.workspace_id = ? AND c.wa_id = ?", UUID.class, workspaceId, waId);
     }
 
     private static MessageReceived textFrom(String waId, String text, Instant sentAt) {
-        return new MessageReceived(UUID.randomUUID(), null, Instant.now(), newWamid(), PHONE_NUMBER_ID, waId, "Sam", "text", text, sentAt);
+        return new MessageReceived(UUID.randomUUID(), null, Instant.now(), newWamid(), PHONE_NUMBER_ID, waId, "Sam", "text", text, sentAt, null);
     }
 
     private static String newWamid() {

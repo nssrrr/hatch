@@ -39,8 +39,11 @@ export function avatarTone(waId: string): number {
   return sum % AVATAR_TONES;
 }
 
+// Text: typed, a template's filled-in body, a bot's message with buttons, or a button the customer tapped (its title)
+const TEXT_TYPES = new Set(['text', 'template', 'button', 'interactive']);
+
 export function isSupported(message: InboxMessage): boolean {
-  return message.type === 'text' && message.text !== null;
+  return TEXT_TYPES.has(message.type) && message.text !== null;
 }
 
 export function nonTextLabel(message: InboxMessage): string {
@@ -71,6 +74,20 @@ export function replyTimeLeft(closesAt: string | null, now: number): string | nu
 
 function countOf(count: number, unit: string): string {
   return count === 1 ? `1 ${unit}` : `${count} ${unit}s`;
+}
+
+// The banner of a chat the team has: which bot handed it over or which agent took it, and when
+export interface TeamBanner {
+  title: string;
+  note: string | null;
+}
+
+export function teamBannerOf(conversation: Conversation, now: number): TeamBanner | null {
+  if (conversation.handledBy !== 'TEAM') return null;
+  if (conversation.takenOverBy && conversation.takenOverAt) return { title: `${conversation.takenOverBy} took over this chat · ${timeAgo(conversation.takenOverAt, now)}`, note: null };
+  const note = conversation.handoverNote?.trim() || null;
+  if (!conversation.handedOverBy || !conversation.handedOverAt) return { title: 'Your team has this chat', note };
+  return { title: `${conversation.handedOverBy} handed ${contactLabel(conversation)} to your team · ${timeAgo(conversation.handedOverAt, now)}`, note };
 }
 
 // "just now", "5 min ago", "3 h ago", then the date

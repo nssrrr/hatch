@@ -1,0 +1,67 @@
+// What every Settings panel shares: the panel itself, its title and hint, form fields, error messages and the buttons.
+// Used by the Settings page and the cards it holds (webhook-secret-card, team/team-card).
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 720px;
+  margin-top: 28px;
+  padding: 28px;
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+}
+
+.panel-title {
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.panel-hint {
+  margin-top: -10px;
+  color: var(--ink-soft);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-weight: 700;
+}
+
+.field-input {
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--mist);
+  color: var(--ink);
+  font: inherit;
+  transition: border-color 150ms ease;
+}
+
+.field-input:focus-visible {
+  border-color: var(--focus);
+  outline: none;
+}
+
+.field-hint {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.field-warning,
+.error {
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  background: var(--ember-soft);
+  color: var(--ember);
+  font-weight: 600;
+}
+
+// In a panel's column, a button keeps its own width
+.button {
+  align-self: flex-start;
+}

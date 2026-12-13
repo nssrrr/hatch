@@ -18,7 +18,12 @@ public class AccessTokens {
     }
 
     public String of(String phoneNumberId) {
-        WhatsAppAccount account = accounts.findByPhoneNumberId(phoneNumberId).orElseThrow(() -> new IllegalStateException("Phone number ID " + phoneNumberId + " isn't connected in this workspace"));
+        return cipher.decrypt(accounts.getByPhoneNumberId(phoneNumberId).getAccessTokenEncrypted());
+    }
+
+    // The token of the business account's most recently connected number, as byBusinessAccount picks it
+    public String ofBusinessAccount(String wabaId) {
+        WhatsAppAccount account = accounts.findFirstByWabaIdOrderByConnectedAtDesc(wabaId).orElseThrow(() -> new IllegalStateException("No number of WhatsApp Business Account " + wabaId + " is connected in this workspace"));
         return cipher.decrypt(account.getAccessTokenEncrypted());
     }
 

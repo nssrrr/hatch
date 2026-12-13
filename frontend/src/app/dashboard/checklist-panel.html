@@ -1,0 +1,14 @@
+<section class="panel" aria-labelledby="checklist-heading">
+  <header class="panel-head">
+    <h2 id="checklist-heading" class="panel-title">Getting started</h2>
+    <span class="count">{{ doneCount() }} of {{ steps().length }} done</span>
+  </header>
+  <div class="bar" role="progressbar" aria-labelledby="checklist-heading" aria-valuemin="0" [attr.aria-valuemax]="steps().length" [attr.aria-valuenow]="doneCount()">
+    <span class="bar-fill" [style.width.%]="percent()"></span>
+  </div>
+  <ol class="steps">
+    @for (row of rows(); track row.step) {
+      <li hatch-checklist-step [row]="row"></li>
+    }
+  </ol>
+</section>

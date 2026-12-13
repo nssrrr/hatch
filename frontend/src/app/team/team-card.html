@@ -1,0 +1,47 @@
+<section class="panel" aria-labelledby="team-heading">
+  <h2 id="team-heading" class="panel-title">Team</h2>
+  <p class="panel-hint">Invite the people who answer your chats and build your bots. They’ll see everything in this workspace, and reply under their own name.</p>
+
+  @if (cantLoad()) {
+    <p class="error" role="alert">Couldn’t load the team just now. Reload the page to try again.</p>
+  }
+
+  @if (memberList().length > 0) {
+    <ul class="people" aria-label="Members">
+      @for (member of memberList(); track member.userId) {
+        <li hatch-team-member [member]="member" [busy]="busyUserId() === member.userId" (confirmed)="takeOff(member)"></li>
+      }
+    </ul>
+  }
+
+  @if (inviteList().length > 0) {
+    <h3 class="list-title">Invited</h3>
+    <ul class="people" aria-label="Invited">
+      @for (row of inviteList(); track row.invite.id) {
+        <li hatch-team-invite [row]="row" [canManage]="isOwner()" [busy]="busyInviteId() === row.invite.id" (newLink)="newLink(row.invite)" (revoke)="revoke(row.invite)"></li>
+      }
+    </ul>
+  }
+
+  @if (isOwner()) {
+    <form class="invite-form" (submit)="invite($event)">
+      <label class="field-label" for="invite-email">Invite someone</label>
+      <div class="invite-row">
+        <input id="invite-email" class="field-input" name="email" type="email" autocomplete="off" placeholder="sara@example.com" [value]="email()" (input)="updateEmail($event)" />
+        <button class="button primary" type="submit" [disabled]="!canInvite()">{{ inviteLabel() }}</button>
+      </div>
+    </form>
+  }
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+
+  @if (created(); as created) {
+    <hatch-invite-ready [created]="created" />
+  }
+
+  @if (!isOwner()) {
+    <p class="owner-only">Only the workspace’s owner can invite people.</p>
+  }
+</section>

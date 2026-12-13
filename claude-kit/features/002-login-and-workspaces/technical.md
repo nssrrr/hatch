@@ -236,6 +236,23 @@ Log these as they happen, newest last. A problem is anything that cost real time
 **Problem:** starting the local Compose stack to try the gateway's membership check with a real token was blocked, in line with "run and check on the server, not my laptop".
 **What we did:** the automated tests cover each part separately: the filter with a mocked client, the platform endpoint and query against real Postgres, and the gateway context starting with the real client manager. The full chain, with a real session, real token and real platform-service, gets checked on staging from my own signed-in browser.
 
+### 2026-12-12: Keycloak's default theme setting covers every page, not just sign-in
+**Problem:** for the Hatch sign-in theme, we first set `KC_SPI_THEME__DEFAULT=hatch` so staging would pick it up without the admin console. A local test Keycloak then answered 500 on the account console ("Failed to find ACCOUNT theme hatch").
+**Why:** the default theme applies to every theme type (login, account, admin, email), and `hatch` only has a login part.
+**What we did:** we set the theme on the realm instead (`"loginTheme": "hatch"` in `hatch-realm.json`), which only affects sign-in. A realm that already exists, like staging's, needs it set once in the admin console (`infra/keycloak/README.md`).
+Staging took three tries:
+- In Brave, the admin console looped after sign-in. Keycloak logged "Invalid refresh token" every 2–3 seconds, because Brave's Shields block the session between `localhost:8180` and the public sign-in address. Chrome works.
+- The theme was then saved on the `master` realm, which the console opens on, instead of `hatch`.
+- In the end, at Ahmad's OK, it was set straight in Keycloak's database (`UPDATE realm SET login_theme = 'hatch' WHERE name = 'hatch'`), followed by a restart of Keycloak, since it caches realms. Checked on staging: the page loads the `hatch` CSS and wording, and the app stays up.
+
+### 2026-12-12: A changed sign-in theme was still served old
+**Problem:** after the theme's proportions were reworked and deployed, staging kept serving the first `hatch.css`, even after Keycloak was restarted. Fetched straight from Keycloak it was new; through Caddy it was old, even with a cache-busting query.
+**Why:** two caches. Keycloak keeps gzipped copies of theme files inside its container, and a restart keeps them. Caddy's proxy asks for gzip, so it got the stale copy. Keycloak also tells browsers to keep theme files for 30 days, under `/resources/<Keycloak version>/`, which doesn't change when our theme does.
+**What we did:**
+- `remote-deploy.sh` hashes `infra/keycloak/themes` and recreates Keycloak only when the hash changes, which clears the gzip copies.
+- Caddy answers the theme's files with `no-cache` (`path_regexp`: Caddy's `path` matcher doesn't take a `*` in the middle).
+- Checked: a redeploy with a changed theme recreated Keycloak and served the new CSS, and an unchanged theme leaves Keycloak running.
+
 ## Bugs fixed
 
 Log these as they happen, newest last. `/bugfix` adds them for you.
@@ -261,6 +278,13 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
 **Cause:** `.catch(() => undefined)`, and the guard then told `undefined` (failed) apart from `null` (signed out).
 **Fix:** a `try/catch` that logs "Loading /api/me failed" with the error, then shows `/status`.
 **Test:** `auth.spec.ts`, "shows the status page when Hatch cannot be reached…", now also checks that the error is logged.
+
+### 2026-12-12: An ended Keycloak login left the app stuck on the status page
+
+**Symptom:** found on 012 slice 3's staging check (logged there under Problems faced). Every page of Hatch went to the status page, with no way to sign in. `/api/me` answered 500 with `ClientAuthorizationException: [invalid_grant] Token is not active`. Earlier checks had blamed this on "a deploy signs you out".
+**Cause:** the user's Keycloak login had ended, but the gateway's session lived on: it's in memory, the gateway isn't restarted by deploys that don't change it, and every request keeps it alive, even the status page's checks. Refreshing the token then failed. Spring turned that into a 500. With the tokens dropped, every later call became a 302 to Keycloak, which a `fetch` can't follow. Neither is the 401 the app's guard reads as "signed out", so it showed the status page.
+**Fix:** `EndedLoginFilter` (gateway, `security/`, order 0: inside Spring Security's filters and around `WorkspaceMembershipFilter`). On a `ClientAuthorizationException` it ends the gateway session and answers 401, so the app sends the user to sign in. Deployed. On staging, after the gateway restart, `/flows` went through Keycloak and came back signed in by itself.
+**Test:** `EndedLoginTests`, with a stand-in Keycloak that refuses every refresh. `answers401WhenKeycloakRefusesToRefreshTheToken` failed with "expected 401 but was 500", and `answers401WhenTheSessionHasNoTokensLeft` with "but was 302". Both pass now, with all 23 gateway tests. The ended-Keycloak path itself wasn't recreated on staging: that needs the Keycloak admin console.
 
 ## Testing
 

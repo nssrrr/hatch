@@ -3,14 +3,14 @@
   align-self: flex-start;
   max-width: min(75%, 520px);
   padding: 8px 12px 6px;
-  border-radius: 18px 18px 18px 6px;
+  border-radius: 12px 12px 12px 4px;
   background: var(--surface);
   animation: bubble-in 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 :host(.is-outgoing) {
   align-self: flex-end;
-  border-radius: 18px 18px 6px 18px;
+  border-radius: 12px 12px 4px 12px;
   background: var(--yolk);
   color: var(--on-yolk);
 }
@@ -96,4 +96,61 @@
     opacity: 0;
     transform: translateY(6px) scale(0.96);
   }
+}
+
+// A template as the customer sees it: header, body, footer, then its buttons
+.bubble-header {
+  font-weight: 700;
+}
+
+.bubble-media {
+  margin-bottom: 4px;
+  padding: 18px 0;
+  border-radius: var(--radius-control);
+  background: rgb(0 0 0 / 8%);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.bubble-footer {
+  margin-top: 4px;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.bubble-quick-reply {
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.bubble-buttons {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 2px;
+  padding: 0;
+  list-style: none;
+}
+
+.bubble-buttons:empty {
+  display: none;
+}
+
+.bubble-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  background: rgb(255 255 255 / 55%);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.bubble-button svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
 }

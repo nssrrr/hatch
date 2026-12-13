@@ -86,7 +86,7 @@
   background: var(--surface);
   color: var(--ink-soft);
   text-align: center;
-  box-shadow: 0 6px 18px rgb(29 23 51 / 0.08);
+  box-shadow: var(--shadow-raised);
   transform: translateX(-50%);
   pointer-events: none;
 }
@@ -101,7 +101,7 @@
   padding: 4px;
   border-radius: var(--radius-pill);
   background: var(--surface);
-  box-shadow: 0 6px 18px rgb(29 23 51 / 0.08);
+  box-shadow: var(--shadow-raised);
 }
 
 .zoom-button {

@@ -1,13 +1,15 @@
 package com.hatch.engine.run;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-// Runs waiting for a customer's answer, as the rest of the engine sees them: turning a bot off ends them, so the
-// customer's next reply gets no bot answer (decisions.md, 2026-12-10).
+// Runs waiting for a customer's answer or asleep on a Delay, as the rest of the engine sees them: turning a bot off
+// or the team taking the chat ends them, so no bot answers the customer's next reply or wakes later (decisions.md,
+// 2026-12-10).
 @Service
 public class WaitingRuns {
 
@@ -17,6 +19,15 @@ public class WaitingRuns {
 
     WaitingRuns(FlowRunRepository runs) {
         this.runs = runs;
+    }
+
+    // Must run inside WorkspaceScope and the caller's transaction. When an agent takes the chat, the bot must not answer
+    // a question it asked before: after a hand back, the next message starts a bot afresh.
+    public void cancelFor(String phoneNumberId, String contactWaId) {
+        Optional<FlowRun> waiting = runs.findByPhoneNumberIdAndContactWaIdAndStatus(phoneNumberId, contactWaId, FlowRun.Status.WAITING);
+        if (waiting.isEmpty()) return;
+        waiting.get().cancelled();
+        log.info("Cancelled run {}: the team took the chat", waiting.get().getId());
     }
 
     // Must run inside WorkspaceScope and the caller's transaction. Covers the version turned off and every older one, as

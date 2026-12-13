@@ -1,0 +1,33 @@
+<hatch-message-text-field label="Message" fieldId="list-text" placeholder="Which bread would you like?" [text]="node().text" [variables]="variables()" [maxLength]="maxTextLength" [rows]="4" (textChanged)="setText($event)" />
+
+<section class="field">
+  <label class="field-label" for="list-button">Button that opens the list</label>
+  <div class="choice">
+    <input #labelBox id="list-button" class="text-input" type="text" autocomplete="off" placeholder="See the breads" [maxLength]="maxLabelLength" [value]="node().buttonLabel" (input)="setButtonLabel(labelBox.value)" />
+    <span class="count" aria-hidden="true">{{ node().buttonLabel.length }}/{{ maxLabelLength }}</span>
+  </div>
+</section>
+
+<section class="field" aria-labelledby="list-choices-label">
+  <h3 id="list-choices-label" class="field-label">Choices</h3>
+  <ul class="choices">
+    @for (choice of node().choices; track choice.id; let index = $index) {
+      <li class="list-choice">
+        <div class="choice">
+          <input #titleBox class="text-input" type="text" autocomplete="off" placeholder="e.g. Sourdough" [attr.aria-label]="'Choice ' + (index + 1)" [maxLength]="maxTitleLength" [value]="choice.title" (input)="setChoice(choice.id, { title: titleBox.value })" />
+          <span class="count" aria-hidden="true">{{ choice.title.length }}/{{ maxTitleLength }}</span>
+          @if (canRemove()) {
+            <button class="choice-remove" type="button" [attr.aria-label]="removeLabel(choice)" (click)="removeChoice(choice.id)">×</button>
+          }
+        </div>
+        <input #descriptionBox class="text-input description" type="text" autocomplete="off" placeholder="Description (optional)" [attr.aria-label]="'Description of choice ' + (index + 1)" [maxLength]="maxDescriptionLength" [value]="choice.description" (input)="setChoice(choice.id, { description: descriptionBox.value })" />
+      </li>
+    }
+  </ul>
+  @if (canAdd()) {
+    <button class="button secondary small add-choice" type="button" (click)="addChoice()">+ Add a choice</button>
+  }
+  <p class="field-hint">Each choice is its own way out of this step. If the customer types instead of picking, the bot goes by "other".</p>
+</section>
+
+<hatch-variable-name-field label="Keep the picked choice as" fieldId="list-variable" placeholder="bread" hint="Optional. Later steps can use the choice's title, or the customer's typed reply, under this name." [name]="node().variable" (nameChanged)="setVariable($event)" />

@@ -1,5 +1,5 @@
 # Local infrastructure for Hatch. From the project root:
-#   docker compose -f infra/docker-compose.yml up -d --wait                       Postgres, RabbitMQ and Keycloak
+#   docker compose -f infra/docker-compose.yml up -d --wait                       Postgres, RabbitMQ, Keycloak and Mailpit
 #   docker compose -f infra/docker-compose.yml --profile apps up -d --build      plus all five services
 # Passwords here are for local development only. Real environments set them through environment variables.
 name: hatch
@@ -75,10 +75,16 @@ services:
       # Read by the realm import (keycloak/hatch-realm.json)
       HATCH_APP_URL: ${HATCH_APP_URL:-http://localhost:4200}
       GATEWAY_CLIENT_SECRET: ${GATEWAY_CLIENT_SECRET:-local-gateway-secret}
+      # Where Keycloak sends its emails (verify email). Mailpit, below, unless a real mail provider is set.
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@hatch.test}
     ports:
       - "8180:8180"
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro
+      # Hatch's look for the sign-in pages. The realm picks it with "loginTheme": "hatch" (an existing realm: Realm settings → Themes).
+      - ./keycloak/themes/hatch:/opt/keycloak/themes/hatch:ro
     depends_on:
       postgres-setup:
         condition: service_completed_successfully
@@ -90,6 +96,17 @@ services:
       start_period: 30s
     # Keycloak sizes its Java heap from the memory it can see. Without a limit that's the whole server (it took 1.8 GB on staging).
     mem_limit: 1536m
+
+  # Catches every email Hatch sends (Keycloak's verify-email links) and shows it at http://localhost:8025 instead of
+  # delivering it. SMTP on 1025 is only reachable inside Compose. On staging it's at mail.<address>, behind a password.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    ports:
+      - "8025:8025"
+    volumes:
+      - mailpit-data:/data
 
   # The five Hatch services, built from source with services/Dockerfile. Only started with --profile apps.
   # Working on one service locally? Stop its container and point the gateway at your machine, e.g.
@@ -182,6 +199,8 @@ services:
     environment:
       DB_HOST: postgres
       DB_PASSWORD: ${ENGINE_DB_PASSWORD:-engine}
+      # Encrypts each workspace's webhook signing secret at rest. Empty locally (Webhook steps fail); generated on the server
+      ENGINE_ENCRYPTION_KEY: ${ENGINE_ENCRYPTION_KEY:-}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER:-hatch}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-hatch}
@@ -221,3 +240,4 @@ services:
 volumes:
   postgres-data:
   rabbitmq-data:
+  mailpit-data:

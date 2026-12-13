@@ -1,11 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { AskQuestionNode, ConditionNode, FlowNode, SendMessageNode, SetVariableNode } from './flow.models';
+import { AskQuestionNode, ConditionNode, DelayNode, FlowNode, ParseNode, SendMessageNode, SetVariableNode, WebhookNode } from './flow.models';
 import { NodeInspector } from './node-inspector';
 import { TextInsertion } from './text-insertion';
 
 const GREETING: SendMessageNode = { id: 'greeting', type: 'sendMessage', position: { x: 0, y: 0 }, text: 'Hi !' };
 const CHECK: ConditionNode = { id: 'check', type: 'condition', position: { x: 0, y: 0 }, variable: '', operator: 'IS', value: '' };
 const PLAN: SetVariableNode = { id: 'plan', type: 'setVariable', position: { x: 0, y: 0 }, variable: 'plan', value: '' };
+const COUNT: ParseNode = { id: 'count', type: 'parse', position: { x: 0, y: 0 }, source: '', kind: 'NUMBER', variable: '' };
+const REMIND: DelayNode = { id: 'remind', type: 'delay', position: { x: 0, y: 0 }, amount: 5, unit: 'MINUTES' };
+const ORDER: WebhookNode = { id: 'order', type: 'webhook', position: { x: 0, y: 0 }, url: '', saves: [] };
 const GUESTS: AskQuestionNode = { id: 'guests', type: 'askQuestion', position: { x: 0, y: 0 }, text: 'How many of you?', variable: 'guests' };
 
 describe('NodeInspector', () => {
@@ -93,7 +96,7 @@ describe('NodeInspector', () => {
 
   it('says to add a question first when the flow keeps no answers', async () => {
     const { fixture } = await inspect(CHECK);
-    expect((fixture.nativeElement as HTMLElement).querySelector('.empty-field')?.textContent).toContain('Add an Ask question');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.empty-field')?.textContent).toContain('add one that keeps an answer');
   });
 
   it('names the value a Set variable keeps', async () => {
@@ -140,6 +143,69 @@ describe('NodeInspector', () => {
     expect(TestBed.inject(TextInsertion).canInsert()).toBe(false);
   });
 
+  it('sets how long a Delay waits, in minutes or hours', async () => {
+    const { fixture, changes } = await inspect(REMIND);
+    typeInto((fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#delay-amount')!, '2');
+    expect(changes.at(-1)).toEqual({ ...REMIND, amount: 2 });
+    choose(select(fixture, '#delay-unit'), 'HOURS');
+    expect(changes.at(-1)).toEqual({ ...REMIND, unit: 'HOURS' });
+  });
+
+  it('counts an emptied Delay as 0, for publishing to refuse', async () => {
+    const { fixture, changes } = await inspect(REMIND);
+    typeInto((fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#delay-amount')!, '');
+    expect(changes.at(-1)).toEqual({ ...REMIND, amount: 0 });
+  });
+
+  it('sets the address a Webhook calls', async () => {
+    const { fixture, changes } = await inspect(ORDER);
+    typeInto((fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#webhook-url')!, 'https://example.com/orders');
+    expect(changes.at(-1)).toEqual({ ...ORDER, url: 'https://example.com/orders' });
+  });
+
+  it('adds a value to save from a Webhook\'s answer, with its place and its name', async () => {
+    const { fixture, changes } = await inspect(ORDER);
+    button(fixture, '+ Save a value').click();
+    expect(changes.at(-1)).toEqual({ ...ORDER, saves: [{ path: '', variable: '' }] });
+    fixture.componentRef.setInput('node', changes.at(-1));
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    typeInto(element.querySelector<HTMLInputElement>('[aria-label="Where value 1 is in the answer"]')!, 'order.status');
+    expect(changes.at(-1)).toEqual({ ...ORDER, saves: [{ path: 'order.status', variable: '' }] });
+    typeInto(element.querySelector<HTMLInputElement>('[aria-label="Name for value 1"]')!, 'status');
+    expect(changes.at(-1)).toEqual({ ...ORDER, saves: [{ path: '', variable: 'status' }] });
+  });
+
+  it('stops saving a value from a Webhook\'s answer', async () => {
+    const saving: WebhookNode = { ...ORDER, saves: [{ path: 'order.status', variable: 'status' }] };
+    const { fixture, changes } = await inspect(saving);
+    button(fixture, 'Stop saving status').click();
+    expect(changes.at(-1)).toEqual({ ...ORDER, saves: [] });
+  });
+
+  it('picks the answer a Parse reads and names what it finds', async () => {
+    const { fixture, changes } = await inspect(COUNT, ['guests']);
+    choose(select(fixture, '#parse-source'), 'guests');
+    expect(changes.at(-1)).toEqual({ ...COUNT, source: 'guests' });
+    typeInto(parseName(fixture), 'guests');
+    expect(changes.at(-1)).toEqual({ ...COUNT, variable: 'guests' });
+  });
+
+  it('lists the rules for what a Parse looks for', async () => {
+    const { fixture, changes } = await inspect(COUNT, ['guests']);
+    expect(rules(fixture)[0]).toContain('first number');
+    choose(select(fixture, '#parse-kind'), 'YES_NO');
+    expect(changes.at(-1)).toEqual({ ...COUNT, kind: 'YES_NO' });
+    fixture.componentRef.setInput('node', { ...COUNT, kind: 'YES_NO' });
+    await fixture.whenStable();
+    expect(rules(fixture).join(' ')).toContain('so "not sure" isn\'t found');
+  });
+
+  it('flags a wrong name for what a Parse finds as it’s typed', async () => {
+    const { fixture } = await inspect({ ...COUNT, variable: '4guests' });
+    expect(parseName(fixture).getAttribute('aria-invalid')).toBe('true');
+  });
+
   it('says what to fix on this step before it can be published', async () => {
     const { fixture } = await inspect(GREETING);
     fixture.componentRef.setInput('problems', ['This step never runs: connect it or delete it.']);
@@ -161,6 +227,12 @@ async function inspect(node: FlowNode, variables: string[] = []): Promise<{ fixt
   fixture.componentInstance.changed.subscribe((changed) => changes.push(changed));
   await fixture.whenStable();
   return { fixture, changes };
+}
+
+// By its text, or by its label when it only shows a sign
+function button(fixture: ComponentFixture<NodeInspector>, name: string): HTMLButtonElement {
+  const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button')];
+  return buttons.find((candidate) => candidate.textContent?.trim() === name || candidate.getAttribute('aria-label') === name)!;
 }
 
 function textArea(fixture: ComponentFixture<NodeInspector>): HTMLTextAreaElement {
@@ -199,4 +271,12 @@ function valueField(fixture: ComponentFixture<NodeInspector>): HTMLInputElement 
 
 function valueName(fixture: ComponentFixture<NodeInspector>): HTMLInputElement {
   return (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#value-name')!;
+}
+
+function parseName(fixture: ComponentFixture<NodeInspector>): HTMLInputElement {
+  return (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#parse-name')!;
+}
+
+function rules(fixture: ComponentFixture<NodeInspector>): string[] {
+  return [...(fixture.nativeElement as HTMLElement).querySelectorAll('.rules li')].map((rule) => rule.textContent ?? '');
 }

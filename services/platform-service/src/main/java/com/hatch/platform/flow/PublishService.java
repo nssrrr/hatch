@@ -6,6 +6,9 @@ import com.hatch.events.flow.FlowDefinition;
 import com.hatch.events.flow.FlowNode;
 import com.hatch.events.flow.Keyword;
 import com.hatch.events.flow.TriggerNode;
+import com.hatch.platform.activity.ActivityService;
+import com.hatch.platform.progress.Badge;
+import com.hatch.platform.progress.ProgressService;
 import com.hatch.platform.messaging.MessagingConfig;
 import java.time.Clock;
 import java.time.Instant;
@@ -23,7 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 // Turning a bot on and off. Publishing checks the draft, copies it into a new version that never changes, and announces
 // it with flow.published; the engine runs whatever it was last told is live. Every call runs in the current workspace.
 // Each event goes out just before the transaction commits, as the inbox does with replies: if it can't be sent, nothing
-// is saved and the request fails.
+// is saved and the request fails. Both also go on the workspace's activity feed, in the same transaction.
 @Service
 public class PublishService {
 
@@ -33,13 +36,17 @@ public class PublishService {
     private final FlowVersionRepository versions;
     private final JsonMapper jsonMapper;
     private final RabbitTemplate events;
+    private final ActivityService activity;
+    private final ProgressService progress;
     private final Clock clock;
 
-    PublishService(FlowRepository flows, FlowVersionRepository versions, JsonMapper jsonMapper, RabbitTemplate events) {
+    PublishService(FlowRepository flows, FlowVersionRepository versions, JsonMapper jsonMapper, RabbitTemplate events, ActivityService activity, ProgressService progress) {
         this.flows = flows;
         this.versions = versions;
         this.jsonMapper = jsonMapper;
         this.events = events;
+        this.activity = activity;
+        this.progress = progress;
         this.clock = Clock.systemUTC();
     }
 
@@ -54,19 +61,23 @@ public class PublishService {
         Instant now = clock.instant();
         versions.save(FlowVersion.of(flow, version, now, publishedBy));
         flow.wentLive(version);
+        activity.flowPublished(flowId, version, publishedBy, now);
+        if (version == 1) progress.award(Badge.FIRST_BOT_LIVE, now);
         events.convertAndSend(MessagingConfig.EVENTS_EXCHANGE, FlowPublished.ROUTING_KEY, new FlowPublished(UUID.randomUUID(), flow.getWorkspaceId(), now, flowId, version, flow.getName(), definition));
         log.info("Published flow {} as version {}", flowId, version);
         return new PublishedDto(version);
     }
 
-    // Turning off a bot that's already off does nothing
+    // Turning off a bot that's already off does nothing. turnedOffBy is the Keycloak user ID of whoever pressed Turn off.
     @Transactional
-    public void unpublish(UUID flowId) {
+    public void unpublish(UUID flowId, String turnedOffBy) {
         Flow flow = find(flowId);
         Integer liveVersion = flow.getLiveVersion();
         if (liveVersion == null) return;
+        Instant now = clock.instant();
         flow.turnedOff();
-        events.convertAndSend(MessagingConfig.EVENTS_EXCHANGE, FlowUnpublished.ROUTING_KEY, new FlowUnpublished(UUID.randomUUID(), flow.getWorkspaceId(), clock.instant(), flowId, liveVersion));
+        activity.flowTurnedOff(flowId, liveVersion, turnedOffBy, now);
+        events.convertAndSend(MessagingConfig.EVENTS_EXCHANGE, FlowUnpublished.ROUTING_KEY, new FlowUnpublished(UUID.randomUUID(), flow.getWorkspaceId(), now, flowId, liveVersion));
         log.info("Turned off flow {}, which was live as version {}", flowId, liveVersion);
     }
 

@@ -26,8 +26,22 @@ class OutgoingMessages {
     }
 
     void send(MessageReceived received, String nodeId, int stepNumber, String text) {
+        publish(received, nodeId, stepNumber, "text", text, null, null);
+    }
+
+    // text is the template's body filled in, for the chat
+    void sendTemplate(MessageReceived received, String nodeId, int stepNumber, String text, MessageSend.Template template) {
+        publish(received, nodeId, stepNumber, "template", text, template, null);
+    }
+
+    // text is what the customer reads above the choices
+    void sendInteractive(MessageReceived received, String nodeId, int stepNumber, String text, MessageSend.Interactive interactive) {
+        publish(received, nodeId, stepNumber, "interactive", text, null, interactive);
+    }
+
+    private void publish(MessageReceived received, String nodeId, int stepNumber, String type, String text, MessageSend.Template template, MessageSend.Interactive interactive) {
         UUID messageId = messageIdFor(received.wamid(), nodeId, stepNumber);
-        MessageSend send = new MessageSend(UUID.randomUUID(), received.workspaceId(), Instant.now(), messageId, received.phoneNumberId(), received.contactWaId(), "text", text, MessageSend.Sender.BOT);
+        MessageSend send = new MessageSend(UUID.randomUUID(), received.workspaceId(), Instant.now(), messageId, received.phoneNumberId(), received.contactWaId(), type, text, MessageSend.Sender.BOT, template, interactive);
         events.convertAndSend(MessagingConfig.EVENTS_EXCHANGE, MessageSend.ROUTING_KEY, send);
         log.info("Step {} answered message {} with message {}", nodeId, received.wamid(), messageId);
     }

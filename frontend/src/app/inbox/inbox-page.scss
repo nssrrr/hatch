@@ -1,6 +1,6 @@
 .page-title {
   font-size: clamp(2rem, 4vw, 2.6rem);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.03em;
 }
 
@@ -45,13 +45,13 @@
   border-radius: var(--radius-pill);
   background: var(--yolk);
   color: var(--on-yolk);
-  font-weight: 800;
+  font-weight: 700;
   text-decoration: none;
   transition: transform 150ms ease;
 }
 
 .empty-link:hover {
-  transform: translateY(-2px);
+  filter: brightness(0.95);
 }
 
 // A messaging app: chats on the left, the open chat on the right
@@ -114,6 +114,17 @@
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+// A chat a bot handed to the team, or an agent took
+.team-mark {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--yolk);
+  color: var(--on-yolk);
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 
 .conversation-time {

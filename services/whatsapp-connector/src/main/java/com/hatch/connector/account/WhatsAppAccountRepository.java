@@ -12,6 +12,12 @@ interface WhatsAppAccountRepository extends JpaRepository<WhatsAppAccount, UUID>
 
     Optional<WhatsAppAccount> findByPhoneNumberId(String phoneNumberId);
 
+    default WhatsAppAccount getByPhoneNumberId(String phoneNumberId) {
+        return findByPhoneNumberId(phoneNumberId).orElseThrow(() -> new IllegalStateException("Phone number ID " + phoneNumberId + " isn't connected in this workspace"));
+    }
+
+    Optional<WhatsAppAccount> findFirstByWabaIdOrderByConnectedAtDesc(String wabaId);
+
     List<WhatsAppAccount> findAllByOrderByConnectedAtAsc();
 
     // Native SQL on purpose: Hibernate's @TenantId filter doesn't apply to it. Only for NumberOwners.

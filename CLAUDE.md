@@ -8,8 +8,7 @@ This is my final year project. I'm a senior software developer working full time
 
 - **Build chatbot flows visually.** Drag and drop steps, no code.
 - **Use their approved WhatsApp templates** in flows and send them from the platform.
-- **Call webhooks** from a flow to send data to their own systems.
-- **Read and write to their own database** from a flow.
+- **Call webhooks** from a flow to send data to their own systems and use what comes back.
 - **See their WhatsApp chats live** and reply directly from the platform, like a shared inbox.
 - **Set trigger rules** that decide when a chatbot starts (keywords, first message, button replies, etc.).
 
@@ -71,8 +70,9 @@ After every file edit, a hook checks Java and TypeScript against the code princi
 - **Database:** PostgreSQL. Each service owns its own database. Flyway for migrations.
 - **Messaging between services:** RabbitMQ.
 - **Auth:** Keycloak (OAuth2 / OpenID Connect). The gateway is the OAuth2 client and keeps the tokens; the browser only gets an HttpOnly session cookie. Services are OAuth2 resource servers that validate the token. Keycloak knows who you are; platform-service owns workspaces and memberships.
+- **Email:** Keycloak sends its own emails (verify email) over SMTP. Mailpit catches them, locally and on staging, so nothing reaches a real inbox yet (decisions.md, 2026-12-13).
 - **Multi-tenancy:** a workspace is a tenant. Shared database per service, a `workspace_id` on every customer table, enforced with Hibernate's `@TenantId`.
-- **Local setup:** Docker Compose for Postgres, RabbitMQ, Keycloak and any service I'm not working on.
+- **Local setup:** Docker Compose for Postgres, RabbitMQ, Keycloak, Mailpit and any service I'm not working on.
 - **Tests:** JUnit 5 and Testcontainers on the backend, Angular's default setup on the frontend.
 
 ## Architecture
@@ -84,7 +84,7 @@ Microservices, but not too many. Each one has a clear job. The full details are 
 | `gateway` | Single entry point. Routing, login through Keycloak, passes the user's token on to services. Spring Cloud Gateway. |
 | `platform-service` | The website data: users, workspaces, flows (the saved designs), trigger rules, gamification. |
 | `whatsapp-connector` | The only service that talks to Meta. Webhooks in, messages out. Owns the WhatsApp numbers, access tokens and templates. |
-| `flow-engine` | Runs the chatbots. Matches triggers, runs flows step by step, runs webhook and database steps. Owns customers' database connections. |
+| `flow-engine` | Runs the chatbots. Matches triggers, runs flows step by step, runs webhook steps. Owns each workspace's webhook signing secret. |
 | `inbox-service` | Live chat. Contacts, conversation history, WebSocket updates, human takeover. |
 | `shared-events` | Not a service. A small module holding only the event records. |
 | `meta-simulator` | Not part of Hatch. A stand-in for Meta (Graph API and webhooks) with a pretend phone, for testing without real numbers. Runs on the staging server as its own compose project, at its own HTTPS address. |
@@ -107,16 +107,17 @@ Rules:
 
 - **24-hour window:** free-form WhatsApp messages can only be sent within 24 hours of the customer's last message. After that, only approved templates. Every part of the system that sends or shows messages respects this.
 - **Workspaces:** every query on customer data is scoped by workspace, through `@TenantId`, not by hand. The current workspace comes with each request and is checked against the user's memberships before any data is touched. One customer must never see another customer's data.
-- **Secrets:** WhatsApp tokens and customers' database credentials are encrypted at rest. Never logged, never sent to the frontend. Only the service that uses a secret stores it.
+- **Secrets:** WhatsApp tokens are encrypted at rest. Never logged, never sent to the frontend. Webhook signing secrets are encrypted at rest too, but a workspace's members can see theirs, since they need it to check signatures (decisions.md, 2026-12-12). Only the service that uses a secret stores it.
 - **Duplicates:** Meta and RabbitMQ can both deliver the same thing twice. Every event handler is idempotent.
 
 ## Design and UI vibe
 
-Slightly gamified, with a social media feel. Fun to use, but still something a business would trust.
+A business tool first: crisp and enterprise-grade, with a light gamified layer on top. Something a business trusts that's still pleasant to use.
 
-- Looks like a modern social app: rounded cards, avatars everywhere, bold accent colours, smooth small animations, dark mode.
+- Looks like a modern SaaS product: small corners (6–8px, from the radius tokens), 1px borders, light shadows, Inter, a restrained palette with yolk as the accent, avatars, quick and subtle animations (no bounces or hover lifts), dark mode.
+- Flow steps are colour-coded by what they do (messages, questions, logic, integrations, timing and team), in the palette and on the canvas.
 - The inbox should feel like a messaging app, not a ticketing system.
-- Light gamification: XP and levels for using the platform, badges for milestones (first flow published, first 100 messages, first template sent), streaks, onboarding as a checklist with a progress bar, a small celebration when a flow goes live.
+- Light gamification: badges for milestones (first flow published, first 100 messages, first template sent), onboarding as a checklist with a progress bar, a small celebration when a flow goes live.
 - An activity feed on the dashboard, like a social timeline ("Your Welcome Bot just handled 50 chats 🎉").
 - The flow builder is the main screen. Dragging things around should feel smooth and satisfying.
 - Don't overdo it. Gamification never gets in the way of getting work done.
@@ -125,7 +126,6 @@ Slightly gamified, with a social media feel. Fun to use, but still something a b
 
 - The mascot is a small bird. Use it in empty states, onboarding and celebrations.
 - Creating a bot is "hatching" one. The main create button says "Hatch a new bot".
-- Levels follow the egg → chick → fledgling → bird idea.
 - Never use "WhatsApp", "Whats" or "Wa" in our name, logo or domain (Meta's brand rules). Only mention WhatsApp to describe what we connect to, e.g. "Connect your WhatsApp Business account".
 
 ## Project layout
@@ -158,7 +158,7 @@ Each service folder has a one-line `CLAUDE.md` that loads its knowledge file. Ed
 Infrastructure, from the project root (needs Docker Desktop running):
 
 ```
-docker compose -f infra/docker-compose.yml up -d --wait                    # Postgres on 5432, RabbitMQ on 5672 (UI on 15672, hatch / hatch), Keycloak on 8180 (see infra/keycloak/README.md)
+docker compose -f infra/docker-compose.yml up -d --wait                    # Postgres on 5432, RabbitMQ on 5672 (UI on 15672, hatch / hatch), Keycloak on 8180 (see infra/keycloak/README.md), Mailpit's inbox on 8025
 docker compose -f infra/docker-compose.yml --profile apps up -d --build   # plus all five services on 8080-8084, built from source
 docker compose -f infra/docker-compose.yml --profile apps down            # stop everything; add -v to also wipe the data
 ```
@@ -181,7 +181,7 @@ npx ng test --watch=false      # unit tests (Vitest)
 npx ng build                   # production build
 ```
 
-Ports: gateway 8080, platform-service 8081, whatsapp-connector 8082, flow-engine 8083, inbox-service 8084, meta-simulator 8090, frontend 4200. Health through the gateway: `/api/status/{gateway,platform,connector,engine,inbox}`. The app's status page is `localhost:4200/status`.
+Ports: gateway 8080, platform-service 8081, whatsapp-connector 8082, flow-engine 8083, inbox-service 8084, meta-simulator 8090, Mailpit 8025, frontend 4200. Health through the gateway: `/api/status/{gateway,platform,connector,engine,inbox}`. The app's status page is `localhost:4200/status`.
 
 Staging server (`https://62-83-135-66.sslip.io`, details in `claude-kit/features/003-staging-server/technical.md`):
 
@@ -194,6 +194,8 @@ cd ~/hatch/app/infra && docker compose --env-file ~/hatch/.env -f docker-compose
 On the server, `~/hatch/app` is replaced on every deploy, and `~/hatch/.env` holds the staging secrets (never in git, never overwritten; missing ones are generated on deploy).
 
 Keycloak on staging: sign-in at `https://auth.62-83-135-66.sslip.io`. The admin console is only reachable through an SSH tunnel (`-L 8180:localhost:8180`, then `http://localhost:8180/admin`); details in `infra/keycloak/README.md`.
+
+Mailpit on staging: every email Hatch sends lands at `https://mail.62-83-135-66.sslip.io` (user `hatch`, password `MAILPIT_PASSWORD` in `~/hatch/.env`). Keycloak's email settings on an existing realm: `infra/keycloak/apply-email-settings.sh`, as in `infra/keycloak/README.md`.
 
 Meta simulator (`https://sim.62-83-135-66.sslip.io`; details in `infra/simulator/README.md`):
 - It runs on the staging server as its own compose project, with its code in `~/meta-simulator/app` and its secrets in `~/meta-simulator/.env`, so Hatch deploys don't restart it.

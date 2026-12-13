@@ -1,29 +1,9 @@
+@use 'settings-panel';
+
 .page-title {
   font-size: clamp(2rem, 4vw, 2.6rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 720px;
-  margin-top: 28px;
-  padding: 28px;
-  background: var(--surface);
-  border-radius: var(--radius-panel);
-}
-
-.panel-title {
-  font-size: 1.45rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.panel-hint {
-  margin-top: -10px;
-  color: var(--ink-soft);
+  letter-spacing: -0.03em;
 }
 
 // A small moment when a number goes live: the chick pops in
@@ -81,7 +61,7 @@
   background: var(--robin-soft);
   color: var(--robin);
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .number-text {
@@ -142,75 +122,6 @@
   margin-top: 4px;
   color: var(--ink-soft);
   font-size: 0.95rem;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.field-label {
-  font-weight: 700;
-}
-
-.field-input {
-  padding: 11px 14px;
-  border: 2px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--mist);
-  color: var(--ink);
-  font: inherit;
-  transition: border-color 150ms ease;
-}
-
-.field-input:focus-visible {
-  border-color: var(--focus);
-  outline: none;
-}
-
-.field-hint {
-  color: var(--ink-soft);
-  font-size: 0.85rem;
-}
-
-.field-warning,
-.error {
-  padding: 10px 14px;
-  border-radius: var(--radius-control);
-  background: var(--ember-soft);
-  color: var(--ember);
-  font-weight: 600;
-}
-
-.button-primary,
-.button-secondary {
-  align-self: flex-start;
-  padding: 11px 22px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  font-weight: 800;
-  cursor: pointer;
-  transition: transform 150ms ease, opacity 150ms ease;
-}
-
-.button-primary {
-  background: var(--yolk);
-  color: var(--on-yolk);
-}
-
-.button-secondary {
-  background: var(--surface-sunken);
-}
-
-.button-primary:hover:not(:disabled),
-.button-secondary:hover {
-  transform: translateY(-2px);
-}
-
-.button-primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 @keyframes pop-in {

@@ -79,6 +79,45 @@ class IncomingMessageTests {
     }
 
     @Test
+    void passesOnATappedQuickReplyWithItsButtonsText() throws Exception {
+        Queue published = listenForReceivedMessages();
+        String phoneNumberId = connectedNumber(UUID.randomUUID());
+        deliver(quickReply(phoneNumberId, newWamid())).andExpect(status().isOk());
+        MessageReceived event = nextEvent(published, 5000);
+        assertThat(event.type()).isEqualTo("button");
+        assertThat(event.text()).isEqualTo("On my way");
+        assertThat(event.choiceId()).isEqualTo("On my way");
+        assertThat(lastIncomingAt(phoneNumberId)).isEqualTo(Instant.ofEpochSecond(SENT_AT_SECONDS));
+    }
+
+    @Test
+    void passesOnATappedReplyButtonWithItsTitleAndID() throws Exception {
+        Queue published = listenForReceivedMessages();
+        deliver(buttonReply(connectedNumber(UUID.randomUUID()), newWamid())).andExpect(status().isOk());
+        MessageReceived event = nextEvent(published, 5000);
+        assertThat(event.type()).isEqualTo("interactive");
+        assertThat(event.text()).isEqualTo("Delivery");
+        assertThat(event.choiceId()).isEqualTo("b1:delivery");
+    }
+
+    @Test
+    void passesOnAPickedListRowWithItsTitleAndID() throws Exception {
+        Queue published = listenForReceivedMessages();
+        deliver(listReply(connectedNumber(UUID.randomUUID()), newWamid())).andExpect(status().isOk());
+        MessageReceived event = nextEvent(published, 5000);
+        assertThat(event.type()).isEqualTo("interactive");
+        assertThat(event.text()).isEqualTo("Rye");
+        assertThat(event.choiceId()).isEqualTo("l1:rye");
+    }
+
+    @Test
+    void leavesTheChoiceOfATypedMessageEmpty() throws Exception {
+        Queue published = listenForReceivedMessages();
+        deliver(textMessage(connectedNumber(UUID.randomUUID()), newWamid())).andExpect(status().isOk());
+        assertThat(nextEvent(published, 5000).choiceId()).isNull();
+    }
+
+    @Test
     void publishesAMessageMetaSendsTwiceOnlyOnce() throws Exception {
         Queue published = listenForReceivedMessages();
         String webhook = textMessage(connectedNumber(UUID.randomUUID()), newWamid());
@@ -151,6 +190,24 @@ class IncomingMessageTests {
     private static String textMessage(String phoneNumberId, String wamid, long sentAtSeconds) {
         return """
                 {"object":"whatsapp_business_account","entry":[{"id":"100000000000001","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"%s"},"contacts":[{"profile":{"name":"Sam"},"wa_id":"%s"}],"messages":[{"from":"%s","id":"%s","timestamp":"%d","type":"text","text":{"body":"Do you have this in green?"}}]}}]}]}""".formatted(phoneNumberId, CUSTOMER_WA_ID, CUSTOMER_WA_ID, wamid, sentAtSeconds);
+    }
+
+    // Meta's sample for a quick-reply button tapped under a template
+    private static String quickReply(String phoneNumberId, String wamid) {
+        return """
+                {"object":"whatsapp_business_account","entry":[{"id":"100000000000001","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"%s"},"contacts":[{"profile":{"name":"Sam"},"wa_id":"%s"}],"messages":[{"context":{"from":"15550001111","id":"wamid.TEMPLATE"},"from":"%s","id":"%s","timestamp":"%d","type":"button","button":{"text":"On my way","payload":"On my way"}}]}}]}]}""".formatted(phoneNumberId, CUSTOMER_WA_ID, CUSTOMER_WA_ID, wamid, SENT_AT_SECONDS);
+    }
+
+    // Meta's sample for a reply button tapped under an interactive message
+    private static String buttonReply(String phoneNumberId, String wamid) {
+        return """
+                {"object":"whatsapp_business_account","entry":[{"id":"100000000000001","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"%s"},"contacts":[{"profile":{"name":"Sam"},"wa_id":"%s"}],"messages":[{"context":{"from":"15550001111","id":"wamid.BUTTONS"},"from":"%s","id":"%s","timestamp":"%d","type":"interactive","interactive":{"type":"button_reply","button_reply":{"id":"b1:delivery","title":"Delivery"}}}]}}]}]}""".formatted(phoneNumberId, CUSTOMER_WA_ID, CUSTOMER_WA_ID, wamid, SENT_AT_SECONDS);
+    }
+
+    // Meta's sample for a row picked from a list message
+    private static String listReply(String phoneNumberId, String wamid) {
+        return """
+                {"object":"whatsapp_business_account","entry":[{"id":"100000000000001","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"%s"},"contacts":[{"profile":{"name":"Sam"},"wa_id":"%s"}],"messages":[{"context":{"from":"15550001111","id":"wamid.LIST"},"from":"%s","id":"%s","timestamp":"%d","type":"interactive","interactive":{"type":"list_reply","list_reply":{"id":"l1:rye","title":"Rye","description":"Dark and dense"}}}]}}]}]}""".formatted(phoneNumberId, CUSTOMER_WA_ID, CUSTOMER_WA_ID, wamid, SENT_AT_SECONDS);
     }
 
     private static String newWamid() {

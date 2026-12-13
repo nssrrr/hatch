@@ -1,0 +1,22 @@
+@use 'panel';
+
+.bar {
+  height: 6px;
+  margin: 14px 16px 4px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--yolk);
+  transition: width 200ms ease-out;
+}
+
+.steps {
+  margin: 0;
+  padding: 6px 0 8px;
+  list-style: none;
+}

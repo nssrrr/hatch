@@ -30,12 +30,14 @@ class ReplyService {
     private final MessageRepository messages;
     private final RabbitTemplate events;
     private final ApplicationEventPublisher changes;
+    private final TeamChats teamChats;
 
-    ReplyService(ConversationRepository conversations, MessageRepository messages, RabbitTemplate events, ApplicationEventPublisher changes) {
+    ReplyService(ConversationRepository conversations, MessageRepository messages, RabbitTemplate events, ApplicationEventPublisher changes, TeamChats teamChats) {
         this.conversations = conversations;
         this.messages = messages;
         this.events = events;
         this.changes = changes;
+        this.teamChats = teamChats;
     }
 
     // Stores the reply and publishes message.send in one transaction: if the event can't be published, nothing is stored
@@ -49,6 +51,7 @@ class ReplyService {
         if (!conversation.isOpenForRepliesAt(Instant.now())) throw new ReplyWindowClosedException(conversationId);
         Message reply = messages.save(Message.reply(request.id(), conversation, request.text(), agent));
         conversation.replied(reply.getSentAt());
+        teamChats.takeOver(conversation, agent, reply.getSentAt());
         events.convertAndSend(MessagingConfig.EVENTS_EXCHANGE, MessageSend.ROUTING_KEY, sendRequestFor(reply, conversation));
         changes.publishEvent(new ConversationChanged(conversation.getWorkspaceId(), conversationId));
         log.info("Queued reply {} in conversation {}", reply.getId(), conversationId);
@@ -83,6 +86,6 @@ class ReplyService {
     }
 
     private static MessageSend sendRequestFor(Message reply, Conversation conversation) {
-        return new MessageSend(UUID.randomUUID(), conversation.getWorkspaceId(), Instant.now(), reply.getId(), conversation.getPhoneNumberId(), conversation.getContact().getWaId(), reply.getType(), reply.getText(), MessageSend.Sender.AGENT);
+        return new MessageSend(UUID.randomUUID(), conversation.getWorkspaceId(), Instant.now(), reply.getId(), conversation.getPhoneNumberId(), conversation.getContact().getWaId(), reply.getType(), reply.getText(), MessageSend.Sender.AGENT, null, null);
     }
 }

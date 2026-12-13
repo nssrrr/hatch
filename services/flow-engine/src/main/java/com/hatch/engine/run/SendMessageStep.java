@@ -14,7 +14,6 @@ class SendMessageStep {
         this.outgoing = outgoing;
     }
 
-    // Returns the output the run leaves by
     String run(SendMessageNode node, FlowRun run, MessageReceived received, int stepNumber) {
         String text = MessageText.render(node.text(), received.contactName(), received.contactWaId(), run.getVariables());
         outgoing.send(received, node.id(), stepNumber, text);

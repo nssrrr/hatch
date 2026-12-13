@@ -1,5 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
-import { comparesNumbers, comparesWithValue, CONDITION_OPERATORS } from './flow-graph';
+import { namesWithCurrent } from './flow-variables';
+import { comparesNumbers, comparesWithValue, CONDITION_OPERATORS } from './step-choices';
 import { ConditionNode, ConditionOperator } from './flow.models';
 
 // Edits a Condition node: which kept answer it checks, how, and against what. Yes and no are its two outputs.
@@ -10,15 +11,13 @@ import { ConditionNode, ConditionOperator } from './flow.models';
 })
 export class ConditionInspector {
   readonly node = input.required<ConditionNode>();
-  // The names the flow keeps answers under (keptVariables in flow-graph.ts)
+  // The names the flow keeps answers under (variableNames in flow-variables.ts)
   readonly variables = input<readonly string[]>([]);
   readonly changed = output<ConditionNode>();
 
   protected readonly operators = CONDITION_OPERATORS;
-  // The node's own answer stays on the list even when no step keeps it any more, so the choice doesn't silently change.
-  // Publish then says which step to fix.
-  protected readonly answers = computed(() => withCurrent(this.variables(), this.node().variable));
-  protected readonly noAnswersYet = computed(() => this.answers().length === 0);
+  protected readonly variableChoices = computed(() => namesWithCurrent(this.variables(), this.node().variable));
+  protected readonly noVariablesYet = computed(() => this.variableChoices().length === 0);
   protected readonly needsValue = computed(() => comparesWithValue(this.node().operator));
   protected readonly numeric = computed(() => comparesNumbers(this.node().operator));
   protected readonly valuePlaceholder = computed(() => (this.numeric() ? '8' : 'yes'));
@@ -37,9 +36,4 @@ export class ConditionInspector {
   protected setValue(value: string): void {
     this.changed.emit({ ...this.node(), value });
   }
-}
-
-function withCurrent(variables: readonly string[], current: string): readonly string[] {
-  if (current.length === 0 || variables.includes(current)) return variables;
-  return [...variables, current];
 }

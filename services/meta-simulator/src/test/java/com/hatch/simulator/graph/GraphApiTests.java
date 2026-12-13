@@ -91,6 +91,34 @@ class GraphApiTests {
     }
 
     @Test
+    @DirtiesContext
+    void deliversAnApprovedTemplateFilledInToACustomerWhoNeverWrote() throws Exception {
+        String orderReady = templateTo("15550199009", "order_ready", "en_US", "{\"type\":\"body\",\"parameters\":[{\"type\":\"text\",\"text\":\"Sam\"},{\"type\":\"text\",\"text\":\"#2001\"}]}");
+        sendMessage(BAKERY_NUMBER, BAKERY_TOKEN, orderReady).andExpect(status().isOk()).andExpect(jsonPath("$.messages[0].id").value(startsWith("wamid.")));
+        ChatMessage delivered = phone.messages().getLast();
+        assertThat(delivered.template()).isTrue();
+        assertThat(delivered.text()).isEqualTo("Your order is ready\n\nHi Sam, your order #2001 is ready for pickup at Sunny Side Bakery. See you soon!\n\nReply STOP to stop these messages");
+    }
+
+    @Test
+    void refusesATemplateThatIsNotApprovedLikeMeta() throws Exception {
+        ResultActions result = sendMessage(BAKERY_NUMBER, BAKERY_TOKEN, templateTo("15550199001", "free_bread", "en_US", null));
+        result.andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value(132001)).andExpect(jsonPath("$.error.message").value("(#132001) Template name does not exist in the translation"));
+    }
+
+    @Test
+    void refusesATemplateInALanguageItDoesNotHave() throws Exception {
+        sendMessage(BAKERY_NUMBER, BAKERY_TOKEN, templateTo("15550199001", "hello_world", "fr", null)).andExpect(jsonPath("$.error.code").value(132001));
+    }
+
+    @Test
+    void refusesATemplateWithoutAParameterForEachVariableLikeMeta() throws Exception {
+        String oneMissing = templateTo("15550199001", "order_ready", "en_US", "{\"type\":\"body\",\"parameters\":[{\"type\":\"text\",\"text\":\"Sam\"}]}");
+        ResultActions result = sendMessage(BAKERY_NUMBER, BAKERY_TOKEN, oneMissing);
+        result.andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value(132000));
+    }
+
+    @Test
     void refusesToSendFromANumberTheTokenCannotSee() throws Exception {
         ResultActions result = sendMessage(BAKERY_NUMBER, GYM_TOKEN, textTo("15550199001", "Hi"));
         result.andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value(100)).andExpect(jsonPath("$.error.error_subcode").value(33));
@@ -147,6 +175,13 @@ class GraphApiTests {
     private ResultActions sendMessage(String phoneNumberId, String token, String body) throws Exception {
         MockHttpServletRequestBuilder request = post("/v27.0/" + phoneNumberId + "/messages").header("Authorization", token).contentType(MediaType.APPLICATION_JSON);
         return mockMvc.perform(request.content(body));
+    }
+
+    // A template message as Meta documents it, with no components when component is null
+    private static String templateTo(String to, String name, String language, String component) {
+        String components = component == null ? "" : ",\"components\":[" + component + "]";
+        return """
+                {"messaging_product":"whatsapp","recipient_type":"individual","to":"%s","type":"template","template":{"name":"%s","language":{"code":"%s"}%s}}""".formatted(to, name, language, components);
     }
 
     // The body Hatch's connector sends, as Meta documents it

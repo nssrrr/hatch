@@ -19,13 +19,27 @@
   --shell: #f4efe6;
   --focus: #6c56f0;
 
-  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
-  --font-body: 'Figtree', system-ui, sans-serif;
+  // One colour per kind of flow step (StepGroup in flow-graph.ts), so steps that do the same job look alike
+  --step-question: #6d4fd8;
+  --step-question-soft: #ebe6fb;
+  --step-logic: #2f63c9;
+  --step-logic-soft: #e0e9fa;
+  --step-integration: #b4501a;
+  --step-integration-soft: #fbe6d8;
+  --step-control: #56617a;
+  --step-control-soft: #e6e9ef;
 
-  --radius-pill: 999px;
-  --radius-panel: 24px;
-  --radius-control: 14px;
+  --font-display: 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+
+  // Small and square-ish: a tool a business trusts, not a toy. Avatars stay round (50%).
+  --radius-pill: 6px;
+  --radius-panel: 8px;
+  --radius-control: 6px;
+  --shadow-raised: 0 1px 2px rgb(29 23 51 / 0.06), 0 1px 3px rgb(29 23 51 / 0.08);
+  --shadow-lifted: 0 2px 4px rgb(29 23 51 / 0.06), 0 4px 12px rgb(29 23 51 / 0.1);
   --rail-width: 232px;
+  --rail-width-collapsed: 80px;
 
   color-scheme: light;
 }
@@ -44,6 +58,14 @@
   --ember-soft: #4a1f33;
   --shell: #3a3258;
   --focus: #a596ff;
+  --step-question: #b7a6ff;
+  --step-question-soft: #2d2550;
+  --step-logic: #86aaf5;
+  --step-logic-soft: #1f2d4f;
+  --step-integration: #ffa36b;
+  --step-integration-soft: #45291b;
+  --step-control: #aab3c8;
+  --step-control-soft: #2c2f40;
 
   color-scheme: dark;
 }
@@ -64,6 +86,37 @@
   box-sizing: border-box;
 }
 
+// A flow step's colours by its group, for the palette and the canvas cards: --group for the icon and the card's top edge
+[data-group] {
+  --group: var(--robin);
+  --group-soft: var(--robin-soft);
+}
+
+[data-group='start'] {
+  --group: var(--yolk);
+  --group-soft: var(--yolk-soft);
+}
+
+[data-group='question'] {
+  --group: var(--step-question);
+  --group-soft: var(--step-question-soft);
+}
+
+[data-group='logic'] {
+  --group: var(--step-logic);
+  --group-soft: var(--step-logic-soft);
+}
+
+[data-group='integration'] {
+  --group: var(--step-integration);
+  --group-soft: var(--step-integration-soft);
+}
+
+[data-group='control'] {
+  --group: var(--step-control);
+  --group-soft: var(--step-control-soft);
+}
+
 body {
   margin: 0;
   background: var(--mist);
@@ -79,7 +132,8 @@ h2,
 h3 {
   margin: 0;
   font-family: var(--font-display);
-  line-height: 1.1;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 
 p {
@@ -95,9 +149,75 @@ button {
   color: inherit;
 }
 
+// The one look for action buttons (and links that act like them): `button` plus one of primary, secondary, quiet or
+// danger, and `small` inside cards and inspectors. Components only add layout (margins, alignment), never colours.
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, filter 120ms ease;
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.button.small {
+  padding: 6px 12px;
+  font-size: 0.875rem;
+}
+
+.button.primary {
+  background: var(--yolk);
+  color: var(--on-yolk);
+}
+
+.button.primary:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+.button.secondary {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.button.secondary:hover:not(:disabled) {
+  background: var(--surface-sunken);
+}
+
+.button.quiet {
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+.button.quiet:hover:not(:disabled) {
+  background: var(--surface-sunken);
+  color: var(--ink);
+}
+
+.button.danger {
+  background: var(--ember-soft);
+  color: var(--ember);
+}
+
+.button.danger:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
 :focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

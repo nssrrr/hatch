@@ -34,6 +34,7 @@ class GatewayRoutesTests {
     @Test
     void sendsApiCallsToTheServiceThatOwnsThem() {
         assertThat(targetOf("/api/flows/42")).hasToString("http://localhost:8081");
+        assertThat(targetOf("/api/invites/accept")).hasToString("http://localhost:8081");
         assertThat(targetOf("/api/templates")).hasToString("http://localhost:8082");
         assertThat(targetOf("/webhooks/meta")).hasToString("http://localhost:8082");
         assertThat(targetOf("/api/runs/7")).hasToString("http://localhost:8083");

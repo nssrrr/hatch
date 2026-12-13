@@ -58,7 +58,7 @@
 .title {
   margin-top: 12px;
   font-size: 1.5rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
   animation: rise-in 360ms ease 900ms both;
@@ -73,12 +73,6 @@
 .close-button {
   margin-top: 20px;
   padding: 11px 24px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--yolk);
-  color: var(--on-yolk);
-  font-weight: 800;
-  cursor: pointer;
   animation: rise-in 360ms ease 1100ms both;
 }
 

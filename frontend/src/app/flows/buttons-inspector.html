@@ -1,0 +1,22 @@
+<hatch-message-text-field label="Message" fieldId="buttons-text" placeholder="Pick up or delivery?" [text]="node().text" [variables]="variables()" [maxLength]="maxTextLength" [rows]="4" (textChanged)="setText($event)" />
+
+<section class="field" aria-labelledby="choices-label">
+  <h3 id="choices-label" class="field-label">Buttons</h3>
+  <ul class="choices">
+    @for (choice of node().choices; track choice.id; let index = $index) {
+      <li class="choice">
+        <input #titleBox class="text-input" type="text" autocomplete="off" placeholder="e.g. Delivery" [attr.aria-label]="'Button ' + (index + 1)" [maxLength]="maxTitleLength" [value]="choice.title" (input)="setTitle(choice.id, titleBox.value)" />
+        <span class="count" aria-hidden="true">{{ choice.title.length }}/{{ maxTitleLength }}</span>
+        @if (canRemove()) {
+          <button class="choice-remove" type="button" [attr.aria-label]="removeLabel(choice)" (click)="removeChoice(choice.id)">×</button>
+        }
+      </li>
+    }
+  </ul>
+  @if (canAdd()) {
+    <button class="button secondary small add-choice" type="button" (click)="addChoice()">+ Add a button</button>
+  }
+  <p class="field-hint">Each button is its own way out of this step. If the customer types instead of tapping, the bot goes by "other".</p>
+</section>
+
+<hatch-variable-name-field label="Keep the tapped button as" fieldId="buttons-variable" placeholder="delivery" hint="Optional. Later steps can use the button's title, or the customer's typed reply, under this name." [name]="node().variable" (nameChanged)="setVariable($event)" />

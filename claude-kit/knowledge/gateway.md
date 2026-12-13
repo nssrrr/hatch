@@ -18,7 +18,7 @@ No database. From 002, each user's login session, which holds their tokens.
 | Path | Goes to | Login needed (from 002) |
 |---|---|---|
 | `/api/status/{gateway,platform,connector,engine,inbox}` | that part's `/actuator/health` | no |
-| `/api/workspaces/**`, `/api/flows/**`, `/api/progress/**`, `/api/activity/**` | platform-service | yes |
+| `/api/workspaces/**`, `/api/invites/**` (017), `/api/flows/**`, `/api/progress/**`, `/api/activity/**` | platform-service | yes |
 | `/api/whatsapp/**`, `/api/templates/**` | whatsapp-connector | yes |
 | `/api/connections/**`, `/api/runs/**` | flow-engine | yes |
 | `/api/inbox/**`, `/ws/inbox` | inbox-service | yes |
@@ -32,7 +32,7 @@ The gateway answers `/api/auth/**` itself (login, callback, logout). `/api/me` g
 
 - OAuth2 client using the authorization code flow with PKCE against Keycloak (`security/SecurityConfig`, `security/KeycloakClientConfig`). Tokens stay in the gateway's session. The browser gets an HttpOnly session cookie and an `XSRF-TOKEN` cookie, nothing else.
 - `GET /api/auth/login/keycloak` starts login; Keycloak returns to `/api/auth/callback/keycloak`. `POST /api/auth/logout` (with CSRF) also ends the Keycloak session.
-- API calls without a session get 401, never a redirect.
+- API calls without a session get 401, never a redirect. So do calls whose Keycloak login has ended: `EndedLoginFilter` ends the gateway session on a failed token refresh (002, Bugs fixed, 2026-12-12).
 - The Keycloak registration is built by hand: browser URLs come from `hatch.keycloak.public-url`, back-channel URLs from `internal-url`, and the issuer is always the public URL.
 - **Workspace check** (`workspace/WorkspaceMembershipFilter`): `X-Workspace-Id` on `/api/**` or `/ws/**` (except `/api/me`, `/api/status/**`, `/api/auth/**`) is checked against platform-service's `/internal/memberships`, using the user's token. The result is 400 for a non-UUID, 403 for a non-member, or forward. Confirmed memberships are cached for 60 seconds. Everywhere else the header is removed, so services can trust it. On `/ws/**`, where browsers can't set headers, `?workspace=<id>` becomes `X-Workspace-Id` first and goes through the same check (a header the client did send wins); elsewhere the parameter is ignored (005).
 - **WebSocket login:** `TokenRelay` works on the `/ws/inbox` handshake as on any route. What stops another site opening a signed-in socket is the session cookie's `SameSite=Lax` (decisions.md, 2026-12-07): keep it.
@@ -54,6 +54,7 @@ The gateway answers `/api/auth/**` itself (login, callback, logout). `/api/me` g
 - No `WebClient.Builder` bean exists here (Spring Boot 4 moved it to a module we don't use). Use `WebClient.builder()`.
 - Docker's DNS answers with a 10-minute TTL, and Reactor Netty caches it that long, so after a redeploy the gateway kept calling services' old addresses. `DnsConfig` caps the cache at 5 seconds. Any new `HttpClient` or `WebClient` that calls a service should go through `DnsConfig.withShortDnsCache` (003, Bugs fixed).
 - Don't switch the Keycloak client back to `issuer-uri` discovery: inside Docker it would fail its own issuer check (see `KeycloakClientConfig`).
+- The gateway's session can outlive the Keycloak login behind it: sessions live in memory, any request keeps one alive (status checks included), and deploys don't restart an unchanged gateway. A failed refresh is a `ClientAuthorizationException`, and later calls a `ClientAuthorizationRequiredException` that Spring answers with a redirect. Keep `EndedLoginFilter` inside Spring Security's filters, or that redirect wins (002, Bugs fixed).
 - On this Windows machine, startup can fail with `Unable to establish loopback connection`. Fix it with `-Djdk.net.unixdomain.tmpdir` (see Commands in `CLAUDE.md`).
 
 ## Open questions
@@ -67,3 +68,4 @@ The gateway answers `/api/auth/**` itself (login, callback, logout). `/api/me` g
 - [002-login-and-workspaces](../features/002-login-and-workspaces/technical.md): Keycloak login (OAuth2 client, session, CSRF), token relay, and the `X-Workspace-Id` membership check.
 - [004-connect-and-receive](../features/004-connect-and-receive/technical.md): no code change. A test proves `/webhooks/meta` gets through without login or CSRF.
 - [005-live-chat-and-replies](../features/005-live-chat-and-replies/technical.md): `?workspace=` on `/ws/**` (slice 4); `DnsConfig`, the 5-second DNS cache (003's bug, found in slice 1).
+- [017-team-members](../features/017-team-members/technical.md): `/api/invites/**` on the `platform-api` route. No filter change: invite calls carry the user's own workspace header, which passes the check, and platform-service ignores it there.

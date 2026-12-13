@@ -1,0 +1,27 @@
+<section class="field">
+  <label class="field-label" for="webhook-url">Your system's address</label>
+  <input #url id="webhook-url" class="text-input" type="url" inputmode="url" autocomplete="off" spellcheck="false" [placeholder]="placeholder" [value]="node().url" (input)="setUrl(url.value)" />
+</section>
+
+<p class="field-hint">The bot sends a POST with the customer's name, number and every value it kept so far, as JSON: <code>{{ sentExample }}</code></p>
+<p class="field-hint">A 2xx answer within 10 seconds goes on by <strong>worked</strong>. Anything else, or no answer, goes on by <strong>didn't work</strong>: tell the customer, or hand the chat to your team.</p>
+
+<section class="field" aria-labelledby="saves-label">
+  <h3 id="saves-label" class="field-label">Save from the answer</h3>
+  @if (node().saves.length > 0) {
+    <ul class="saves">
+      @for (save of node().saves; track $index; let index = $index) {
+        <li class="save">
+          <input #pathBox class="text-input" type="text" autocomplete="off" spellcheck="false" placeholder="order.status" [attr.aria-label]="pathLabel(index)" [value]="save.path" (input)="setPath(index, pathBox.value)" />
+          <span class="arrow" aria-hidden="true">→</span>
+          <input #nameBox class="text-input" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="status" [attr.aria-label]="nameLabel(index)" [value]="save.variable" (input)="setVariable(index, nameBox.value)" />
+          <button class="save-remove" type="button" [attr.aria-label]="removeLabel(save)" (click)="removeSave(index)">×</button>
+        </li>
+      }
+    </ul>
+  }
+  @if (canAddSave()) {
+    <button class="button secondary small add-save" type="button" (click)="addSave()">+ Save a value</button>
+  }
+  <p class="field-hint">Optional. If your system answers with JSON, keep parts of it for later steps: <code>order.status</code> → <code>status</code> lets a message say {{ statusExample }}. A place that isn't in the answer keeps nothing.</p>
+</section>

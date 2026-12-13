@@ -133,6 +133,6 @@ class IncomingMessageTests {
     }
 
     private static MessageReceived messageFrom(UUID workspaceId, String waId, Instant sentAt) {
-        return new MessageReceived(UUID.randomUUID(), workspaceId, Instant.now(), "wamid.TEST" + UUID.randomUUID(), PHONE_NUMBER_ID, waId, "Sam", "text", "Do you have this in green?", sentAt);
+        return new MessageReceived(UUID.randomUUID(), workspaceId, Instant.now(), "wamid.TEST" + UUID.randomUUID(), PHONE_NUMBER_ID, waId, "Sam", "text", "Do you have this in green?", sentAt, null);
     }
 }

@@ -1,7 +1,19 @@
 @if (bot()) {
   <span class="bot-avatar"><hatch-mascot /></span>
 }
+@if (tapLabel(); as label) {
+  <p class="bubble-quick-reply">{{ label }}</p>
+}
+@if (media(); as media) {
+  <p class="bubble-media">{{ media }}</p>
+}
+@if (header(); as header) {
+  <p class="bubble-header">{{ header }}</p>
+}
 <p class="bubble-text" [class.is-unsupported]="unsupported()">{{ body() }}</p>
+@if (footer(); as footer) {
+  <p class="bubble-footer">{{ footer }}</p>
+}
 <p class="bubble-meta">
   @if (sender(); as sender) {
     <span class="bubble-sender">{{ sender }}</span>
@@ -11,6 +23,14 @@
     <hatch-message-ticks [status]="status" />
   }
 </p>
+<ul class="bubble-buttons" aria-label="Buttons">
+  @for (button of buttons(); track $index) {
+    <li class="bubble-button" [title]="button.hint">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="button.icon" /></svg>
+      <span>{{ button.text }}</span>
+    </li>
+  }
+</ul>
 @if (message().failureReason; as reason) {
   <p class="bubble-failure" role="alert">Not sent: {{ reason }}</p>
 }

@@ -1,0 +1,10 @@
+@if (picked()) {
+  <p class="template-name">{{ node().templateName }} · {{ node().language }}</p>
+  <p class="bubble">{{ message() }}</p>
+  @if (node().waitForTap) {
+    <p class="waits">↩ Waits for a tap</p>
+  }
+}
+@if (!picked()) {
+  <p class="placeholder">Pick the template this step sends</p>
+}

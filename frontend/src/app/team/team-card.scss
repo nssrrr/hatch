@@ -1,0 +1,49 @@
+@use '../settings/settings-panel';
+
+:host {
+  display: block;
+}
+
+.people {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+.list-title {
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.invite-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.invite-row {
+  display: flex;
+  gap: 8px;
+}
+
+.invite-row .field-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.invite-row .button {
+  align-self: stretch;
+}
+
+.owner-only {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}

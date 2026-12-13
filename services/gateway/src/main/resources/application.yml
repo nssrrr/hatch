@@ -48,7 +48,7 @@ spring:
             - id: platform-api
               uri: ${hatch.services.platform}
               predicates:
-                - Path=/api/me,/api/workspaces/**,/api/flows/**,/api/progress/**,/api/activity/**
+                - Path=/api/me,/api/workspaces/**,/api/invites/**,/api/flows/**,/api/progress/**,/api/activity/**
               filters:
                 - TokenRelay=
             - id: connector-api

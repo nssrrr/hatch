@@ -17,7 +17,9 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "templates")
 class Template {
 
-    private static final String NO_REASON = "NONE";
+    static final String APPROVED = "APPROVED";
+    // Meta's rejected_reason for a template that isn't rejected
+    static final String NO_REASON = "NONE";
 
     @Id
     private UUID id;
@@ -37,7 +39,8 @@ class Template {
     private String components;
 
     private Instant syncedAt;
-    // When Meta last changed the status, from its status webhooks. A sync doesn't know it, so it's null until the first one.
+    // When the status last changed, as far as Hatch knows: Meta's time from a status webhook, or the time of the sync that
+    // saw it change. Null for a row stored before syncs set it.
     private Instant statusChangedAt;
 
     protected Template() {
@@ -56,6 +59,8 @@ class Template {
     }
 
     void syncedFrom(MetaTemplate meta, String components, Instant now) {
+        // The sync saw the status as it is now, so a webhook Meta sent before this can only be older news
+        if (!Objects.equals(status, meta.status())) this.statusChangedAt = now;
         this.name = meta.name();
         this.language = meta.language();
         this.category = meta.category();

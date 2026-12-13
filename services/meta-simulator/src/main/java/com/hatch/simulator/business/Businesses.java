@@ -48,6 +48,13 @@ public class Businesses {
         throw new IllegalArgumentException("No pretend business has WhatsApp Business Account ID " + wabaId);
     }
 
+    public Optional<Business> findByHookName(String hookName) {
+        for (Business business : all) {
+            if (business.hookName().equals(hookName)) return Optional.of(business);
+        }
+        return Optional.empty();
+    }
+
     public void subscribe(Business business) {
         subscribedWabaIds.add(business.wabaId());
     }

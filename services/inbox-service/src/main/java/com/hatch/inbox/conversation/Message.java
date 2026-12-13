@@ -11,13 +11,18 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.TenantId;
+import org.hibernate.type.SqlTypes;
 
-// One message in a conversation. text is null for anything but a text message.
+// One message in a conversation. text is null for media and other kinds the inbox doesn't show yet.
 // sentAt is Meta's time, in whole seconds; storedAt breaks the tie between messages sent in the same second.
 // Outgoing messages, an agent's reply or a bot's message, also have a status and a sender, and no wamid until Meta
-// accepts them. A reply also says which agent sent it.
+// accepts them. A reply also says which agent sent it. A template an agent sent also says which template, in which
+// language, and its text is the filled-in body.
 @Entity
 @Table(name = "messages")
 class Message {
@@ -60,6 +65,11 @@ class Message {
 
     private String sentBy;
     private String sentByName;
+    private String templateName;
+    private String templateLanguage;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    private List<String> choices;
 
     protected Message() {
     }
@@ -89,12 +99,31 @@ class Message {
         return reply;
     }
 
-    // flow-engine picks the ID, the same for a message sent again, so a redelivered message.send is one message
+    static Message template(UUID id, Conversation conversation, String text, String templateName, String templateLanguage, Agent agent) {
+        Message message = reply(id, conversation, text, agent);
+        message.type = "template";
+        message.templateName = templateName;
+        message.templateLanguage = templateLanguage;
+        return message;
+    }
+
+    // flow-engine picks the ID, the same for a message sent again, so a redelivered message.send is one message. A
+    // template keeps its name and language, so the chat can show it in full; an interactive message its choices' titles.
     static Message fromBot(Conversation conversation, MessageSend event) {
         Message message = new Message(event.messageId(), conversation, null, Direction.OUTGOING, event.type(), event.text(), event.occurredAt());
         message.status = Status.SENDING;
         message.sender = Sender.BOT;
+        if (event.interactive() != null) message.choices = titlesOf(event.interactive());
+        if (event.template() == null) return message;
+        message.templateName = event.template().name();
+        message.templateLanguage = event.template().language();
         return message;
+    }
+
+    private static List<String> titlesOf(MessageSend.Interactive interactive) {
+        List<String> titles = new ArrayList<>();
+        for (MessageSend.Interactive.Choice choice : interactive.choices()) titles.add(choice.title());
+        return titles;
     }
 
     // Meta accepted it. Setting the same wamid again is harmless, and a status that already moved past SENT stays.
@@ -160,5 +189,17 @@ class Message {
 
     String getSentByName() {
         return sentByName;
+    }
+
+    String getTemplateName() {
+        return templateName;
+    }
+
+    List<String> getChoices() {
+        return choices;
+    }
+
+    String getTemplateLanguage() {
+        return templateLanguage;
     }
 }

@@ -11,6 +11,10 @@ import org.testcontainers.utility.DockerImageName;
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 
+    // A made-up ENGINE_ENCRYPTION_KEY for the tests that make webhook secrets, as a @SpringBootTest property. The Webhook
+    // tests all use it with the localhost setting, so they share one Spring context.
+    public static final String ENCRYPTION_KEY = "hatch.engine.encryption-key=00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+
     @Bean
     @ServiceConnection
     PostgreSQLContainer postgresContainer() {

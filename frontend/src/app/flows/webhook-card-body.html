@@ -1,0 +1,9 @@
+@if (host(); as host) {
+  <p class="calls">Calls <strong class="host">{{ host }}</strong></p>
+}
+@if (!host()) {
+  <p class="empty">Paste your system's address</p>
+}
+@if (keeps().length > 0) {
+  <p class="keeps">Keeps @for (name of keeps(); track $index) {<span class="kept">{{ name }}</span>}</p>
+}

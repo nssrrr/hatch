@@ -1,7 +1,10 @@
 <div class="page-head">
   <h1 class="page-title">Templates</h1>
   @if (hasNumbers()) {
-    <button class="button-primary" type="button" [disabled]="syncing()" (click)="sync()">{{ syncLabel() }}</button>
+    <div class="sync">
+      <span class="synced-ago">{{ syncedAgo() }}</span>
+      <button class="button primary" type="button" [disabled]="syncing()" (click)="sync()">{{ syncLabel() }}</button>
+    </div>
   }
 </div>
 <p class="page-hint">Your WhatsApp message templates, as Meta has them. Create and edit them in WhatsApp Manager, then sync them here.</p>
@@ -12,6 +15,10 @@
 
 @if (syncError(); as error) {
   <p class="error" role="alert">{{ error }}</p>
+}
+
+@for (refusal of refusals(); track refusal) {
+  <p class="error" role="alert">{{ refusal }}</p>
 }
 
 @if (loadFailed()) {
@@ -35,19 +42,22 @@
   </section>
 }
 
-@if (templateList().length > 0) {
-  <ul class="templates" aria-label="Templates">
-    @for (template of templateList(); track template.id) {
-      <li class="template-card">
-        <div class="template-head">
-          <p class="template-name">{{ template.name }}</p>
-          <span class="pill" [attr.data-tone]="statusTone(template)">{{ statusLabel(template) }}</span>
-        </div>
-        <p class="template-meta">{{ template.language }} · {{ categoryLabel(template) }}</p>
-        @if (template.body) {
-          <p class="template-body">{{ template.body }}</p>
-        }
-      </li>
+@if (hasTemplates()) {
+  <div class="filters" role="group" aria-label="Show templates">
+    @for (choice of filters(); track choice.filter) {
+      <button class="filter" type="button" [class.selected]="choice.selected" [attr.aria-pressed]="choice.selected" (click)="showOnly(choice.filter)">
+        {{ choice.label }} <span class="count">{{ choice.count }}</span>
+      </button>
     }
-  </ul>
+  </div>
 }
+
+@if (noneInFilter()) {
+  <p class="none-here">No templates here right now.</p>
+}
+
+<ul class="templates" aria-label="Templates">
+  @for (template of shownTemplates(); track template.id) {
+    <li hatch-template-card class="template-card" [template]="template"></li>
+  }
+</ul>

@@ -1,0 +1,33 @@
+<section class="join-card" aria-live="polite">
+  @if (loading()) {
+    <hatch-mascot class="join-art" pose="egg" />
+    <p class="join-body">Opening your invite…</p>
+  }
+
+  @if (preview(); as preview) {
+    <hatch-mascot class="join-art" />
+    <h1 class="join-title">{{ preview.invitedBy }} invited you to join {{ preview.workspaceName }}</h1>
+
+    @if (!forSomeoneElse()) {
+      <p class="join-body">You’ll see its bots, chats and templates, and reply to customers under your own name.</p>
+      <button class="button primary" type="button" [disabled]="joining()" (click)="join()">{{ joinLabel() }}</button>
+    }
+
+    @if (forSomeoneElse()) {
+      <p class="join-body mismatch">This invite is for <strong>{{ preview.email }}</strong>, and you’re signed in as <strong>{{ signedInAs() }}</strong>. Sign out, then open the link again and sign in as {{ preview.email }}.</p>
+      <button class="button secondary" type="button" (click)="signOut()">Sign out</button>
+    }
+  }
+
+  @if (problem(); as problem) {
+    <hatch-mascot class="join-art" pose="cracked" />
+    <h1 class="join-title">{{ problemTitle() }}</h1>
+    <p class="join-body">{{ problem }}</p>
+    @if (emailNotConfirmed()) {
+      <button class="button secondary" type="button" (click)="signOut()">Sign out</button>
+    }
+    @if (!emailNotConfirmed()) {
+      <a class="button secondary" routerLink="/dashboard">Go to your dashboard</a>
+    }
+  }
+</section>

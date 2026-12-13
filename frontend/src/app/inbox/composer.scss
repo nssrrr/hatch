@@ -40,7 +40,7 @@
   max-height: 140px;
   padding: 11px 16px;
   border: 1px solid var(--line);
-  border-radius: 22px;
+  border-radius: var(--radius-control);
   background: var(--surface-sunken);
   color: var(--ink);
   font: inherit;
@@ -82,6 +82,37 @@
 }
 
 .composer-send svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.composer-closed-action {
+  margin-top: 10px;
+}
+
+.composer-template {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface-sunken);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.composer-template:hover {
+  color: var(--ink);
+}
+
+.composer-template svg {
   width: 20px;
   height: 20px;
   fill: none;

@@ -1,0 +1,14 @@
+<span class="avatar" aria-hidden="true">{{ row().initials }}</span>
+<div class="person-text">
+  <p class="person-name">{{ row().invite.email }}</p>
+  <p class="person-meta">
+    <span>Invited by {{ row().invite.invitedBy }}</span>
+    <span class="status"> · {{ row().status }}</span>
+  </p>
+</div>
+@if (canManage()) {
+  <div class="invite-actions">
+    <button class="button secondary small" type="button" [disabled]="busy()" (click)="newLink.emit()">New link</button>
+    <button class="button quiet small" type="button" [disabled]="busy()" (click)="revoke.emit()">Revoke</button>
+  </div>
+}

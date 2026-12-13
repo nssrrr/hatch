@@ -5,9 +5,32 @@
     <h2 class="chat-name">{{ label() }}</h2>
     <p class="chat-number">{{ number() }}</p>
   </div>
+  @if (!teamBanner()) {
+    <button class="button secondary take-over" type="button" title="Bots stop answering this chat until you hand it back. Replying takes it too." (click)="takeOver.emit()">Take over</button>
+  }
 </header>
 
-<ol class="messages" #scroller aria-label="Messages">
+@if (teamBanner(); as banner) {
+  <aside class="handover" aria-label="Your team has this chat">
+    <span class="handover-bird" aria-hidden="true">🐦</span>
+    <div class="handover-text">
+      <p class="handover-title">{{ banner.title }}</p>
+      @if (banner.note) {
+        <p class="handover-note">“{{ banner.note }}”</p>
+      }
+      <p class="handover-hint">Bots stay quiet in this chat.</p>
+    </div>
+    <button class="button secondary hand-back" type="button" (click)="handBack.emit()">Hand back to the bots</button>
+  </aside>
+}
+
+<ol class="messages" #scroller aria-label="Messages" (scroll)="scrolled()">
+  @if (hasOlder() && !loadingOlder()) {
+    <li class="older" #olderMarker aria-hidden="true"></li>
+  }
+  @if (loadingOlder()) {
+    <li class="older loading" role="status">Loading older messages…</li>
+  }
   @for (item of items(); track item.key) {
     @if (item.kind === 'day') {
       <li class="day">
@@ -15,9 +38,14 @@
       </li>
     }
     @if (item.kind === 'message') {
-      <li hatch-chat-bubble [message]="item.message"></li>
+      <li hatch-chat-bubble [message]="item.message" [template]="templateOf(item.message)"></li>
     }
   }
 </ol>
 
-<hatch-composer [windowClosesAt]="conversation().replyWindowClosesAt" [now]="now()" (reply)="reply.emit($event)" />
+@if (picking()) {
+  <hatch-template-picker [templates]="templates()" (send)="templateChosen($event)" (close)="picking.set(false)" />
+}
+@if (!picking()) {
+  <hatch-composer [windowClosesAt]="conversation().replyWindowClosesAt" [now]="now()" (reply)="reply.emit($event)" (pickTemplate)="picking.set(true)" />
+}

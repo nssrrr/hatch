@@ -51,12 +51,47 @@ public class Phone {
 
     // The business writes to a customer through the Graph API. Like Meta, "to" may have a "+" or spaces; the phone
     // keeps the WhatsApp ID, digits only, and the customer's name from their own messages.
-    public ChatMessage receive(Business business, String to, String text) {
-        String customerWaId = to.replaceAll("\\D", "");
-        ChatMessage message = ChatMessage.fromBusiness(business, customerWaId, nameOf(customerWaId), text);
+    public ChatMessage receiveText(Business business, String to, String text) {
+        String customerWaId = waIdOf(to);
+        return receive(business, ChatMessage.businessText(business, customerWaId, nameOf(customerWaId), text));
+    }
+
+    public ChatMessage receiveTemplate(Business business, String to, String text, List<String> quickReplies) {
+        String customerWaId = waIdOf(to);
+        return receive(business, ChatMessage.businessTemplate(business, customerWaId, nameOf(customerWaId), text, quickReplies));
+    }
+
+    public ChatMessage receiveInteractive(Business business, String to, String text, List<MessageChoice> choices, String listButton) {
+        String customerWaId = waIdOf(to);
+        return receive(business, ChatMessage.businessInteractive(business, customerWaId, nameOf(customerWaId), text, choices, listButton));
+    }
+
+    private ChatMessage receive(Business business, ChatMessage message) {
         messages.add(message);
         later(() -> deliver(business, message));
         return message;
+    }
+
+    private static String waIdOf(String to) {
+        return to.replaceAll("\\D", "");
+    }
+
+    // Like typing a message, but the webhook is Meta's "button" message answering a template, or its "interactive"
+    // button_reply or list_reply answering reply buttons or a list
+    public Delivery tap(Tap tap) {
+        ChatMessage tapped = tappedMessage(tap);
+        Business business = businesses.getByPhoneNumberId(tapped.phoneNumberId());
+        ChatMessage message = ChatMessage.tapOf(tapped, tap.customerName(), tap.text()).orElseThrow(() -> new IllegalArgumentException("That message has no “" + tap.text() + "” button"));
+        Delivery delivery = webhooks.deliver(business, message.wamid(), message.toWebhookPayload(business));
+        messages.add(message);
+        return delivery;
+    }
+
+    private ChatMessage tappedMessage(Tap tap) {
+        for (ChatMessage message : messages) {
+            if (message.wamid().equals(tap.wamid())) return message;
+        }
+        throw new IllegalArgumentException("No message " + tap.wamid() + " on the phone");
     }
 
     // The customer has the chat open: the business's messages that reached the phone are read
@@ -72,9 +107,10 @@ public class Phone {
         return List.copyOf(messages);
     }
 
-    // Like Meta, a free-form message to a customer who hasn't written in 24 hours is accepted first, then fails
+    // Like Meta, a free-form message to a customer who hasn't written in 24 hours is accepted first, then fails. A template
+    // needs no open window: that's what templates are for.
     private void deliver(Business business, ChatMessage message) {
-        if (!customerWroteWithinWindow(message)) {
+        if (!message.template() && !customerWroteWithinWindow(message)) {
             move(business, message.wamid(), Status.ACCEPTED, Status.FAILED);
             return;
         }

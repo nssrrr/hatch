@@ -1,0 +1,10 @@
+<section class="field">
+  <label class="field-label" [for]="fieldId()">{{ label() }}</label>
+  <input #nameBox class="text-input" type="text" maxlength="40" autocomplete="off" spellcheck="false" [id]="fieldId()" [placeholder]="placeholder()" [class.is-wrong]="nameIsWrong()" [attr.aria-invalid]="nameIsWrong()" [attr.aria-describedby]="hintId()" [value]="name()" (input)="nameChanged.emit(nameBox.value)" />
+  @if (nameIsWrong()) {
+    <p class="field-error" [id]="hintId()">Use letters, digits and _, starting with a letter.</p>
+  }
+  @if (!nameIsWrong()) {
+    <p class="field-hint" [id]="hintId()">{{ hint() }}</p>
+  }
+</section>

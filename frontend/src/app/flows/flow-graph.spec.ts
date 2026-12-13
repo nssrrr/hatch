@@ -1,4 +1,5 @@
-import { addNode, connect, fitView, edgePathsOf, keptValues, keptVariables, moveNode, newNode, outputAnchor, removeEdge, removeNode, toCanvas, zoomAt } from './flow-graph';
+import { variableNames, variablesOf } from './flow-variables';
+import { addNode, connect, fitView, edgePathsOf, moveNode, newNode, outputAnchor, outputPorts, portLabel, portLabelOf, removeEdge, removeNode, replaceNode, toCanvas, withDefaults, zoomAt } from './flow-graph';
 import { FlowDefinition, FlowNode } from './flow.models';
 
 const TRIGGER: FlowNode = { id: 'trigger', type: 'trigger', position: { x: 0, y: 0 }, keywords: [{ text: 'hi', match: 'EXACT' }] };
@@ -69,12 +70,12 @@ describe('flow-graph', () => {
 
   it('lists the names the questions keep answers under, once each and sorted', () => {
     const flow = flowOf(TRIGGER, GUESTS, question('q2', 'name'), question('q3', 'guests'), GREETING);
-    expect(keptVariables(flow)).toEqual(['guests', 'name']);
+    expect(variableNames(flow)).toEqual(['guests', 'name']);
   });
 
   it('leaves out an answer with no name yet or a name that isn’t valid', () => {
     const flow = flowOf(TRIGGER, question('q1', ''), question('q2', 'two words'), question('q3', '4guests'));
-    expect(keptVariables(flow)).toEqual([]);
+    expect(variableNames(flow)).toEqual([]);
   });
 
   it('adds a new Set variable with no name and no value yet', () => {
@@ -85,14 +86,105 @@ describe('flow-graph', () => {
   it('lists the names Set variables keep values under with the questions’ answers', () => {
     const plan: FlowNode = { id: 's1', type: 'setVariable', position: { x: 0, y: 0 }, variable: 'plan', value: 'gold' };
     const sameAsQuestion: FlowNode = { id: 's2', type: 'setVariable', position: { x: 0, y: 0 }, variable: 'guests', value: '4' };
-    expect(keptVariables(flowOf(TRIGGER, GUESTS, plan, sameAsQuestion))).toEqual(['guests', 'plan']);
+    expect(variableNames(flowOf(TRIGGER, GUESTS, plan, sameAsQuestion))).toEqual(['guests', 'plan']);
   });
 
   it('lists each kept value with the steps that set it, in the flow’s order', () => {
     const fourMore: FlowNode = { id: 's1', type: 'setVariable', position: { x: 0, y: 0 }, variable: 'guests', value: '4' };
     const name = question('q2', 'name');
     const expected = [{ name: 'guests', setBy: [GUESTS, fourMore] }, { name: 'name', setBy: [name] }];
-    expect(keptValues(flowOf(TRIGGER, GUESTS, name, fourMore, question('q3', 'two words')))).toEqual(expected);
+    expect(variablesOf(flowOf(TRIGGER, GUESTS, name, fourMore, question('q3', 'two words')))).toEqual(expected);
+  });
+
+  it('adds a new Parse that looks for a number in nothing yet', () => {
+    const step = newNode('parse', { x: 0, y: 0 });
+    expect(step).toEqual({ id: expect.stringMatching(/^n[a-z0-9]{6}$/), type: 'parse', position: { x: 0, y: 0 }, source: '', kind: 'NUMBER', variable: '' });
+  });
+
+  it('counts a Parse as setting the name it keeps what it finds under', () => {
+    const count: FlowNode = { id: 'p1', type: 'parse', position: { x: 0, y: 0 }, source: 'guests', kind: 'NUMBER', variable: 'count' };
+    expect(variablesOf(flowOf(TRIGGER, GUESTS, count))).toEqual([{ name: 'count', setBy: [count] }, { name: 'guests', setBy: [GUESTS] }]);
+  });
+
+  it('counts each value a Webhook saves from its answer, and leaves out a name that isn\'t valid yet', () => {
+    const lookup: FlowNode = { id: 'w1', type: 'webhook', position: { x: 0, y: 0 }, url: '', saves: [{ path: 'order.status', variable: 'status' }, { path: 'order.total', variable: '2total' }] };
+    expect(variablesOf(flowOf(TRIGGER, GUESTS, lookup))).toEqual([{ name: 'guests', setBy: [GUESTS] }, { name: 'status', setBy: [lookup] }]);
+  });
+
+  it('gives a Webhook saved before it could keep values no saves', () => {
+    const old = { id: 'w1', type: 'webhook', position: { x: 0, y: 0 }, url: 'https://example.com' } as unknown as FlowNode;
+    expect(withDefaults(flowOf(TRIGGER, old))!.nodes[1]).toMatchObject({ saves: [] });
+  });
+
+  it('gives Buttons an output per button, named by its title, and other', () => {
+    const buttons: FlowNode = { id: 'b1', type: 'buttons', position: { x: 0, y: 0 }, text: 'Pick up or delivery?', choices: [{ id: 'pickup', title: 'Pick up' }, { id: 'delivery', title: '' }], variable: '' };
+    expect(outputPorts(buttons)).toEqual(['pickup', 'delivery', 'other']);
+    expect(outputPorts(buttons).map((port) => portLabelOf(buttons, port))).toEqual(['Pick up', 'untitled', 'other']);
+  });
+
+  it('gives a new Delay five minutes and one way on', () => {
+    const delay = newNode('delay', { x: 0, y: 0 });
+    expect(delay).toMatchObject({ type: 'delay', amount: 5, unit: 'MINUTES' });
+    expect(outputPorts(delay)).toEqual(['next']);
+  });
+
+  it('gives a new Webhook no address and a way on for worked and for didn\'t work', () => {
+    const webhook = newNode('webhook', { x: 0, y: 0 });
+    expect(webhook).toMatchObject({ type: 'webhook', url: '' });
+    expect(outputPorts(webhook)).toEqual(['worked', 'didntWork']);
+    expect(outputPorts(webhook).map((port) => portLabelOf(webhook, port))).toEqual(['worked', "didn't work"]);
+  });
+
+  it('gives a Hand over no outputs, so nothing can follow it', () => {
+    const handOver = newNode('handOver', { x: 0, y: 0 });
+    expect(outputPorts(handOver)).toEqual([]);
+    const message = newNode('sendMessage', { x: 300, y: 0 });
+    expect(connect(flowOf(TRIGGER, handOver, message), handOver.id, 'next', message.id).edges).toEqual([]);
+  });
+
+  it('drops the line from a button that is removed, and keeps the others', () => {
+    const buttons: FlowNode = { id: 'b1', type: 'buttons', position: { x: 0, y: 0 }, text: 'Pick up or delivery?', choices: [{ id: 'pickup', title: 'Pick up' }, { id: 'delivery', title: 'Delivery' }], variable: '' };
+    const joined = connect(connect(flowOf(buttons, GREETING, HOURS), 'b1', 'pickup', 'greeting'), 'b1', 'delivery', 'hours');
+    const fewer = replaceNode(joined, { ...buttons, choices: [{ id: 'delivery', title: 'Delivery' }] });
+    expect(fewer.edges.map((edge) => edge.port)).toEqual(['delivery']);
+  });
+
+  it('gives a List an output per choice, named by its title, and other', () => {
+    const list: FlowNode = { id: 'l1', type: 'list', position: { x: 0, y: 0 }, text: 'Which bread?', buttonLabel: 'See the breads', choices: [{ id: 'rye', title: 'Rye', description: 'Dark and dense' }], variable: '' };
+    expect(outputPorts(list).map((port) => portLabelOf(list, port))).toEqual(['Rye', 'other']);
+  });
+
+  it('gives a Send template that waits an output per quick reply, named by its text, and other', () => {
+    const template: FlowNode = { id: 't1', type: 'sendTemplate', position: { x: 0, y: 0 }, templateName: 'order_ready', language: 'en_US', header: null, body: 'Hi', headerValues: [], bodyValues: [], waitForTap: true, quickReplies: ['On my way', 'Need more time'], variable: '' };
+    expect(outputPorts(template).map((port) => portLabelOf(template, port))).toEqual(['On my way', 'Need more time', 'other']);
+    expect(outputPorts({ ...template, waitForTap: false })).toEqual(['next']);
+  });
+
+  it('fills in what a Send template saved before it could wait is missing', () => {
+    const saved = { id: 't1', type: 'sendTemplate', position: { x: 0, y: 0 }, templateName: 'order_ready', language: 'en_US', header: null, body: 'Hi', headerValues: [], bodyValues: [] } as unknown as FlowNode;
+    const loaded = withDefaults({ nodes: [saved], edges: [] });
+    expect(loaded?.nodes[0]).toEqual({ ...saved, waitForTap: false, quickReplies: [], variable: '' });
+  });
+
+  it('adds a new List with one untitled choice and no button label', () => {
+    const step = newNode('list', { x: 0, y: 0 });
+    expect(step).toEqual({ id: expect.stringMatching(/^n[a-z0-9]{6}$/), type: 'list', position: { x: 0, y: 0 }, text: '', buttonLabel: '', choices: [{ id: expect.stringMatching(/^c[a-z0-9]{6}$/), title: '', description: '' }], variable: '' });
+  });
+
+  it('adds new Buttons with one untitled button', () => {
+    const step = newNode('buttons', { x: 0, y: 0 });
+    expect(step).toEqual({ id: expect.stringMatching(/^n[a-z0-9]{6}$/), type: 'buttons', position: { x: 0, y: 0 }, text: '', choices: [{ id: expect.stringMatching(/^c[a-z0-9]{6}$/), title: '' }], variable: '' });
+  });
+
+  it('counts Buttons as setting the name they keep the tap under', () => {
+    const how: FlowNode = { id: 'b1', type: 'buttons', position: { x: 0, y: 0 }, text: 'How?', choices: [{ id: 'a', title: 'A' }], variable: 'how' };
+    expect(variableNames(flowOf(TRIGGER, how))).toEqual(['how']);
+  });
+
+  it('names a Parse’s ports found and not found, the not found one port below', () => {
+    const parse: FlowNode = { id: 'p1', type: 'parse', position: { x: 100, y: 200 }, source: '', kind: 'NUMBER', variable: '' };
+    expect(['found', 'notFound'].map(portLabel)).toEqual(['found', 'not found']);
+    expect(outputAnchor(parse, 'notFound')).toEqual({ x: 360, y: 260 });
   });
 
   it('adds a new condition that checks nothing yet, with "is" picked', () => {

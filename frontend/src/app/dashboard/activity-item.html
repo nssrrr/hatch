@@ -1,0 +1,28 @@
+@if (hasActor()) {
+  <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+}
+@if (!hasActor()) {
+  <span class="avatar bird" aria-hidden="true"><hatch-mascot /></span>
+}
+<p class="sentence">
+  @for (part of sentence(); track $index) {
+    @switch (part.kind) {
+      @case ('strong') {
+        <strong>{{ part.text }}</strong>
+      }
+      @case ('bot') {
+        <a class="bot" [routerLink]="['/flows', part.flowId]">{{ part.text }}</a>
+      }
+      @case ('gone') {
+        <span class="bot gone">{{ part.text }}</span>
+      }
+      @default {
+        <span>{{ part.text }}</span>
+      }
+    }
+  }
+  @if (version(); as version) {
+    <span class="meta"> · {{ version }}</span>
+  }
+</p>
+<time class="when" [attr.datetime]="item().occurredAt">{{ when() }}</time>

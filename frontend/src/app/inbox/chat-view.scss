@@ -34,6 +34,63 @@
   font-size: 0.85rem;
 }
 
+// A chat the team has, like a post pinned above the messages, with room of its own on both sides
+.handover {
+  display: flex;
+  gap: 12px;
+  margin: 12px 20px;
+  padding: 12px 14px;
+  border-radius: var(--radius-control);
+  background: var(--yolk-soft);
+  animation: handover-in 240ms ease-out;
+}
+
+.handover-text {
+  flex: 1;
+}
+
+.hand-back {
+  flex: none;
+  align-self: center;
+}
+
+.take-over {
+  margin-left: auto;
+}
+
+.handover-bird {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.handover-title {
+  font-weight: 700;
+}
+
+.handover-note {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.handover-hint {
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+@keyframes handover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .handover {
+    animation: none;
+  }
+}
+
 .messages {
   display: flex;
   flex: 1;
@@ -45,6 +102,20 @@
   list-style: none;
   // Not --mist: that's the page behind the card, and the chat would look cut out of it
   background: var(--surface-sunken);
+  // ChatView keeps the place by hand when older messages arrive; the browser's own anchoring would move it twice
+  overflow-anchor: none;
+}
+
+// Where scrolling up asks for older messages, and says so while they load. The marker and the loading row are the same
+// height, so swapping one for the other doesn't move what the agent is reading.
+.older {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
 }
 
 .day {

@@ -2,6 +2,7 @@ package com.hatch.simulator.graph;
 
 import com.hatch.simulator.business.Business;
 import com.hatch.simulator.business.Businesses;
+import com.hatch.simulator.business.Template;
 import com.hatch.simulator.phone.ChatMessage;
 import com.hatch.simulator.phone.Phone;
 import com.hatch.simulator.template.Templates;
@@ -58,14 +59,28 @@ class GraphController {
         return new Success(true);
     }
 
-    // The business writes to a customer: the message lands on the pretend phone
+    // The business writes to a customer: the message lands on the pretend phone. A template is filled in first, and
+    // reaches a customer who hasn't written in 24 hours too.
     @PostMapping("/{phoneNumberId}/messages")
     AcceptedMessages sendMessage(@PathVariable String phoneNumberId, @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization, @RequestBody OutgoingMessage request) {
         Business business = authorise(authorization);
         if (!business.phoneNumberId().equals(phoneNumberId)) throw GraphException.unsupported("post", phoneNumberId);
         request.check();
-        ChatMessage message = phone.receive(business, request.to(), request.text().body());
+        ChatMessage message = receive(business, request);
         return AcceptedMessages.of(request.to(), message);
+    }
+
+    private ChatMessage receive(Business business, OutgoingMessage request) {
+        if (request.template() != null) return receiveTemplate(business, request);
+        if (request.interactive() != null) return phone.receiveInteractive(business, request.to(), request.interactive().body().text(), request.choices(), request.listButton());
+        return phone.receiveText(business, request.to(), request.text().body());
+    }
+
+    private ChatMessage receiveTemplate(Business business, OutgoingMessage request) {
+        OutgoingMessage.TemplateMessage sent = request.template();
+        Template stored = templates.find(business, sent.name(), sent.language().code()).orElseThrow(TemplateSend::doesNotExist);
+        String text = TemplateSend.textOf(stored, sent);
+        return phone.receiveTemplate(business, request.to(), text, TemplateSend.quickRepliesOf(stored));
     }
 
     // Like Meta: the token is checked first, then (by each call) whether that token can see the object it asks about

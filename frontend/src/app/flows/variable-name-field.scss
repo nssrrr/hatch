@@ -1,0 +1,12 @@
+@use 'inspector-fields';
+
+.text-input.is-wrong {
+  border-color: var(--ember);
+}
+
+.field-error {
+  margin-top: 4px;
+  color: var(--ember);
+  font-size: 0.85rem;
+  font-weight: 600;
+}

@@ -1,6 +1,6 @@
 # 007 Template sync
 
-> **Status:** in progress · Technical side: [technical.md](technical.md)
+> **Status:** done · Technical side: [technical.md](technical.md)
 
 ## The problem
 
@@ -27,11 +27,12 @@ Hatch brings in the business's WhatsApp templates and shows them in one place: w
 ## How it works for the user
 
 1. The business has connected its WhatsApp number in Settings (004).
-2. They open Templates and press "Sync now". Hatch fetches their templates from WhatsApp: "3 new templates".
-3. Each template is a card: its name, language and category, a coloured status (approved, in review, rejected, paused), and a phone-style preview of the message with its blanks ({{1}}) marked.
-4. A rejected template says why, in plain words ("WhatsApp thinks this is promotional, but it's in the Utility category").
+2. Their templates are already there: connecting a number brings them in. Pressing "Sync now" fetches the latest from WhatsApp: "Fresh from WhatsApp: 3 new." or "All up to date", and "Synced 5 min ago" beside the button.
+3. Each template is a card: its name, language and category, a coloured status (approved, in review, rejected, paused), and a phone-style preview of the message, with each blank ({{1}}) filled with WhatsApp's example and marked.
+4. A rejected template says why, in plain words ("It reads like marketing, but its category isn't Marketing.").
 5. They fix or create a template in Meta's WhatsApp Manager. When WhatsApp approves it, the card in Hatch turns green by itself, no sync needed.
-6. Filters show only the approved ones, ready to use. Sending one from a chat comes next (008).
+6. Filters (All, Ready, In review, Rejected), each with its count, show only the templates they want. Sending one from a chat is 008.
+7. A business with several WhatsApp Business accounts sees all their templates. If WhatsApp refuses one account (an access token that ran out, say), the others still sync, and Hatch names the number whose account was refused and how to fix it.
 
 ## Business value
 
@@ -40,9 +41,10 @@ Hatch brings in the business's WhatsApp templates and shows them in one place: w
 
 ## The fun part
 
-- Status pills that feel like badges: green "Ready", yellow "In review", red "Rejected".
-- A small "Fresh from WhatsApp" note after a sync, counting what's new.
-- The bird in the empty state, pointing to Settings when no number is connected yet, or to WhatsApp Manager when there are no templates.
+- Status pills that feel like badges: green "Approved", yellow "In review", red "Rejected", and filters with counts.
+- A small "Fresh from WhatsApp: 2 new, 1 updated." note after a sync.
+- Each template's preview looks like a message on a phone, with the blanks as little yellow chips.
+- The bird in the empty states: still an egg, pointing to Settings, when no number is connected yet; hatched, offering a sync, when there are no templates.
 
 ## How we'll know it works
 
@@ -54,11 +56,19 @@ Hatch brings in the business's WhatsApp templates and shows them in one place: w
 ## Out of scope
 
 - Creating, editing or deleting templates from Hatch. That stays in Meta's WhatsApp Manager for now.
-- Sending a template. That's the next feature (008), which reopens closed chats.
+- Sending a template. That's 008, which reopens closed chats.
 - Template quality ratings and category changes made by Meta.
 - Syncing on a schedule. Sync happens when asked, and status changes arrive by themselves.
-- Using templates in flows (milestone 4).
+- Using templates in flows: 011's Send template step, built since.
 
 ## Demo
 
-How to show this feature in two minutes. Fill this in when the feature is done.
+Two minutes, on staging with the Meta simulator (`https://sim.62-83-135-66.sslip.io`), signed in to a workspace with Sunny Side Bakery connected.
+
+1. Open **Templates**. Sunny Side Bakery's templates are there as cards, each one previewed like a message on a phone, with its blanks filled with examples. "Synced … ago" shows next to **Sync now**.
+2. Click the **Rejected** filter: `free_bread`, with WhatsApp's reason in plain words. Back to **All**.
+3. Press **Sync now**: "All up to date. Nothing changed since the last sync."
+4. On the simulator's page, in Templates, submit a new template for Sunny Side Bakery (say `spring_menu`, Marketing). Press **Sync now** in Hatch: "Fresh from WhatsApp: 1 new." It shows as In review.
+5. On the simulator, approve it. Reload Hatch's Templates without syncing: it's Approved now. WhatsApp told Hatch by itself.
+6. Reject another on the simulator with a reason, and reload: it's Rejected, and says why.
+7. Point out: another workspace (Nest Fitness) never sees any of these.

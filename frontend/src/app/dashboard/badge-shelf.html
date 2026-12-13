@@ -1,0 +1,15 @@
+<section class="panel" aria-labelledby="badges-heading">
+  <header class="panel-head">
+    <h2 id="badges-heading" class="panel-title">Badges</h2>
+    <span class="count">{{ earnedCount() }} of {{ tiles().length }} earned</span>
+  </header>
+  <ul class="badges">
+    @for (tile of tiles(); track tile.badge) {
+      <li class="badge" [class.earned]="tile.earned">
+        <span class="glyph" aria-hidden="true">{{ tile.glyph }}</span>
+        <span class="badge-title">{{ tile.title }}</span>
+        <span class="badge-detail">{{ tile.detail }}</span>
+      </li>
+    }
+  </ul>
+</section>

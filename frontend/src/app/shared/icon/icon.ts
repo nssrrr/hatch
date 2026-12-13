@@ -1,6 +1,6 @@
 import { Component, input } from '@angular/core';
 
-export type IconName = 'dashboard' | 'flows' | 'inbox' | 'templates' | 'settings' | 'status' | 'sun' | 'moon' | 'sign-out';
+export type IconName = 'dashboard' | 'flows' | 'inbox' | 'templates' | 'settings' | 'status' | 'sun' | 'moon' | 'sign-out' | 'collapse' | 'expand';
 
 @Component({
   selector: 'hatch-icon',

@@ -41,4 +41,20 @@ class MessageTextTests {
     void leavesOtherPlaceholdersAsTheyAre() {
         assertThat(MessageText.render("Order {{order.id}} is ready.", "Sam", "447700900123", Map.of())).isEqualTo("Order {{order.id}} is ready.");
     }
+
+    // A customer picks their own WhatsApp name, so a name written as a placeholder must not reveal what the run kept
+    @Test
+    void neverFillsInAPlaceholderInTheContactsName() {
+        assertThat(MessageText.render("Hi {{contact.name}}!", "{{vars.code}}", "447700900123", Map.of("code", "4821"))).isEqualTo("Hi {{vars.code}}!");
+    }
+
+    @Test
+    void neverFillsInAPlaceholderInAVariable() {
+        assertThat(MessageText.render("You said: {{vars.answer}}", "Sam", "447700900123", Map.of("answer", "{{contact.phone}}"))).isEqualTo("You said: {{contact.phone}}");
+    }
+
+    @Test
+    void keepsDollarsAndBackslashesInTheContactsNameAsTyped() {
+        assertThat(MessageText.render("Hi {{contact.name}}!", "$1 \\o/", "447700900123", Map.of())).isEqualTo("Hi $1 \\o/!");
+    }
 }

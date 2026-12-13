@@ -1,0 +1,90 @@
+:host {
+  display: block;
+  padding: 14px;
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+}
+
+// Shaped like the incoming chat bubble the customer sees
+.bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  border-top-left-radius: 4px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  overflow-wrap: anywhere;
+}
+
+.media {
+  display: grid;
+  place-items: center;
+  height: 96px;
+  border-radius: var(--radius-control);
+  background: var(--mist);
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.header {
+  font-weight: 700;
+}
+
+.body {
+  white-space: pre-wrap;
+}
+
+.header:empty,
+.body:empty {
+  display: none;
+}
+
+.footer {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+}
+
+// A variable, filled in with its example value
+.variable {
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--yolk-soft);
+  font-weight: 700;
+}
+
+.buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.buttons:empty {
+  display: none;
+}
+
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--robin);
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: default;
+}
+
+.button svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}

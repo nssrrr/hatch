@@ -1,6 +1,6 @@
 package com.hatch.engine.run;
 
-import com.hatch.engine.flow.LiveFlow;
+import com.hatch.engine.flow.PublishedFlow;
 import com.hatch.events.flow.Keyword;
 import com.hatch.events.flow.TriggerNode;
 import java.util.List;
@@ -14,16 +14,16 @@ final class TriggerMatcher {
     private TriggerMatcher() {
     }
 
-    static Optional<LiveFlow> match(String text, List<LiveFlow> flows) {
+    static Optional<PublishedFlow> match(String text, List<PublishedFlow> flows) {
         if (text == null) return Optional.empty();
         String message = normalized(text);
-        Optional<LiveFlow> exact = firstStartedBy(message, Keyword.Match.EXACT, flows);
+        Optional<PublishedFlow> exact = firstStartedBy(message, Keyword.Match.EXACT, flows);
         if (exact.isPresent()) return exact;
         return firstStartedBy(message, Keyword.Match.CONTAINS, flows);
     }
 
-    private static Optional<LiveFlow> firstStartedBy(String message, Keyword.Match match, List<LiveFlow> flows) {
-        for (LiveFlow flow : flows) {
+    private static Optional<PublishedFlow> firstStartedBy(String message, Keyword.Match match, List<PublishedFlow> flows) {
+        for (PublishedFlow flow : flows) {
             if (startsOn(message, match, flow.trigger())) return Optional.of(flow);
         }
         return Optional.empty();

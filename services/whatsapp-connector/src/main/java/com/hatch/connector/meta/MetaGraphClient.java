@@ -67,9 +67,20 @@ public class MetaGraphClient {
         if (!result.success()) throw new MetaRejectedException("Meta didn't subscribe Hatch to WhatsApp Business Account " + wabaId);
     }
 
-    // Returns Meta's ID for the message (wamid), which its status webhooks refer to
+    // Each send returns Meta's ID for the message (wamid), which its status webhooks refer to
     public String sendText(String phoneNumberId, String to, String text, String accessToken) {
-        TextMessage message = new TextMessage("whatsapp", "individual", to, "text", new Text(text));
+        return postMessage(phoneNumberId, new TextMessage("whatsapp", "individual", to, "text", new Text(text)), accessToken);
+    }
+
+    public String sendTemplate(String phoneNumberId, String to, MetaTemplateMessage template, String accessToken) {
+        return postMessage(phoneNumberId, new TemplateSend("whatsapp", "individual", to, "template", template), accessToken);
+    }
+
+    public String sendInteractive(String phoneNumberId, String to, MetaInteractiveMessage interactive, String accessToken) {
+        return postMessage(phoneNumberId, new InteractiveSend("whatsapp", "individual", to, "interactive", interactive), accessToken);
+    }
+
+    private String postMessage(String phoneNumberId, Object message, String accessToken) {
         RestClient.RequestBodySpec request = graph.post().uri("/{phoneNumberId}/messages", phoneNumberId);
         AcceptedMessages accepted = send(request.body(message), accessToken, AcceptedMessages.class);
         return accepted.messages().getFirst().id();
@@ -81,12 +92,15 @@ public class MetaGraphClient {
         List<MetaTemplate> templates = new ArrayList<>();
         String after = null;
         do {
-            String cursor = after;
-            TemplatePage page = send(graph.get().uri((uri) -> templatesPage(uri, wabaId, cursor)), accessToken, TemplatePage.class);
+            TemplatePage page = templatesPage(wabaId, after, accessToken);
             templates.addAll(page.data());
             after = page.nextCursor();
         } while (after != null);
         return templates;
+    }
+
+    private TemplatePage templatesPage(String wabaId, String after, String accessToken) {
+        return send(graph.get().uri((uri) -> templatesPage(uri, wabaId, after)), accessToken, TemplatePage.class);
     }
 
     private static URI templatesPage(UriBuilder uri, String wabaId, String after) {
@@ -120,6 +134,12 @@ public class MetaGraphClient {
     }
 
     private record Text(String body) {
+    }
+
+    private record TemplateSend(@JsonProperty("messaging_product") String messagingProduct, @JsonProperty("recipient_type") String recipientType, String to, String type, MetaTemplateMessage template) {
+    }
+
+    private record InteractiveSend(@JsonProperty("messaging_product") String messagingProduct, @JsonProperty("recipient_type") String recipientType, String to, String type, MetaInteractiveMessage interactive) {
     }
 
     private record AcceptedMessages(List<AcceptedMessage> messages) {

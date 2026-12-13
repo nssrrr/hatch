@@ -23,6 +23,16 @@ services:
       - "127.0.0.1:8180:8180"
     restart: unless-stopped
 
+  # Its inbox page is public through Caddy (mail.<address>), so it asks for a password: user hatch, MAILPIT_PASSWORD in ~/hatch/.env.
+  mailpit:
+    ports: !reset []
+    environment:
+      MP_UI_AUTH_FILE: /run/mailpit-auth
+    configs:
+      - source: mailpit-auth
+        target: /run/mailpit-auth
+    restart: unless-stopped
+
   gateway:
     ports: !reset []
     restart: unless-stopped
@@ -43,8 +53,8 @@ services:
     ports: !reset []
     restart: unless-stopped
 
-  # Serves the Angular build and forwards /api, /ws and /webhooks to the gateway. Also serves the Meta simulator at
-  # sim.<address>, over the simulator network.
+  # Serves the Angular build and forwards /api, /ws and /webhooks to the gateway. Also serves Mailpit at mail.<address>,
+  # and the Meta simulator at sim.<address> over the simulator network.
   caddy:
     build: ../frontend
     image: hatch/web
@@ -68,6 +78,11 @@ services:
 volumes:
   caddy-data:
   caddy-config:
+
+configs:
+  # Mailpit's password file, one user:password per line. Plain text is fine: it only exists inside Mailpit's container.
+  mailpit-auth:
+    content: "hatch:${MAILPIT_PASSWORD:?MAILPIT_PASSWORD is missing from ~/hatch/.env}"
 
 networks:
   # Shared with the Meta simulator, which runs on this server as its own compose project (infra/simulator), so Hatch

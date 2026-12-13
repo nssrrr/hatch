@@ -16,6 +16,7 @@ import com.hatch.inbox.tenancy.WorkspaceScope;
 import com.hatch.inbox.tenancy.WorkspaceTenantResolver;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -65,6 +66,30 @@ class BotMessageTests {
         history.andExpect(jsonPath("$[1].id").value(answer.toString())).andExpect(jsonPath("$[1].direction").value("OUTGOING"));
         history.andExpect(jsonPath("$[1].text").value("Hi Sam! We're open 8 to 6.")).andExpect(jsonPath("$[1].sender").value("BOT"));
         history.andExpect(jsonPath("$[1].status").value("SENDING")).andExpect(jsonPath("$[1].sentByName").isEmpty());
+    }
+
+    @Test
+    void showsTheBotsTemplateWithItsNameAndLanguage() throws Exception {
+        UUID conversation = conversationWithMessageFromSam();
+        MessageSend.Template orderReady = new MessageSend.Template("order_ready", "en_US", List.of(), List.of("Sam", "#2001"));
+        MessageSend template = new MessageSend(UUID.randomUUID(), workspace, Instant.now(), UUID.randomUUID(), PHONE_NUMBER_ID, SAM, "template", "Hi Sam, your order #2001 is ready", MessageSend.Sender.BOT, orderReady, null);
+        send(template);
+        await().atMost(PATIENCE).until(() -> isStored(template.messageId()));
+        ResultActions history = listMessages(conversation);
+        history.andExpect(jsonPath("$[1].type").value("template")).andExpect(jsonPath("$[1].text").value("Hi Sam, your order #2001 is ready")).andExpect(jsonPath("$[1].sender").value("BOT"));
+        history.andExpect(jsonPath("$[1].templateName").value("order_ready")).andExpect(jsonPath("$[1].templateLanguage").value("en_US"));
+    }
+
+    @Test
+    void showsTheBotsButtonsUnderItsMessage() throws Exception {
+        UUID conversation = conversationWithMessageFromSam();
+        List<MessageSend.Interactive.Choice> choices = List.of(new MessageSend.Interactive.Choice("b1:pickup", "Pick up", null), new MessageSend.Interactive.Choice("b1:delivery", "Delivery", null));
+        MessageSend buttons = new MessageSend(UUID.randomUUID(), workspace, Instant.now(), UUID.randomUUID(), PHONE_NUMBER_ID, SAM, "interactive", "Pick up or delivery?", MessageSend.Sender.BOT, null, new MessageSend.Interactive("buttons", null, choices));
+        send(buttons);
+        await().atMost(PATIENCE).until(() -> isStored(buttons.messageId()));
+        ResultActions history = listMessages(conversation);
+        history.andExpect(jsonPath("$[1].type").value("interactive")).andExpect(jsonPath("$[1].text").value("Pick up or delivery?"));
+        history.andExpect(jsonPath("$[1].choices[0]").value("Pick up")).andExpect(jsonPath("$[1].choices[1]").value("Delivery"));
     }
 
     @Test
@@ -132,7 +157,7 @@ class BotMessageTests {
     }
 
     private MessageSend message(UUID messageId, String text, MessageSend.Sender sender) {
-        return new MessageSend(UUID.randomUUID(), workspace, Instant.now(), messageId, PHONE_NUMBER_ID, SAM, "text", text, sender);
+        return new MessageSend(UUID.randomUUID(), workspace, Instant.now(), messageId, PHONE_NUMBER_ID, SAM, "text", text, sender, null, null);
     }
 
     private boolean isStored(UUID messageId) {
@@ -140,7 +165,7 @@ class BotMessageTests {
     }
 
     private UUID conversationWithMessageFromSam() {
-        MessageReceived event = new MessageReceived(UUID.randomUUID(), workspace, Instant.now(), "wamid.TEST" + UUID.randomUUID(), PHONE_NUMBER_ID, SAM, "Sam", "text", "hi", Instant.now().minusSeconds(1));
+        MessageReceived event = new MessageReceived(UUID.randomUUID(), workspace, Instant.now(), "wamid.TEST" + UUID.randomUUID(), PHONE_NUMBER_ID, SAM, "Sam", "text", "hi", Instant.now().minusSeconds(1), null);
         WorkspaceScope.run(workspace, () -> incomingMessages.store(event));
         return jdbc.queryForObject("SELECT v.id FROM conversations v JOIN contacts c ON c.id = v.contact_id WHERE c.workspace_id = ? AND c.wa_id = ?", UUID.class, workspace, SAM);
     }

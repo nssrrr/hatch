@@ -1,0 +1,38 @@
+<section class="field">
+  <label class="field-label" for="template-choice">Template</label>
+  <select id="template-choice" class="match-select" (change)="pick($event)">
+    <option value="" disabled [selected]="!picked()">Pick an approved template</option>
+    @for (template of approvedTemplates(); track template.id) {
+      <option [value]="template.id" [selected]="isPicked(template)">{{ template.name }} · {{ template.language }}</option>
+    }
+  </select>
+  @if (noApprovedTemplates()) {
+    <p class="empty-field">No approved templates yet. Sync them on the Templates page.</p>
+  }
+  @if (gone()) {
+    <p class="field-warning">{{ node().templateName }} ({{ node().language }}) isn’t approved any more, or wasn’t synced. Pick another, or sync your templates.</p>
+  }
+</section>
+
+@if (picked(); as template) {
+  <hatch-template-preview class="preview" [template]="template" [headerValues]="node().headerValues" [bodyValues]="node().bodyValues" />
+}
+
+@for (field of fields(); track field.label) {
+  <hatch-message-text-field class="value" [label]="field.label" [fieldId]="'template-value-' + $index" [placeholder]="field.placeholder" [rows]="2" [maxLength]="maxLength" [text]="field.value" [variables]="variables()" (textChanged)="setValue(field, $event)" />
+}
+
+@if (node().quickReplies.length > 0) {
+  <section class="field">
+    <label class="toggle">
+      <input #waitBox type="checkbox" [checked]="node().waitForTap" (change)="setWaitForTap(waitBox.checked)" />
+      <span>Wait for a tap</span>
+    </label>
+    <p class="field-hint">Each quick reply becomes its own way out of this step. If the customer types instead, the bot goes by "other".</p>
+  </section>
+  @if (node().waitForTap) {
+    <hatch-variable-name-field label="Keep the tapped reply as" fieldId="template-variable" placeholder="reply" hint="Optional. Later steps can use the reply's text, or the customer's typed message, under this name." [name]="node().variable" (nameChanged)="setVariable($event)" />
+  }
+}
+
+<p class="field-hint">WhatsApp lets a template through even after the 24-hour window. If it’s paused or rejected later, the message fails and the chat says why.</p>

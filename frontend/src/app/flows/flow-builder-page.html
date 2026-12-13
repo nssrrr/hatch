@@ -21,21 +21,21 @@
       <span class="pill" [attr.data-live]="isLive()">{{ liveLabel() }}</span>
       <span class="save-state" role="status" [attr.data-state]="saveState()">{{ saveLabel() }}</span>
       @if (isLive()) {
-        <button class="turn-off-button" type="button" [disabled]="busy()" (click)="turnOff()">{{ turnOffLabel() }}</button>
+        <button class="button secondary turn-off-button" type="button" [disabled]="busy()" (click)="turnOff()">{{ turnOffLabel() }}</button>
       }
-      <button class="publish-button" type="button" [disabled]="busy()" (click)="publish()">{{ publishLabel() }}</button>
+      <button class="button primary publish-button" type="button" [disabled]="busy()" (click)="publish()">{{ publishLabel() }}</button>
     </header>
 
     <hatch-builder-alerts class="alerts" [saveError]="saveError()" [publishError]="publishError()" [problems]="problems()" />
 
     <hatch-node-palette class="palette" (added)="addNodeInView($event)">
-      <hatch-variables-panel [values]="keptValues()" />
+      <hatch-variables-panel [variables]="variables()" />
     </hatch-node-palette>
 
     <hatch-flow-canvas class="canvas" [definition]="definition" [selectedId]="selectedId()" [problems]="nodeProblems()" (nodeMoved)="applyMove($event)" (edgeDrawn)="connectNodes($event)" (selected)="select($event)" (deleteRequested)="deleteSelected()" (nodeDropped)="dropNode($event)" />
 
     <aside class="inspector" aria-label="Selected step">
-      <hatch-inspector-panel [node]="selectedNode()" [problems]="selectedProblems()" [variables]="variables()" [edgeSelected]="isEdgeSelected()" (changed)="changeNode($event)" (deleted)="deleteSelected()" />
+      <hatch-inspector-panel [node]="selectedNode()" [problems]="selectedProblems()" [variables]="variableNames()" [edgeSelected]="isEdgeSelected()" (changed)="changeNode($event)" (deleted)="deleteSelected()" />
     </aside>
   </div>
 }

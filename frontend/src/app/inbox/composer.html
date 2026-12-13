@@ -1,6 +1,9 @@
 @if (timeLeft(); as left) {
   <p class="composer-window">Reply window: {{ left }} left</p>
   <form class="composer" (submit)="submitted($event)">
+    <button class="composer-template" type="button" (click)="pickTemplate.emit()" aria-label="Send a template" title="Send a template">
+      <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>
+    </button>
     <textarea class="composer-input" rows="1" placeholder="Write a reply…" aria-label="Reply" [attr.maxlength]="maxLength" [value]="text()" (input)="typed($event)" (keydown)="keyPressed($event)"></textarea>
     <button class="composer-send" type="submit" [disabled]="!canSend()" aria-label="Send reply">
       <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-7z" /><path d="m12 13 8-9" /></svg>
@@ -10,6 +13,7 @@
 @if (!timeLeft()) {
   <div class="composer-closed" role="status">
     <p class="composer-closed-title">The 24-hour window has closed</p>
-    <p class="composer-closed-body">It’s been more than 24 hours since this customer last wrote, so WhatsApp only allows templates. You can reply freely once they write again.</p>
+    <p class="composer-closed-body">It’s been more than 24 hours since this customer last wrote, so WhatsApp only allows templates. Send one to say hi again: you can reply freely once they answer.</p>
+    <button class="button primary composer-closed-action" type="button" (click)="pickTemplate.emit()">Send a template</button>
   </div>
 }

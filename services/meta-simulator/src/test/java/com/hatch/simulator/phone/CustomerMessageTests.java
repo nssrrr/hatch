@@ -15,7 +15,9 @@ import com.jayway.jsonpath.DocumentContext;
 import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.List;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +27,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -127,6 +130,102 @@ class CustomerMessageTests {
     void refusesAFormPost() throws Exception {
         ResultActions result = mockMvc.perform(post("/sim/api/messages").with(httpBasic("hatch", PASSWORD)).contentType(MediaType.APPLICATION_FORM_URLENCODED).content("text=hi"));
         result.andExpect(status().isUnsupportedMediaType());
+    }
+
+    @Test
+    @DirtiesContext
+    void sendsATappedQuickReplyToHatchAsMetasButtonMessage() throws Exception {
+        subscribeTheBakery();
+        String templateWamid = orderReadyToRobin();
+        hatch.reset();
+        tap(templateWamid, "On my way").andExpect(status().isOk()).andExpect(jsonPath("$.http_status").value(200));
+        DocumentContext webhook = JsonPath.parse(hatch.received().getFirst().text());
+        assertThat(webhook.read("$.entry[0].changes[0].value.contacts[0].profile.name", String.class)).isEqualTo("Robin Fields");
+        assertThat(webhook.read("$.entry[0].changes[0].value.messages[0].from", String.class)).isEqualTo("15550199001");
+        assertThat(webhook.read("$.entry[0].changes[0].value.messages[0].type", String.class)).isEqualTo("button");
+        assertThat(webhook.read("$.entry[0].changes[0].value.messages[0].button.text", String.class)).isEqualTo("On my way");
+        assertThat(webhook.read("$.entry[0].changes[0].value.messages[0].button.payload", String.class)).isEqualTo("On my way");
+        assertThat(webhook.read("$.entry[0].changes[0].value.messages[0].context.id", String.class)).isEqualTo(templateWamid);
+        assertThat(webhook.read("$.entry[0].changes[0].value.messages[0].context.from", String.class)).isEqualTo("15550100001");
+    }
+
+    @Test
+    @DirtiesContext
+    void refusesATapOnAButtonTheTemplateDoesNotHave() throws Exception {
+        String templateWamid = orderReadyToRobin();
+        tap(templateWamid, "Cancel my order").andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").value("That message has no “Cancel my order” button"));
+    }
+
+    @Test
+    @DirtiesContext
+    void sendsATappedReplyButtonToHatchAsMetasButtonReply() throws Exception {
+        subscribeTheBakery();
+        send(BAKERY_NUMBER, "hi").andExpect(status().isOk());
+        String buttonsWamid = pickUpOrDeliveryToRobin();
+        hatch.reset();
+        tap(buttonsWamid, "Delivery").andExpect(status().isOk()).andExpect(jsonPath("$.http_status").value(200));
+        DocumentContext webhook = JsonPath.parse(hatch.received().getFirst().text());
+        assertThat(webhook.read("$.entry[0].changes[0].value.messages[0].type", String.class)).isEqualTo("interactive");
+        assertThat(webhook.read("$.entry[0].changes[0].value.messages[0].interactive.type", String.class)).isEqualTo("button_reply");
+        assertThat(webhook.read("$.entry[0].changes[0].value.messages[0].interactive.button_reply.id", String.class)).isEqualTo("b1:delivery");
+        assertThat(webhook.read("$.entry[0].changes[0].value.messages[0].interactive.button_reply.title", String.class)).isEqualTo("Delivery");
+        assertThat(webhook.read("$.entry[0].changes[0].value.messages[0].context.id", String.class)).isEqualTo(buttonsWamid);
+    }
+
+    @Test
+    void refusesReplyButtonsWithATitleOver20Characters() throws Exception {
+        String body = "{\"messaging_product\":\"whatsapp\",\"to\":\"15550199001\",\"type\":\"interactive\",\"interactive\":{\"type\":\"button\",\"body\":{\"text\":\"Pick up or delivery?\"},\"action\":{\"buttons\":[{\"type\":\"reply\",\"reply\":{\"id\":\"b1:x\",\"title\":\"A title far too long to fit\"}}]}}}";
+        ResultActions sent = mockMvc.perform(post("/v27.0/" + BAKERY_NUMBER + "/messages").header("Authorization", "Bearer EAASIMsunnysidebakery0001").contentType(MediaType.APPLICATION_JSON).content(body));
+        sent.andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.message").value("(#100) Param interactive['action']['buttons'][0]['reply']['title'] must be at most 20 characters long."));
+    }
+
+    @Test
+    @DirtiesContext
+    void sendsARowPickedFromAListToHatchAsMetasListReply() throws Exception {
+        subscribeTheBakery();
+        send(BAKERY_NUMBER, "hi").andExpect(status().isOk());
+        String listWamid = breadsToRobin();
+        hatch.reset();
+        tap(listWamid, "Rye").andExpect(status().isOk()).andExpect(jsonPath("$.http_status").value(200));
+        DocumentContext webhook = JsonPath.parse(hatch.received().getFirst().text());
+        assertThat(webhook.read("$.entry[0].changes[0].value.messages[0].interactive.type", String.class)).isEqualTo("list_reply");
+        assertThat(webhook.read("$.entry[0].changes[0].value.messages[0].interactive.list_reply.id", String.class)).isEqualTo("l1:rye");
+        assertThat(webhook.read("$.entry[0].changes[0].value.messages[0].interactive.list_reply.title", String.class)).isEqualTo("Rye");
+    }
+
+    @Test
+    void refusesAListWithMoreThanTenRows() throws Exception {
+        List<String> rows = new ArrayList<>();
+        for (int n = 1; n <= 11; n++) rows.add("{\"id\":\"l1:r" + n + "\",\"title\":\"Bread " + n + "\"}");
+        String body = "{\"messaging_product\":\"whatsapp\",\"to\":\"15550199001\",\"type\":\"interactive\",\"interactive\":{\"type\":\"list\",\"body\":{\"text\":\"Which bread?\"},\"action\":{\"button\":\"See the breads\",\"sections\":[{\"rows\":[" + String.join(",", rows) + "]}]}}}";
+        ResultActions sent = mockMvc.perform(post("/v27.0/" + BAKERY_NUMBER + "/messages").header("Authorization", "Bearer EAASIMsunnysidebakery0001").contentType(MediaType.APPLICATION_JSON).content(body));
+        sent.andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.message").value("(#100) Param interactive['action']['sections'] must have between 1 and 10 rows in total."));
+    }
+
+    // The bakery offers a list of breads behind "See the breads": Sourdough, with a description, and Rye
+    private String breadsToRobin() throws Exception {
+        String body = "{\"messaging_product\":\"whatsapp\",\"to\":\"15550199001\",\"type\":\"interactive\",\"interactive\":{\"type\":\"list\",\"body\":{\"text\":\"Which bread?\"},\"action\":{\"button\":\"See the breads\",\"sections\":[{\"rows\":[{\"id\":\"l1:sourdough\",\"title\":\"Sourdough\",\"description\":\"Our house loaf\"},{\"id\":\"l1:rye\",\"title\":\"Rye\"}]}]}}}";
+        ResultActions sent = mockMvc.perform(post("/v27.0/" + BAKERY_NUMBER + "/messages").header("Authorization", "Bearer EAASIMsunnysidebakery0001").contentType(MediaType.APPLICATION_JSON).content(body));
+        return JsonPath.read(sent.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.messages[0].id");
+    }
+
+    // The bakery asks with two reply buttons, "Pick up" and "Delivery"
+    private String pickUpOrDeliveryToRobin() throws Exception {
+        String body = "{\"messaging_product\":\"whatsapp\",\"to\":\"15550199001\",\"type\":\"interactive\",\"interactive\":{\"type\":\"button\",\"body\":{\"text\":\"Pick up or delivery?\"},\"action\":{\"buttons\":[{\"type\":\"reply\",\"reply\":{\"id\":\"b1:pickup\",\"title\":\"Pick up\"}},{\"type\":\"reply\",\"reply\":{\"id\":\"b1:delivery\",\"title\":\"Delivery\"}}]}}}";
+        ResultActions sent = mockMvc.perform(post("/v27.0/" + BAKERY_NUMBER + "/messages").header("Authorization", "Bearer EAASIMsunnysidebakery0001").contentType(MediaType.APPLICATION_JSON).content(body));
+        return JsonPath.read(sent.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.messages[0].id");
+    }
+
+    // The bakery sends its order_ready template, which has the quick replies "On my way" and "Need more time"
+    private String orderReadyToRobin() throws Exception {
+        String body = "{\"messaging_product\":\"whatsapp\",\"to\":\"15550199001\",\"type\":\"template\",\"template\":{\"name\":\"order_ready\",\"language\":{\"code\":\"en_US\"},\"components\":[{\"type\":\"body\",\"parameters\":[{\"type\":\"text\",\"text\":\"Robin\"},{\"type\":\"text\",\"text\":\"#2001\"}]}]}}";
+        ResultActions sent = mockMvc.perform(post("/v27.0/" + BAKERY_NUMBER + "/messages").header("Authorization", "Bearer EAASIMsunnysidebakery0001").contentType(MediaType.APPLICATION_JSON).content(body));
+        return JsonPath.read(sent.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.messages[0].id");
+    }
+
+    private ResultActions tap(String wamid, String text) throws Exception {
+        String tap = "{\"wamid\":\"" + wamid + "\",\"customer_name\":\"Robin Fields\",\"text\":\"" + text + "\"}";
+        return mockMvc.perform(post("/sim/api/taps").with(httpBasic("hatch", PASSWORD)).contentType(MediaType.APPLICATION_JSON).content(tap));
     }
 
     private void subscribeTheBakery() throws Exception {

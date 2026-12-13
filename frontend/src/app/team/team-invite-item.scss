@@ -1,0 +1,26 @@
+@use 'team-rows';
+
+:host {
+  @include team-rows.row;
+}
+
+:host(:first-child) {
+  border-top: 0;
+}
+
+// Someone invited isn't on the team yet, so their circle stays grey
+.avatar {
+  background: var(--surface-sunken);
+  color: var(--ink-soft);
+}
+
+:host(.expired) .status {
+  color: var(--ember);
+  font-weight: 600;
+}
+
+.invite-actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}

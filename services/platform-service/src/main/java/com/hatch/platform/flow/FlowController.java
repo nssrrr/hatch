@@ -55,7 +55,7 @@ class FlowController {
 
     @PostMapping("/{flowId}/unpublish")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void unpublish(@PathVariable UUID flowId) {
-        publishing.unpublish(flowId);
+    void unpublish(@PathVariable UUID flowId, @AuthenticationPrincipal Jwt token) {
+        publishing.unpublish(flowId, token.getSubject());
     }
 }

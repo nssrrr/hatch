@@ -37,6 +37,12 @@ spring:
           issuer-uri: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180}/realms/hatch
           jwk-set-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180}/realms/hatch/protocol/openid-connect/certs
 
+hatch:
+  engine:
+    # AES-256 key for webhook secrets at rest (64 hex characters), the engine's own. No default: while it's empty, a
+    # Webhook step fails and so does the Settings card's secret.
+    encryption-key: ${ENGINE_ENCRYPTION_KEY:}
+
 management:
   endpoint:
     health:

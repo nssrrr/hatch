@@ -296,3 +296,220 @@ Format for a new entry:
 - Why: "Turn off" has to stop the bot at once (009's promise to businesses), including halfway through a conversation. A new version shouldn't cut a conversation short, and the waiting run's question belongs to its own version anyway.
 - Considered: letting waiting runs finish on their version after a turn off (the bot would keep talking after being switched off); moving waiting runs onto the new version (the node they wait on may not exist there).
 - Cost: a customer halfway through a conversation when the bot is turned off gets no answer to their reply. The inbox still shows it.
+
+## 2026-12-10: A flow may loop only through an Ask question
+
+- `FlowChecker` refuses any loop unless it passes through an Ask question, so the bot always waits for the customer before going round again ("Sorry, I didn't catch a number" → back to the question). The engine still stops a run after 50 steps per message.
+- Why: a loop through a question is the natural way to ask again, and it shows the retry on the canvas. A loop that never waits would spin until the step cap and spam the customer.
+- Considered: validation inside Ask question ("expect a number, else ask again"), which hides the loop inside a step; or no loops at all (009's rule), which makes asking again impossible.
+- Cost: every retry is drawn by hand. 011's Delay will need its own answer, since it also waits.
+
+## 2026-12-10: A waiting run takes the customer's next message, and a contact has one active run
+
+- If a contact has a run waiting for an answer on a number, their next text message is that answer, even when it matches another bot's keyword. One `RUNNING` or `WAITING` run per workspace, number and contact, across all bots, held by a partial unique index. A run that waited more than 24 hours expires when the next message comes, and that message matches triggers as usual.
+- Why: a customer answering "menu" to "What would you like?" means the answer, not Welcome Bot. One active run keeps two bots from talking over each other.
+- Considered: keywords first (any answer that matches a keyword restarts a bot); a scheduler that expires runs at the 24-hour mark (nothing needs to happen at that moment, since a send would be refused anyway).
+- Cost: no escape word yet, so a customer stuck in a question can't start another bot until they answer or a day passes. "STOP" stays an open question in flow-engine.md.
+
+## 2026-12-10: Parse's rules: the first match wins, and "not" makes a yes/no unclear
+
+- NUMBER: the first number; commas only as thousands in groups of three ("1,200" is 1200, "4,5" is 4); a point is a decimal. It's kept without commas, so a Condition can compare it. EMAIL: the first address. YES_NO: the first whole word from a short list (yes, y, yeah, yep, yup, sure, ok, okay / no, n, nope, nah); a "not" before it means not found, so "not sure" is neither.
+- Why: small rules a business owner can read in the inspector and predict. English-style numbers match the businesses we demo with.
+- Considered: "not" as a no-word (the plan; "not sure" would be a no), "1.200" as a thousand (European style; ambiguous with decimals), dates (formats and time zones vary too much).
+- Cost: European thousands and other languages' yes/no aren't understood. The rules live in two places, `ParseStep` and `PARSE_KINDS` in the builder; change both together.
+
+## 2026-12-10: The variables panel inserts into the open text box through a page-scoped service
+
+- Clicking a value in the variables panel puts `{{vars.x}}` where the cursor was in the inspector's text box. `TextInsertion`, provided by `FlowBuilderPage`, holds the text box on screen; `MessageTextField` registers itself and lets go on destroy.
+- Why: the panel sits in the palette column, far from the inspector in the component tree, and the insert has to reuse the field's own `setRangeText` so the focus and the next keystrokes aren't lost (009's bug).
+- Considered: a panel that only lists the values (the `+` buttons in the field already insert); passing an output up through the page and back down to the inspector (more wiring through components that don't care).
+- Cost: one small service with a register/release contract. With no text box on screen the panel's buttons are disabled.
+
+## 2026-12-11: Hand over to a human and Delay move from 011 to their own feature (012)
+
+- 011 ships Send template, Buttons, List and a template's "Wait for a tap". Hand over and Delay become 012.
+- Why: both need plumbing of their own. Hand over needs a new event between flow-engine and inbox-service and a takeover state in the inbox. Delay needs a way to wake a run later. The other four steps share one shape (send, wait, branch on the answer) and ship together.
+- Considered: one big 011 with all six steps, which would run to more than a few sittings.
+- Cost: bots can't hand a chat to a person or pause until 012.
+
+## 2026-12-11: A Send template step keeps a copy of its template; the engine never looks templates up
+
+- When a template is picked, the builder stores its name, language, header and body text, and its quick replies, in the step. The engine fills in the values and sends the event. Whether the template is still approved is the connector's check at send time, as for the inbox (008). A refusal shows as a failed message in the chat. A value that comes out empty fails the run instead of sending something Meta refuses.
+- Why: templates belong to the connector, and services don't read each other's data. Approval can change a minute after publishing anyway, so checking at publish would give false comfort.
+- Considered: platform-service asking the connector at publish (REST for a check that can go stale); the connector filling in the text for the inbox (it would have to send it back).
+- Cost: the copy can drift if a template is edited and approved again on Meta, and the inbox would show the old body. Picking the template again refreshes it.
+
+## 2026-12-11: A tap matches its step by ID; typed text never matches a choice
+
+- Buttons and List send each choice as `<step id>:<choice id>`. A tap leaves the waiting step by the choice whose full ID matches, and anything else (typed text, a tap on another step's message) leaves by `other`. A template's quick reply has no ID of its own, so its output is named by its text, which Meta sends back as the payload.
+- Why: a tap on an old message from another bot can't take the wrong path, and a typo can't pick a choice. `other` plus a Condition covers "they typed Delivery" when a business wants it.
+- Considered: matching typed text against titles (a typo picks the wrong path); one generic "Choices" step with a style switch (Buttons and List have different limits and look different in the builder).
+- Cost: a tap on an older template with the same quick-reply text also matches, since the payload carries no step ID. Accepted.
+
+## 2026-12-11: A field added to a flow step has a default in its record
+
+- A new field on a step's record is an object type that the record's constructor defaults: `null` lists become empty, a missing `Boolean` becomes `false`. Drafts and published versions are stored as JSON and are never migrated.
+- Why: Jackson 3 refuses a missing primitive field. Adding `boolean waitForTap` broke every bot saved before it (011, Bugs fixed). A data migration over JSONB drafts in two services is heavier and easy to get wrong.
+- Considered: a Flyway migration rewriting stored definitions; turning off `FAIL_ON_NULL_FOR_PRIMITIVES` globally, which would hide real mistakes elsewhere.
+- Cost: the frontend still sees the old shape of a stored draft, so `withDefaults` in `flow-graph.ts` fills the same fields in when the builder loads one.
+
+## 2026-12-11: The engine keeps its own record of which chats the team has, fed by events
+
+- The inbox owns the conversation and shows who has it. The engine keeps `paused_conversations` per number and contact and checks it on every message. A bot's Hand over pauses the chat in the engine's own transaction, then tells the inbox (`conversation.handed_over`). An agent taking over or handing back tells the engine (`conversation.taken_over`, `conversation.handed_back`). Each side keeps the time of the change it applied, and an older change counts for nothing, since the events travel on separate queues (012).
+- Why: services don't read each other's data, and the engine gets `message.received` straight from the connector. The bot must be quiet from the very next message, before the inbox has heard anything.
+- Considered: the engine asking the inbox over REST on every message (a call per message, and bots stop when the inbox is down); the inbox dropping messages before the engine (they don't pass through it); pausing only once the inbox confirms (the bot could answer in between).
+- Cost: the state lives in two places. A forgotten handover keeps bots quiet for that customer until someone hands it back.
+
+## 2026-12-12: Replying to a chat takes it over from the bots
+
+- An agent's reply or template send in a chat the bots have makes it the team's and publishes `conversation.taken_over`, in the reply's own transaction. The engine pauses the chat and cancels the contact's waiting run. Handing back is manual (012).
+- Why: a bot and a person must never talk over each other, and agents forget buttons.
+- Considered: only the Take over button (two voices whenever someone forgets); releasing the chat on its own after a quiet spell (needs a timer in the inbox; still an open question).
+- Cost: an agent who only wants to add a quick note stops the bot for that customer, until they hand it back.
+
+## 2026-12-12: A Delay is a database poll in the engine, and a woken run gets a stand-in message
+
+- `DelayStep` saves the run WAITING with `wake_at`. `DueRuns`, Spring's `@Scheduled` every 15 seconds, wakes due runs, each locked and checked again in its own transaction inside its workspace's scope. A woken run carries on with a `MessageReceived` built from the run, with its ID `wake:<run>:<step>:<wake time>` in place of a wamid, so no step had to change (012).
+- Why: no new infrastructure or dependency, survives restarts, and a second engine instance can't wake a run twice.
+- Considered: RabbitMQ delayed messages (a broker plugin, or a queue per delay length); a timer in memory (lost on restart); Quartz (a dependency for one query); a context record the steps take instead of `MessageReceived` (a refactor of every step, not needed).
+- Cost: a delay can end up to 15 seconds late, and the query runs every 15 seconds whether or not anything is due.
+
+## 2026-12-09: Templates live in the connector, kept as Meta sends them, and synced on request, on connect and by webhook
+
+- whatsapp-connector owns `templates`. Each row keeps Meta's `components` array as JSONB, as Meta sent it; the list endpoint flattens it into header, body, footer and buttons for the page. Hatch syncs when someone presses Sync now and when a number is connected, and Meta's `message_template_status_update` webhooks change statuses in between (007). Logged at 007's close-out, 2026-12-12.
+- Why: the connector is the only service that talks to Meta, and sending (008) needs Meta's exact structure back. Statuses are what change on their own, and the webhook covers them.
+- Considered: a column or table per component kind (and 008 would still need Meta's shape); templates in platform-service; a sync on a schedule (calls to Meta for nothing most of the time); calling Meta from the webhook for a template not synced yet (a slow webhook makes Meta retry).
+- Cost: a template made in WhatsApp Manager shows up only after the next sync, and the page parses JSON on every list.
+
+## 2026-12-10: To send a template, the browser sends the text the chat shows; the connector builds what WhatsApp gets
+
+- `POST /api/inbox/conversations/{id}/templates` carries the template's name, language, the values for its blanks, and `text`: the filled-in body, for the chat to show. inbox-service stores it and publishes `message.send` with a `template` field. The connector checks the template against its own synced copy (approved, as many values as blanks) and builds Meta's request from that copy and the values (008). Logged at 008's close-out, 2026-12-12.
+- Why: inbox-service has no templates, and calling the connector to render a preview would put a REST call on the send path for a display string. The browser already fills the template in for its preview.
+- Considered: inbox-service asking the connector to render or check first; a separate `template.send` event (`message.send` already carries dedupe, ticks and failures); a copy of the templates in inbox-service.
+- Cost: a tampered `text` could make the workspace's own inbox show something other than what was sent. What the customer gets is always built by the connector.
+
+## 2026-12-12: A Webhook step's call is made after the message's transaction, once, while the run sleeps on a deadline
+
+- `WebhookStep` puts the run to sleep on the step with `wake_at` 15 seconds ahead and publishes a Spring event. After the transaction commits, `WebhookCalls` makes the call on a pool of 4 threads (and a queue of 100), then wakes the run by `worked` (2xx) or `didntWork` in a transaction of its own, only if the run still sleeps on that very call. If no answer comes, `DueRuns` wakes it by `didntWork` at the deadline, as it wakes a Delay (013).
+- The call is never retried. This replaces "retry with backoff" from the engine's original plan.
+- Why: the engine reads `message.received` with one consumer, so a call inline could hold every workspace's bots for up to 10 seconds, with a database connection held the whole time. A customer is waiting in the chat, so retries only make them wait longer; the `didntWork` way lets the bot builder decide what happens. The deadline also covers the engine restarting mid-call.
+- Considered: calling inline in the step; a RabbitMQ queue of calls (more moving parts, and the answer still has to come back to the run); retries with backoff.
+- Cost: a call that fails for a moment isn't tried again. A business that needs delivery guaranteed should answer 2xx at once and queue the work on its side. With `DueRuns` running every 15 s, a dead system can take up to 30 s to send the run by `failure`.
+
+## 2026-12-12: The engine checks a webhook's address on every call; publishing checks only its shape
+
+- platform-service's `FlowChecker` wants an absolute `https://` address with a host and no user info, at most 2000 characters. The engine's `WebhookAddresses` checks every IP the host resolves to before each call and refuses loopback, private, link-local (so the cloud metadata address), carrier-grade NAT, `0/8`, any-address, multicast and IPv6 unique-local ranges. The JDK `HttpClient` follows no redirects (013).
+- Why: DNS can change after publish, so only a check at call time stops a bot being pointed at Hatch's own services (SSRF).
+- Considered: checking at publish only; an allow-list of hosts per workspace (more setup for every business).
+- Cost: DNS rebinding is still possible, because `HttpClient` looks the host up again to connect and can't be told to use the checked IP. Closing that needs another HTTP client, which is a dependency. The engine's tests call a plain http server on localhost, which only `hatch.engine.webhooks.allow-localhost-for-tests` allows.
+
+## 2026-12-12: A Webhook answer over 64 KB counts as didn't work
+
+- Decision: the engine reads at most 64 KB of a Webhook's answer, all within the 10 s answer timeout. A bigger answer goes on by didn't work and keeps nothing, rather than being cut off and read.
+- Why: a JSON answer cut short wouldn't parse, so keeping it would save nothing while looking like it worked. A clear limit is easier to tell a business ("answer with less than 64 KB").
+- Considered: reading the first 64 KB anyway; no limit (one slow or huge answer could tie up one of the 4 call threads and a lot of memory).
+
+## 2026-12-12: Webhook calls are signed with a per-workspace secret that the workspace's members can see
+
+- Decision: every Webhook call carries `X-Hatch-Signature-256: sha256=<hex HMAC-SHA256 of the body>`, keyed with a secret per workspace (`whsec_…`). flow-engine makes it on first use and stores it encrypted with its own `ENGINE_ENCRYPTION_KEY`. Settings shows it, with Copy and Rotate, to any signed-in member of the workspace.
+- Why: the business's address is public, so it needs a way to tell Hatch's calls from anyone else's. It has to hold the secret to check signatures, so unlike WhatsApp tokens and database credentials, this one reaches the browser. That's the exception to "never sent to the frontend", and it's limited to the workspace's own members, through the gateway's membership check.
+- Considered: custom headers with an API key the business types into the step (that secret would sit in plain text in the flow definition, two databases and the builder); one key for the engine and the connector (a leak of one would expose the other's secrets).
+- Cost: any member can rotate it, which breaks the business's check until they paste the new one. There are no roles yet; when there are, Rotate should be an owner's.
+
+## 2026-12-12: A Webhook step's ways out are named worked and didntWork
+
+- Decision: the ports are `worked` and `didntWork` (`WebhookNode.WORKED`, `DIDNT_WORK`), the words the builder shows, rather than `success` and `failure`. Renamed at 013's close, after the principles review.
+- Why: "same words everywhere". Parse already names its ports the way the builder says them (`found`, `notFound`). Stored versions are never migrated, so the rename had to happen before any real bot used the step.
+- Cost: staging's test bot (Preorder Bot) was published with the old names and had to be republished.
+
+## 2026-12-12: No Database step
+
+- Decision: Hatch won't read or write a business's own database from a flow. The Database step (milestone 5's second half) is dropped, and milestone 5 closes with the Webhook step (013).
+- Why: the Webhook step already lets a bot send data to the business's systems and use the answer. A business that wants its database in a flow puts a small API in front of it, which is how most would want it anyway. A Database step would mean storing database passwords, connecting from Hatch's server into customers' networks, a JDBC driver per database type and guarding every query against injection: the riskiest feature left, for little a webhook can't do. The time goes to milestone 6 instead.
+- Cost: one fewer integration to show. CLAUDE.md's feature list, flow-engine's job and the Secrets rule no longer mention customer databases.
+
+## 2026-12-12: A sharper, enterprise-grade look
+
+- Decision: Hatch looks like a business tool first. Corners are small (8px panels, 6px controls and pills; only avatars stay round), borders 1px, shadows light, hover lifts and bouncy entrances gone, and Inter replaces Bricolage Grotesque and Figtree. Flow steps are grouped by what they do (messages, questions, logic, integrations, timing and team), with one colour per group in the palette and on the canvas.
+- Why: asked for, to be less round and more enterprise. The rounded social-app look read as playful for something a business runs its customer chats on. Grouping makes a busy canvas easier to read.
+- Cost: CLAUDE.md's design section changed. The brand (yolk, the bird, "Hatch a new bot") and the light gamification stay.
+
+## 2026-12-12: The activity feed stores what happened, not sentences
+
+- Decision: an `activity_items` row holds a kind, when, who did it (Keycloak ID), which bot, a few details as JSON and a `dedupe_key` that's unique per workspace. The frontend writes the sentence from the kind (`activity-display.ts`). People's and bots' names are joined in when the feed is read.
+- Why: a renamed bot or person shows their current name, the wording can change without migrating rows, and the unique key makes a repeated event or a milestone reached twice harmless.
+- Considered: storing the rendered sentence (simplest to show, but frozen names and wording), and building the feed from other tables on every read (no extra table, but messages and runs live in other services' databases).
+- Cost: every new kind needs a sentence in the frontend before it shows well.
+- Kept at the close: `FLOW_TURNED_OFF`, although the endpoint and event say unpublish. "Turn off" is the word the builder and the feed show, and the kind is stored in rows already on staging.
+
+## 2026-12-12: Messages and finished chats are counted, never listed, and counting starts at the deploy
+
+- Decision: platform-service listens to `message.received` and the new `flow.run.completed` only to count them: per workspace per UTC day (`activity_counts`) and per bot (`flow_run_counts`). The feed gets an item only for the first message and at milestones (10, 50, 100, 500, then every 1000). Each event is counted once, through `processed_events` in the same transaction. Older messages and runs aren't backfilled.
+- Why: an item per message would drown the feed and copy the inbox's data into another service. Counts are enough for milestones and the dashboard's numbers. A backfill would mean reading other services' databases or replaying history, for numbers only a demo workspace has.
+- Cost: on staging, the first message after the deploy showed as the workspace's "first customer message", and the week's numbers only start from 2026-12-12.
+
+## 2026-12-12: "This week" on the dashboard is the last 7 days
+
+- Decision: the quick numbers sum today and the 6 days before it, in UTC (`GET /api/activity/numbers` returns `since`).
+- Why: a calendar week starts empty every Monday, which reads as "nothing's happening" on the day people check most.
+- Cost: UTC days, not the workspace's own time zone; workspaces have no time zone yet.
+
+## 2026-12-12: No XP and no levels
+
+- Decision: Hatch has no points (XP) and no levels. Gamification is badges, streaks, the getting-started checklist and celebrations. 015's slice 1 (an XP ledger, egg → chick → fledgling → bird stages and a level card on the dashboard) was built, shown on staging and then removed at Ahmad's request.
+- Why: Ahmad's call after seeing it. The levels were worked out from XP, so they went with it.
+- How: `V8__xp_awards.sql` stays, since it had run on staging, and `V9__drop_xp_awards.sql` drops the table. CLAUDE.md's design section no longer mentions XP or levels.
+- Cost: the egg → bird idea is gone for now. The mascot's poses stay for empty states and celebrations.
+
+## 2026-12-12: Hatch's sign-in pages are a CSS-only Keycloak theme
+
+- Decision: sign-in stays on Keycloak's own pages, with a `hatch` login theme on top of `keycloak.v2`: our CSS (tokens copied from the app), the bird, and our wording. Chosen per realm (`loginTheme`), not as the server-wide default.
+- Why: Keycloak keeps handling passwords, registration and brute-force protection, and the user sees Hatch, not Keycloak. CSS and messages only, no copied FreeMarker templates, so Keycloak upgrades don't break it. The server-wide default would also apply to the account and admin consoles, which have no `hatch` version and fail.
+- Considered: a sign-in form in the Angular app (would mean handling passwords ourselves, against 002's design), and copying Keycloak's templates (full control, but they break on upgrades).
+- Cost: the colours live in two places (`styles.scss` and `hatch.css`). An existing realm needs the theme picked once in the admin console.
+
+## 2026-12-12: The sign-in pages follow the theme picked in Hatch, through a cookie
+
+- Decision: when someone picks light or dark in Hatch, the app also writes a `hatch-theme` cookie for its host and the hosts under it. A small script in the Keycloak theme reads it before the page draws. With no pick, both the app and sign-in follow the device.
+- Why: Keycloak's pages are on `auth.<host>`, so they can't read the app's `localStorage`. A cookie is the one thing both can see, and it needs no server code.
+- Considered: passing the theme in the login URL (it's lost on Keycloak's next page, such as register or a wrong password).
+- Cost: it relies on sign-in being on a subdomain of the app, as on staging and with `localhost` locally. The cookie travels with every request to the gateway, which ignores it.
+
+## 2026-12-12: Badges for the past come from what platform-service can prove, in a migration
+
+- Decision: when badges arrived (015 slice 2), `V10` gave each workspace the badges its own data proves: first bot live, first message, number connected (also proven by a first message), first bot chat and 100 messages. Replies and templates from the inbox start from the deploy.
+- Why: without it, a workspace that had done most of the checklist would see it unticked. A migration runs once, before any listener, so it can't race a badge being earned, and the badges keep their real dates. Backfilled badges add no feed items, since they're history.
+- Considered: filling them in on the first read of `/api/progress` (two tabs at once would collide on the unique key), and asking inbox-service for its history (a cross-service call for a one-off).
+
+## 2026-12-12: Gamification stops at badges and the checklist
+
+- Decision: 015 closes after slice 2. Streaks and showing a new badge in the go-live celebration are dropped.
+- Why: Ahmad's call once badges were live ("enough gamification"). With the enterprise-first design (2026-12-12), badges and the checklist already give the light layer CLAUDE.md asks for; the rest of the milestone (analytics, polish) and wrapping up matter more.
+- Considered: building streaks (slice 3), which needed a new `team_actions` column and a UTC-day rule that would feel off for businesses far from UTC.
+
+## 2026-12-13: Team members join through a link the owner shares, not an email
+
+- Decision: the owner creates an invite for an email address and gets a one-time link (`/join#<token>`) to send however they like. The link works for 7 days, once, and only for a signed-in user with that email. Inviting the same address again replaces the old link. The joiner becomes a `MEMBER`; only the owner manages the team (017).
+- Why: Hatch has no email service, which is what kept invites out of 002. A link needs none and travels over whatever the business already uses. Keycloak doesn't verify emails on staging, so the link is the real secret; the email check stops a forwarded link working for someone else's account.
+- Considered: sending the invite by email (a mail provider and SMTP, a new service; it can come later and send the same link); adding a known user by email with no link (they'd have to have signed in once, and they'd never be asked); Keycloak groups or organizations (tenancy stays out of Keycloak, 2026-12-01); an open "anyone with the link" workspace link.
+- Cost: the owner has to pass the link on themselves.
+
+## 2026-12-13: Invite tokens are stored hashed and travel after the #
+
+- Decision: platform-service keeps only the SHA-256 of an invite's token (a one-way fingerprint: it can check a token it's shown, but a leaked row can't be turned back into a link). The link puts the token in the URL fragment, which browsers never send to a server, and the app posts it to `/api/invites/lookup` and `/api/invites/accept` in the body.
+- Why: a token is a bearer secret (whoever holds it can use it), and "secrets are never logged": a path or query string would land in Caddy's and the gateway's logs.
+- Cost: the link is shown once, when it's made. Afterwards the owner can only make a new one. The lookup is a POST, though it only reads.
+
+## 2026-12-13: Mailpit catches Hatch's email, locally and on staging
+
+- Decision: Keycloak sends its emails (verification first, 018) over SMTP to Mailpit, a mail catcher in our compose that keeps every email and shows it in a web page instead of delivering it. Locally at `localhost:8025`; on staging at `mail.<address>`, behind a password. The SMTP host, port and sender come from the environment.
+- Why: Hatch has no mail provider, and staging's sslip.io address can't carry SPF or DKIM records (the DNS entries that tell inboxes a sender is genuine), so real mail from it would likely land in spam. Mailpit needs no outside account or secrets, and demos don't depend on whose inbox is in the room, like the Meta simulator.
+- Considered: a real provider on staging (Brevo, Resend, Gmail with an app password); Mailpit as its own compose project like the simulator (it's Hatch's own mail server, so restarting with Hatch is fine).
+- Cost: nothing reaches a real inbox from staging. Mailpit's page holds every email staging sends, so its password matters. Going live means a provider and new SMTP values, no code.
+
+## 2026-12-13: Joining needs a confirmed email, and the page to come back to is kept in localStorage for a day
+
+- Decision: accepting an invite needs the token's `email_verified` to be true (a missing claim counts as false), or 403 with `code: email-not-confirmed`, and the join page offers Sign out. The guard's return-to moved from `sessionStorage` to `localStorage`, kept for a day, and Hatch's landing page (`/`, `/dashboard`) never replaces it (018).
+- Why: with Keycloak confirming addresses (018), the invite's email check (2026-12-13, team members) finally proves the joiner owns the address, but only if unconfirmed accounts are refused; sessions from before the switch keep refreshing their tokens without being asked. A new invitee confirms from a link that opens in a new tab, and that's the tab they look at next; `sessionStorage` is per tab, so the invite was lost there.
+- Considered: trusting Keycloak alone to keep unconfirmed accounts out (true for new sign-ins, not for old sessions); passing the invite through Keycloak's redirect (the gateway always lands on `/`, 017); keeping `sessionStorage` and asking the invitee to go back to the first tab.
+- Cost: the invite token can sit in `localStorage` for up to a day if the sign-up is abandoned, instead of until the tab closes. Any script on the app's origin could read either. Opening `/dashboard` signed out within that day goes to the saved invite rather than the dashboard.

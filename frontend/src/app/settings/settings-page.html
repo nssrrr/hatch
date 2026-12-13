@@ -35,7 +35,7 @@
   }
 
   @if (showConnectAnother()) {
-    <button class="button-secondary" type="button" (click)="openForm()">Connect another number</button>
+    <button class="button secondary" type="button" (click)="openForm()">Connect another number</button>
   }
 
   @if (showForm()) {
@@ -72,7 +72,11 @@
         <p class="error" role="alert">{{ error() }}</p>
       }
 
-      <button class="button-primary" type="submit" [disabled]="!canConnect()">{{ connectLabel() }}</button>
+      <button class="button primary" type="submit" [disabled]="!canConnect()">{{ connectLabel() }}</button>
     </form>
   }
 </section>
+
+<hatch-team-card />
+
+<hatch-webhook-secret-card />

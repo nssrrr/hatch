@@ -3,19 +3,32 @@ package com.hatch.platform.flow;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.hatch.events.flow.AskQuestionNode;
+import com.hatch.events.flow.ButtonsNode;
+import com.hatch.events.flow.Choice;
+import com.hatch.events.flow.ListNode;
 import com.hatch.events.flow.ConditionNode;
 import com.hatch.events.flow.ConditionNode.Operator;
 import com.hatch.events.flow.FlowDefinition;
 import com.hatch.events.flow.FlowEdge;
 import com.hatch.events.flow.FlowNode;
+import com.hatch.events.flow.DelayNode;
+import com.hatch.events.flow.WebhookNode;
+import com.hatch.events.flow.WebhookNode.Save;
+import com.hatch.events.flow.HandOverNode;
 import com.hatch.events.flow.Keyword;
+import com.hatch.events.flow.ParseNode;
+import com.hatch.events.flow.ParseNode.Kind;
 import com.hatch.events.flow.Position;
 import com.hatch.events.flow.SendMessageNode;
+import com.hatch.events.flow.SendTemplateNode;
 import com.hatch.events.flow.SetVariableNode;
 import com.hatch.events.flow.TriggerNode;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 // Plain unit tests: the checker is pure, so each rule gets its own small flow
 class FlowCheckerTests {
@@ -125,6 +138,35 @@ class FlowCheckerTests {
     void refusesAnAnswerNameWithASpace() {
         FlowDefinition flow = flow(List.of(trigger("hi"), question("q1", "How many?", "table size")), List.of(line("trigger", "q1")));
         assertThat(problemsIn(flow)).containsExactly(new FlowProblem("q1", "An answer's name uses only letters, digits and _, starts with a letter, and is at most 40 characters."));
+    }
+
+    @Test
+    void passesAHandOverWithANoteForTheTeam() {
+        assertThat(problemsIn(helpBot(new HandOverNode("h1", HERE, "Wants to talk to {{contact.name}}'s order")))).isEmpty();
+    }
+
+    @Test
+    void refusesANoteForTheTeamOver500Characters() {
+        assertThat(problemsIn(helpBot(new HandOverNode("h1", HERE, "a".repeat(501))))).containsExactly(new FlowProblem("h1", "A note for your team can be at most 500 characters."));
+    }
+
+    @Test
+    void refusesALineAfterAHandOver() {
+        FlowDefinition flow = flow(List.of(trigger("help"), new HandOverNode("h1", HERE, ""), message("m1", "Still here?")), List.of(line("trigger", "h1"), line("h1", "m1")));
+        assertThat(problemsIn(flow)).contains(new FlowProblem("h1", "A line leaves this step from an output it doesn't have. Delete the line."));
+    }
+
+    // Bread Bot on staging (011 slice 3): {{bread}} went out as typed
+    @Test
+    void refusesAKeptValueWrittenWithoutVars() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), question("q1", "Which bread?", "bread"), message("m1", "{{bread}} it is, {{contact.name}}.")), List.of(line("trigger", "q1"), line("q1", "m1")));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("m1", "{{bread}} would go out as typed. To use the kept value, write {{vars.bread}}."));
+    }
+
+    @Test
+    void refusesAPlaceholderHatchCannotFillIn() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), message("m1", "Hi {{contact.email}}, call {{contact.phone}}.")), List.of(line("trigger", "m1")));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("m1", "{{contact.email}} would go out as typed. Hatch fills in {{contact.name}}, {{contact.phone}} and {{vars.<name>}}; use the buttons under the message."));
     }
 
     @Test
@@ -256,6 +298,177 @@ class FlowCheckerTests {
         assertThat(problemsIn(flow)).containsExactly(new FlowProblem("m1", "This step leads back to an earlier one without waiting for the customer, so the bot would go round in circles."));
     }
 
+    @Test
+    void passesADelayOfAMinute() {
+        assertThat(problemsIn(remindBot(new DelayNode("d1", HERE, 1, DelayNode.Unit.MINUTES)))).isEmpty();
+    }
+
+    @Test
+    void passesADelayOfADay() {
+        assertThat(problemsIn(remindBot(new DelayNode("d1", HERE, 24, DelayNode.Unit.HOURS)))).isEmpty();
+    }
+
+    @Test
+    void refusesADelayOfNothing() {
+        assertThat(problemsIn(remindBot(new DelayNode("d1", HERE, 0, DelayNode.Unit.MINUTES)))).containsExactly(new FlowProblem("d1", "A delay can be from 1 minute to 24 hours."));
+    }
+
+    @Test
+    void refusesADelayOfMoreThanADay() {
+        assertThat(problemsIn(remindBot(new DelayNode("d1", HERE, 1441, DelayNode.Unit.MINUTES)))).containsExactly(new FlowProblem("d1", "A delay can be from 1 minute to 24 hours."));
+    }
+
+    // A Delay doesn't wait for the customer: the bot would message them every few minutes for ever
+    @Test
+    void refusesALoopThroughOnlyADelay() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), message("m1", "Still there?"), new DelayNode("d1", HERE, 5, DelayNode.Unit.MINUTES)), List.of(line("trigger", "m1"), line("m1", "d1"), line("d1", "m1")));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("d1", "This step leads back to an earlier one without waiting for the customer, so the bot would go round in circles."));
+    }
+
+    @Test
+    void passesAWebhookWithAnHttpsAddressAndBothWaysOut() {
+        assertThat(problemsIn(orderBot(new WebhookNode("w1", HERE, "https://example.com/orders?source=hatch", List.of())))).isEmpty();
+    }
+
+    @Test
+    void refusesAWebhookWithoutAnAddress() {
+        assertThat(problemsIn(orderBot(new WebhookNode("w1", HERE, " ", List.of())))).containsExactly(new FlowProblem("w1", "Paste the address of your system, like https://example.com/orders."));
+    }
+
+    @Test
+    void refusesAWebhookOverPlainHttp() {
+        assertThat(problemsIn(orderBot(new WebhookNode("w1", HERE, "http://example.com/orders", List.of())))).containsExactly(new FlowProblem("w1", "Hatch only calls https:// addresses, so what it sends stays private."));
+    }
+
+    @Test
+    void refusesAWebhookAddressThatIsntAWebAddress() {
+        assertThat(problemsIn(orderBot(new WebhookNode("w1", HERE, "example.com/orders", List.of())))).containsExactly(new FlowProblem("w1", "That isn't a full web address. It looks like https://example.com/orders."));
+    }
+
+    @Test
+    void refusesAWebhookAddressWithASignInInIt() {
+        assertThat(problemsIn(orderBot(new WebhookNode("w1", HERE, "https://sam:secret@example.com/orders", List.of())))).containsExactly(new FlowProblem("w1", "That isn't a full web address. It looks like https://example.com/orders."));
+    }
+
+    @Test
+    void refusesAWebhookAddressThatIsTooLong() {
+        String url = "https://example.com/" + "a".repeat(FlowChecker.MAX_URL_LENGTH);
+        assertThat(problemsIn(orderBot(new WebhookNode("w1", HERE, url, List.of())))).containsExactly(new FlowProblem("w1", "An address can be at most " + FlowChecker.MAX_URL_LENGTH + " characters."));
+    }
+
+    @Test
+    void refusesALineFromAWebhookOutputItDoesntHave() {
+        WebhookNode webhook = new WebhookNode("w1", HERE, "https://example.com/orders", List.of());
+        FlowDefinition flow = flow(List.of(trigger("order"), webhook, message("m1", "Got it.")), List.of(line("trigger", "w1"), line("w1", "m1")));
+        assertThat(problemsIn(flow)).isNotEmpty();
+    }
+
+    @Test
+    void passesAWebhookThatSavesFromItsAnswerForALaterMessage() {
+        WebhookNode webhook = new WebhookNode("w1", HERE, "https://example.com/orders", List.of(new Save("order.status", "status"), new Save("items.0.name", "first")));
+        FlowDefinition flow = flow(List.of(trigger("order"), webhook, message("m1", "Your order is {{vars.status}}, starting with {{vars.first}}.")), List.of(line("trigger", "w1"), line("w1", WebhookNode.WORKED, "m1")));
+        assertThat(problemsIn(flow)).isEmpty();
+    }
+
+    @Test
+    void refusesASaveWithoutAPlaceInTheAnswer() {
+        assertThat(problemsIn(orderBot(webhookSaving(new Save(" ", "status"))))).containsExactly(new FlowProblem("w1", "Say where the value is in the answer, like order.status or items.0.name."));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "order status", "order..status", ".status", "order." })
+    void refusesASavePathWithASpaceOrAnEmptyStep(String path) {
+        assertThat(problemsIn(orderBot(webhookSaving(new Save(path, "status"))))).containsExactly(new FlowProblem("w1", "Say where the value is in the answer, like order.status or items.0.name."));
+    }
+
+    @Test
+    void refusesASaveWithoutAName() {
+        assertThat(problemsIn(orderBot(webhookSaving(new Save("order.status", ""))))).containsExactly(new FlowProblem("w1", "Name each value you save from the answer."));
+    }
+
+    @Test
+    void refusesMoreSavesThanAWebhookCanKeep() {
+        Save[] saves = new Save[FlowChecker.MAX_SAVES + 1];
+        for (int i = 0; i < saves.length; i++) saves[i] = new Save("values." + i, "value" + i);
+        assertThat(problemsIn(orderBot(webhookSaving(saves)))).containsExactly(new FlowProblem("w1", "A webhook can save at most " + FlowChecker.MAX_SAVES + " values from its answer."));
+    }
+
+    // A Webhook doesn't wait for the customer: the bot would call the business over and over
+    @Test
+    void refusesALoopThroughOnlyAWebhook() {
+        WebhookNode webhook = new WebhookNode("w1", HERE, "https://example.com/orders", List.of());
+        FlowDefinition flow = flow(List.of(trigger("order"), message("m1", "Trying again."), webhook), List.of(line("trigger", "m1"), line("m1", "w1"), line("w1", WebhookNode.DIDNT_WORK, "m1")));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("w1", "This step leads back to an earlier one without waiting for the customer, so the bot would go round in circles."));
+    }
+
+    @Test
+    void passesAParseOnAKeptAnswerWithBothWaysOut() {
+        assertThat(problemsIn(tableBot(parse("p1", "guests", Kind.NUMBER, "guests")))).isEmpty();
+    }
+
+    @Test
+    void refusesAParseWithoutAnAnswerToRead() {
+        assertThat(problemsIn(tableBot(parse("p1", " ", Kind.NUMBER, "guests")))).containsExactly(new FlowProblem("p1", "Pick the answer this step reads."));
+    }
+
+    @Test
+    void refusesAParseOfAValueNoStepKeeps() {
+        assertThat(problemsIn(tableBot(parse("p1", "people", Kind.NUMBER, "guests")))).containsExactly(new FlowProblem("p1", "No step keeps a value called people."));
+    }
+
+    @Test
+    void refusesAParseThatDoesNotSayWhatToLookFor() {
+        assertThat(problemsIn(tableBot(parse("p1", "guests", null, "guests")))).containsExactly(new FlowProblem("p1", "Choose what this step looks for."));
+    }
+
+    @Test
+    void refusesAParseThatDoesNotNameWhatItFinds() {
+        assertThat(problemsIn(tableBot(parse("p1", "guests", Kind.NUMBER, "")))).containsExactly(new FlowProblem("p1", "Name what it finds, so later steps can use it."));
+    }
+
+    @Test
+    void passesAConditionOnWhatAParseFinds() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), question("q1", "How many?", "guests"), parse("p1", "guests", Kind.NUMBER, "count"), condition("c1", "count", Operator.GREATER_THAN, "8"), message("m1", "Please call us.")), List.of(line("trigger", "q1"), line("q1", "p1"), line("p1", "found", "c1"), line("c1", "yes", "m1")));
+        assertThat(problemsIn(flow)).isEmpty();
+    }
+
+    @Test
+    void refusesALineFromAParsesNextOutput() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), question("q1", "How many?", "guests"), parse("p1", "guests", Kind.NUMBER, "guests"), message("m1", "Thanks!")), List.of(line("trigger", "q1"), line("q1", "p1"), line("p1", "m1")));
+        assertThat(problemsIn(flow)).contains(new FlowProblem("p1", "A line leaves this step from an output it doesn't have. Delete the line."));
+    }
+
+    // "help" → "Someone from our team…" → the Hand over
+    private static FlowDefinition helpBot(HandOverNode handOver) {
+        return flow(List.of(trigger("help"), message("m1", "Someone from our team will be with you shortly."), handOver), List.of(line("trigger", "m1"), line("m1", handOver.id())));
+    }
+
+    private static WebhookNode webhookSaving(Save... saves) {
+        return new WebhookNode("w1", HERE, "https://example.com/orders", List.of(saves));
+    }
+
+    // "order" → the Webhook → "Got it." when it works, "Sorry." when it doesn't
+    private static FlowDefinition orderBot(WebhookNode webhook) {
+        List<FlowNode> nodes = List.of(trigger("order"), webhook, message("m1", "Got it."), message("m2", "Sorry."));
+        return flow(nodes, List.of(line("trigger", webhook.id()), line(webhook.id(), WebhookNode.WORKED, "m1"), line(webhook.id(), WebhookNode.DIDNT_WORK, "m2")));
+    }
+
+    // "remind" → "We'll remind you" → the Delay → "Here's your reminder!"
+    private static FlowDefinition remindBot(DelayNode delay) {
+        List<FlowNode> nodes = List.of(trigger("remind"), message("m1", "We'll remind you in a minute."), delay, message("m2", "{{contact.name}}, here's your reminder!"));
+        return flow(nodes, List.of(line("trigger", "m1"), line("m1", delay.id()), line(delay.id(), "m2")));
+    }
+
+    // "hi" → "How many of you?" → the Parse → found: "Great!" / not found: "Sorry…" and the question again
+    private static FlowDefinition tableBot(ParseNode parse) {
+        List<FlowNode> nodes = List.of(trigger("hi"), question("q1", "How many of you?", "guests"), parse, message("m1", "Great, a table for {{vars.guests}}!"), message("m2", "Sorry, I didn't catch a number."));
+        return flow(nodes, List.of(line("trigger", "q1"), line("q1", parse.id()), line(parse.id(), "found", "m1"), line(parse.id(), "notFound", "m2"), line("m2", "q1")));
+    }
+
+    private static ParseNode parse(String id, String source, Kind kind, String variable) {
+        return new ParseNode(id, HERE, source, kind, variable);
+    }
+
     // "hi" → the Set variable → "{{vars.greeting}}!"
     private static FlowDefinition greetingBot(SetVariableNode set) {
         return flow(List.of(trigger("hi"), set, message("m1", "{{vars.greeting}}!")), List.of(line("trigger", set.id()), line(set.id(), "m1")));
@@ -268,6 +481,152 @@ class FlowCheckerTests {
     private static FlowDefinition menuBot(ConditionNode condition) {
         List<FlowNode> nodes = List.of(trigger("hi"), question("q1", "Would you like the menu?", "choice"), condition, message("yes", "Here's the menu."), message("no", "OK!"));
         return flow(nodes, List.of(line("trigger", "q1"), line("q1", condition.id()), line(condition.id(), "yes", "yes"), line(condition.id(), "no", "no")));
+    }
+
+    @Test
+    void passesATemplateWithEveryBlankFilledIn() {
+        SendTemplateNode orderReady = template("t1", "Order {{1}}", "Hi {{1}}, your order {{2}} is ready", List.of("{{vars.order}}"), List.of("{{contact.name}}", "{{vars.order}}"));
+        assertThat(problemsIn(templateBot(orderReady))).isEmpty();
+    }
+
+    @Test
+    void refusesATemplateStepWithNoTemplatePicked() {
+        SendTemplateNode nothing = new SendTemplateNode("t1", HERE, null, null, null, null, null, null, false, null, null);
+        assertThat(problemsIn(templateBot(nothing))).containsExactly(new FlowProblem("t1", "Pick the template this step sends."));
+    }
+
+    @Test
+    void refusesATemplateWithABlankLeftEmpty() {
+        SendTemplateNode orderReady = template("t1", null, "Hi {{1}}, your order {{2}} is ready, {{1}}", List.of(), List.of("{{contact.name}}", " "));
+        assertThat(problemsIn(templateBot(orderReady))).containsExactly(new FlowProblem("t1", "Fill in {{2}} in the template's message."));
+    }
+
+    @Test
+    void refusesMoreValuesThanTheTemplateHasBlanks() {
+        SendTemplateNode helloWorld = template("t1", "Hello World", "Welcome!", List.of("extra"), List.of());
+        assertThat(problemsIn(templateBot(helloWorld))).containsExactly(new FlowProblem("t1", "This step fills in more blanks than the template's header has. Pick the template again."));
+    }
+
+    @Test
+    void refusesATemplateValueUsingAnAnswerNoStepKeeps() {
+        SendTemplateNode orderReady = template("t1", null, "Hi {{1}}", List.of(), List.of("{{vars.nickname}}"));
+        assertThat(problemsIn(templateBot(orderReady))).containsExactly(new FlowProblem("t1", "No step keeps a value called nickname."));
+    }
+
+    @Test
+    void passesButtonsWithAPathForEachAndOther() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), pickUpOrDelivery("how"), message("m1", "See you soon."), message("m2", "We'll bring it, {{vars.how}}."), message("m3", "Tap a button.")), List.of(line("trigger", "b1"), line("b1", "pickup", "m1"), line("b1", "delivery", "m2"), line("b1", "other", "m3"), line("m3", "b1")));
+        assertThat(problemsIn(flow)).isEmpty();
+    }
+
+    @Test
+    void refusesALineFromAButtonTheStepDoesNotHave() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), pickUpOrDelivery(null), message("m1", "See you soon.")), List.of(line("trigger", "b1"), line("b1", "collect", "m1")));
+        assertThat(problemsIn(flow)).contains(new FlowProblem("b1", "A line leaves this step from an output it doesn't have. Delete the line."));
+    }
+
+    @Test
+    void refusesMoreThanThreeButtons() {
+        List<Choice> four = List.of(new Choice("a", "One", null), new Choice("b", "Two", null), new Choice("c", "Three", null), new Choice("d", "Four", null));
+        FlowDefinition flow = flow(List.of(trigger("hi"), new ButtonsNode("b1", HERE, "Pick one", four, null)), List.of(line("trigger", "b1")));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("b1", "A step can have at most 3 buttons."));
+    }
+
+    @Test
+    void refusesAButtonTitleOver20Characters() {
+        List<Choice> choices = List.of(new Choice("a", "Collect it from the shop", null));
+        FlowDefinition flow = flow(List.of(trigger("hi"), new ButtonsNode("b1", HERE, "Pick one", choices, null)), List.of(line("trigger", "b1")));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("b1", "A button's title can be at most 20 characters."));
+    }
+
+    @Test
+    void refusesTwoButtonsWithTheSameTitle() {
+        List<Choice> choices = List.of(new Choice("a", "Yes", null), new Choice("b", "yes ", null));
+        FlowDefinition flow = flow(List.of(trigger("hi"), new ButtonsNode("b1", HERE, "Sure?", choices, null)), List.of(line("trigger", "b1")));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("b1", "Two buttons are called “yes”. Give each its own title."));
+    }
+
+    @Test
+    void refusesButtonsWithoutText() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), new ButtonsNode("b1", HERE, " ", List.of(new Choice("a", "Yes", null)), null)), List.of(line("trigger", "b1")));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("b1", "Type the message above the buttons."));
+    }
+
+    @Test
+    void refusesALoopFromButtonsThatNeverComesBackToThem() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), pickUpOrDelivery(null), message("m1", "One"), message("m2", "Two")), List.of(line("trigger", "b1"), line("b1", "pickup", "m1"), line("m1", "m2"), line("m2", "m1")));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("m2", "This step leads back to an earlier one without waiting for the customer, so the bot would go round in circles."));
+    }
+
+    @Test
+    void passesAListWithAPathForEachChoiceAndOther() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), breads("See the breads", List.of(new Choice("sourdough", "Sourdough", "Our house loaf"), new Choice("rye", "Rye", null))), message("m1", "Sourdough it is."), message("m2", "Rye it is.")), List.of(line("trigger", "l1"), line("l1", "sourdough", "m1"), line("l1", "rye", "m2")));
+        assertThat(problemsIn(flow)).isEmpty();
+    }
+
+    @Test
+    void refusesMoreThanTenChoicesInAList() {
+        List<Choice> eleven = new ArrayList<>();
+        for (int n = 1; n <= 11; n++) eleven.add(new Choice("c" + n, "Bread " + n, null));
+        assertThat(problemsIn(flow(List.of(trigger("hi"), breads("See the breads", eleven)), List.of(line("trigger", "l1"))))).containsExactly(new FlowProblem("l1", "A list can have at most 10 choices."));
+    }
+
+    @Test
+    void refusesAListChoiceTitleOver24Characters() {
+        List<Choice> choices = List.of(new Choice("a", "Sourdough with sunflower seeds", null));
+        assertThat(problemsIn(flow(List.of(trigger("hi"), breads("See the breads", choices)), List.of(line("trigger", "l1"))))).containsExactly(new FlowProblem("l1", "A choice's title can be at most 24 characters."));
+    }
+
+    @Test
+    void refusesAListChoiceDescriptionOver72Characters() {
+        List<Choice> choices = List.of(new Choice("a", "Sourdough", "Slow-proved for two days, baked in our stone oven every morning before six"));
+        assertThat(problemsIn(flow(List.of(trigger("hi"), breads("See the breads", choices)), List.of(line("trigger", "l1"))))).containsExactly(new FlowProblem("l1", "A choice's description can be at most 72 characters."));
+    }
+
+    @Test
+    void refusesAListWithoutTheButtonThatOpensIt() {
+        List<Choice> choices = List.of(new Choice("a", "Sourdough", null));
+        assertThat(problemsIn(flow(List.of(trigger("hi"), breads(" ", choices)), List.of(line("trigger", "l1"))))).containsExactly(new FlowProblem("l1", "Name the button that opens the list."));
+    }
+
+    @Test
+    void passesATemplateThatWaitsWithAPathForEachQuickReplyAndOther() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), waitingTemplate(List.of("On my way", "Need more time")), message("m1", "See you soon!"), message("m2", "No rush.")), List.of(line("trigger", "t1"), line("t1", "On my way", "m1"), line("t1", "Need more time", "m2")));
+        assertThat(problemsIn(flow)).isEmpty();
+    }
+
+    @Test
+    void refusesToWaitForATapOnATemplateWithoutQuickReplies() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), waitingTemplate(List.of())), List.of(line("trigger", "t1")));
+        assertThat(problemsIn(flow)).containsExactly(new FlowProblem("t1", "This template has no quick replies to wait for. Turn off “Wait for a tap”, or pick another template."));
+    }
+
+    @Test
+    void refusesALineFromNextOnceTheTemplateWaitsForATap() {
+        FlowDefinition flow = flow(List.of(trigger("hi"), waitingTemplate(List.of("On my way")), message("m1", "See you soon!")), List.of(line("trigger", "t1"), line("t1", "next", "m1")));
+        assertThat(problemsIn(flow)).contains(new FlowProblem("t1", "A line leaves this step from an output it doesn't have. Delete the line."));
+    }
+
+    // order_ready, filled in, waiting for a tap on one of quickReplies
+    private static SendTemplateNode waitingTemplate(List<String> quickReplies) {
+        return new SendTemplateNode("t1", HERE, "order_ready", "en_US", null, "Hi {{1}}, your order is ready.", List.of(), List.of("{{contact.name}}"), true, quickReplies, "reply");
+    }
+
+    private static ListNode breads(String buttonLabel, List<Choice> choices) {
+        return new ListNode("l1", HERE, "Which bread?", buttonLabel, choices, null);
+    }
+
+    private static ButtonsNode pickUpOrDelivery(String variable) {
+        return new ButtonsNode("b1", HERE, "Pick up or delivery?", List.of(new Choice("pickup", "Pick up", null), new Choice("delivery", "Delivery", null)), variable);
+    }
+
+    // Asks for the order number, then sends the template
+    private static FlowDefinition templateBot(SendTemplateNode template) {
+        return flow(List.of(trigger("ready"), question("q1", "What's your order number?", "order"), template), List.of(line("trigger", "q1"), line("q1", template.id())));
+    }
+
+    private static SendTemplateNode template(String id, String header, String body, List<String> headerValues, List<String> bodyValues) {
+        return new SendTemplateNode(id, HERE, "order_ready", "en_US", header, body, headerValues, bodyValues, false, List.of(), null);
     }
 
     private static List<FlowProblem> problemsIn(FlowDefinition flow) {

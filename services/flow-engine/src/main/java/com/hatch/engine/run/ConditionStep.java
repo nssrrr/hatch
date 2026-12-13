@@ -19,7 +19,6 @@ class ConditionStep {
     // The same shape platform-service accepts as a Condition's number
     private static final Pattern NUMBER = Pattern.compile("-?\\d+(\\.\\d+)?");
 
-    // Returns the output the run leaves by
     String run(ConditionNode node, FlowRun run) {
         String answer = run.getVariables().getOrDefault(node.variable(), "");
         return holds(node, answer) ? YES : NO;
@@ -35,16 +34,22 @@ class ConditionStep {
             case CONTAINS -> text.contains(value);
             case IS_EMPTY -> text.isEmpty();
             case IS_NOT_EMPTY -> !text.isEmpty();
-            case GREATER_THAN -> compare(answer, node) > 0;
-            case LESS_THAN -> compare(answer, node) < 0;
+            case GREATER_THAN -> isMoreThan(answer, node);
+            case LESS_THAN -> isLessThan(answer, node);
         };
     }
 
-    // The answer's first number against the node's value. No number in the answer compares as 0, never true either way.
-    private static int compare(String answer, ConditionNode node) {
+    // An answer with no number is neither more nor less
+    private static boolean isMoreThan(String answer, ConditionNode node) {
         Optional<BigDecimal> number = firstNumber(answer);
-        if (number.isEmpty()) return 0;
-        return number.get().compareTo(valueOf(node));
+        if (number.isEmpty()) return false;
+        return number.get().compareTo(valueOf(node)) > 0;
+    }
+
+    private static boolean isLessThan(String answer, ConditionNode node) {
+        Optional<BigDecimal> number = firstNumber(answer);
+        if (number.isEmpty()) return false;
+        return number.get().compareTo(valueOf(node)) < 0;
     }
 
     private static Optional<BigDecimal> firstNumber(String text) {

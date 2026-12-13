@@ -19,6 +19,11 @@ describe('Signing in', () => {
     vi.spyOn(auth, 'signIn').mockImplementation(() => undefined);
   });
 
+  afterEach(() => {
+    localStorage.clear();
+    vi.useRealTimers();
+  });
+
   it('lets a signed-in user in and remembers who they are', async () => {
     const allowed = runGuard();
     http.expectOne('/api/me').flush(DEMO_USER);
@@ -31,6 +36,31 @@ describe('Signing in', () => {
     http.expectOne('/api/me').flush(null, { status: 401, statusText: 'Unauthorized' });
     expect(await allowed).toBe(false);
     expect(auth.signIn).toHaveBeenCalled();
+  });
+
+  it('brings a signed-out visitor back to the page they opened, fragment and all', async () => {
+    await openSignedOut(http, '/join#token-1');
+    expect(await landingAfterSignIn(http)).toBe('/join#token-1');
+  });
+
+  it('brings a signed-out visitor back to the page they opened only once', async () => {
+    await openSignedOut(http, '/join#token-1');
+    await landingAfterSignIn(http);
+    expect(await runGuard('/dashboard')).toBe(true);
+  });
+
+  it('keeps the page a visitor opened when Hatch’s landing page is opened signed out in between, as after confirming an email', async () => {
+    await openSignedOut(http, '/join#token-1');
+    await openSignedOut(http, '/dashboard');
+    expect(await landingAfterSignIn(http)).toBe('/join#token-1');
+  });
+
+  it('forgets a page a visitor opened more than a day ago', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-13T10:00:00Z'));
+    await openSignedOut(http, '/join#token-1');
+    vi.setSystemTime(new Date('2026-12-14T10:01:00Z'));
+    expect(await landingAfterSignIn(http)).toBe('/dashboard');
   });
 
   it('shows the status page when Hatch cannot be reached, instead of looping through the login', async () => {
@@ -54,8 +84,23 @@ describe('Avatar initials', () => {
   });
 });
 
-function runGuard(): Promise<unknown> {
+async function openSignedOut(http: HttpTestingController, url: string): Promise<void> {
+  const allowed = runGuard(url);
+  http.expectOne('/api/me').flush(null, { status: 401, statusText: 'Unauthorized' });
+  await allowed;
+}
+
+// Where the gateway's / takes a signed-in user: the dashboard, unless the guard sends them on
+async function landingAfterSignIn(http: HttpTestingController): Promise<string> {
+  const allowed = runGuard('/dashboard');
+  http.expectOne('/api/me').flush(DEMO_USER);
+  const result = await allowed;
+  if (result === true) return '/dashboard';
+  return (result as UrlTree).toString();
+}
+
+function runGuard(url = '/dashboard'): Promise<unknown> {
   const route = {} as ActivatedRouteSnapshot;
-  const state = {} as RouterStateSnapshot;
+  const state = { url } as RouterStateSnapshot;
   return TestBed.runInInjectionContext(() => signedInGuard(route, state)) as Promise<unknown>;
 }

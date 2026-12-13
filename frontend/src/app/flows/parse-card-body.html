@@ -1,0 +1,13 @@
+@if (hasSource()) {
+  <p class="finds">
+    <span>Finds {{ kind() }} in</span>
+    <span class="variable">{{ node().source }}</span>
+  </p>
+  <p class="kept">
+    <span>kept as</span>
+    <span class="variable">{{ node().variable }}</span>
+  </p>
+}
+@if (!hasSource()) {
+  <p class="placeholder">Pick the answer this step reads</p>
+}

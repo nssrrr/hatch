@@ -204,7 +204,7 @@ class ReplyTests {
     }
 
     private UUID conversationWithMessageFrom(UUID workspaceId, String waId, Instant sentAt) {
-        MessageReceived event = new MessageReceived(UUID.randomUUID(), workspaceId, Instant.now(), "wamid.TEST" + UUID.randomUUID(), PHONE_NUMBER_ID, waId, "Sam", "text", "Do you have this in green?", sentAt);
+        MessageReceived event = new MessageReceived(UUID.randomUUID(), workspaceId, Instant.now(), "wamid.TEST" + UUID.randomUUID(), PHONE_NUMBER_ID, waId, "Sam", "text", "Do you have this in green?", sentAt, null);
         WorkspaceScope.run(workspaceId, () -> incomingMessages.store(event));
         return jdbc.queryForObject("SELECT v.id FROM conversations v JOIN contacts c ON c.id = v.contact_id WHERE c.workspace_id = ? AND c.wa_id = ?", UUID.class, workspaceId, waId);
     }

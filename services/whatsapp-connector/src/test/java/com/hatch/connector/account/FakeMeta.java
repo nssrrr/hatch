@@ -16,6 +16,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ThreadLocalRandom;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 // A stand-in for Meta's Graph API on a random local port, answering the calls connecting and sending make. Tests add
@@ -48,12 +49,22 @@ public class FakeMeta {
     private final Map<String, List<String>> numbersByWaba = new ConcurrentHashMap<>();
     private final List<String> subscribedWabas = new CopyOnWriteArrayList<>();
     private final List<SentText> sentTexts = new CopyOnWriteArrayList<>();
+    private final List<SentTemplate> sentTemplates = new CopyOnWriteArrayList<>();
+    private final List<SentInteractive> sentInteractives = new CopyOnWriteArrayList<>();
     private final List<String> sendAttempts = new CopyOnWriteArrayList<>();
     private final Map<String, List<String>> templatesByWaba = new ConcurrentHashMap<>();
     private final List<String> expiredTokenWabas = new CopyOnWriteArrayList<>();
 
     // A text message Meta accepted, with the wamid it answered
     public record SentText(String phoneNumberId, String to, String text, String wamid) {
+    }
+
+    // An interactive message Meta accepted: interactive is the request's interactive object, as Hatch sent it
+    public record SentInteractive(String phoneNumberId, String to, JsonNode interactive, String wamid) {
+    }
+
+    // A template message Meta accepted: template is the request's template object, as Hatch sent it
+    public record SentTemplate(String phoneNumberId, String to, JsonNode template, String wamid) {
     }
 
     private FakeMeta(HttpServer server) {
@@ -108,6 +119,14 @@ public class FakeMeta {
 
     public List<SentText> sentTexts() {
         return sentTexts;
+    }
+
+    public List<SentInteractive> sentInteractives() {
+        return sentInteractives;
+    }
+
+    public List<SentTemplate> sentTemplates() {
+        return sentTemplates;
     }
 
     // The recipient of every send Meta got, accepted or not
@@ -181,7 +200,7 @@ public class FakeMeta {
             respond(exchange, 400, unknownObject(phoneNumberId));
             return;
         }
-        TextMessage message = JSON.readValue(exchange.getRequestBody().readAllBytes(), TextMessage.class);
+        OutgoingMessage message = JSON.readValue(exchange.getRequestBody().readAllBytes(), OutgoingMessage.class);
         sendAttempts.add(message.to());
         if (message.to().equals(NOT_ALLOWED_RECIPIENT)) {
             respond(exchange, 400, "{\"error\":{\"message\":\"(#131030) Recipient phone number not in allowed list\",\"type\":\"OAuthException\",\"code\":131030,\"error_data\":{\"messaging_product\":\"whatsapp\",\"details\":\"Recipient phone number not in allowed list: Add recipient phone number to recipient list and try again.\"},\"fbtrace_id\":\"AbCdEf\"}}");
@@ -192,7 +211,9 @@ public class FakeMeta {
             return;
         }
         String wamid = "wamid.FAKE" + UUID.randomUUID();
-        sentTexts.add(new SentText(phoneNumberId, message.to(), message.text().body(), wamid));
+        if (message.interactive() != null) sentInteractives.add(new SentInteractive(phoneNumberId, message.to(), message.interactive(), wamid));
+        if (message.template() != null) sentTemplates.add(new SentTemplate(phoneNumberId, message.to(), message.template(), wamid));
+        if (message.text() != null) sentTexts.add(new SentText(phoneNumberId, message.to(), message.text().body(), wamid));
         respond(exchange, 200, "{\"messaging_product\":\"whatsapp\",\"contacts\":[{\"input\":\"" + message.to() + "\",\"wa_id\":\"" + message.to() + "\"}],\"messages\":[{\"id\":\"" + wamid + "\"}]}");
     }
 
@@ -231,7 +252,7 @@ public class FakeMeta {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record TextMessage(String to, Text text) {
+    private record OutgoingMessage(String to, Text text, JsonNode template, JsonNode interactive) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

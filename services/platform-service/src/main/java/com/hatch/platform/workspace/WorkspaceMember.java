@@ -32,4 +32,13 @@ public class WorkspaceMember {
     public static WorkspaceMember owner(Workspace workspace, User user) {
         return new WorkspaceMember(workspace, user, Role.OWNER);
     }
+
+    // Someone who joined from an invite
+    public static WorkspaceMember member(Workspace workspace, User user) {
+        return new WorkspaceMember(workspace, user, Role.MEMBER);
+    }
+
+    public boolean isOwner() {
+        return role == Role.OWNER;
+    }
 }

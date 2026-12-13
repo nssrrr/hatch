@@ -1,0 +1,9 @@
+<p class="invite-ready-title">Invite ready for {{ created().invite.email }}</p>
+<div class="link-row">
+  <code class="link">{{ link() }}</code>
+  <button class="button secondary small" type="button" (click)="copy()">{{ copyLabel() }}</button>
+</div>
+@if (copyFailed()) {
+  <p class="copy-failed" role="alert">Your browser didn’t let Hatch copy it. Select the link and copy it yourself.</p>
+}
+<p class="invite-ready-hint">Send it to them yourself, on WhatsApp, Slack or email. It works once, until {{ created().invite.expiresAt | date: 'd MMM' }}, and only when they sign in as {{ created().invite.email }}. You won’t see this link again: inviting the same address makes a new one.</p>

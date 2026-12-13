@@ -4,6 +4,10 @@
   <p class="error" role="alert">Couldn’t refresh your chats. Hatch tries again with the next update.</p>
 }
 
+@if (teamChangeFailed()) {
+  <p class="error" role="alert">Couldn’t change who has this chat. Check your connection and try again.</p>
+}
+
 @if (isEmpty()) {
   <section class="empty" aria-labelledby="empty-heading">
     <hatch-mascot class="empty-art" pose="egg" />
@@ -23,6 +27,9 @@
             <span class="conversation-text">
               <span class="conversation-top">
                 <span class="conversation-name">{{ contactLabel(conversation) }}</span>
+                @if (isHandledByTeam(conversation)) {
+                  <span class="team-mark">Team</span>
+                }
                 <span class="conversation-time">{{ sentAgo(conversation) }}</span>
               </span>
               <span class="conversation-preview">{{ previewOf(conversation.lastMessage) }}</span>
@@ -34,7 +41,7 @@
 
     <section class="chat" aria-label="Chat">
       @if (selected(); as conversation) {
-        <hatch-chat-view [conversation]="conversation" [messages]="shownMessages()" [now]="now()" (back)="close()" (reply)="reply(conversation, $event)" />
+        <hatch-chat-view [conversation]="conversation" [messages]="shownMessages()" [now]="now()" [templates]="selectedTemplates()" [hasOlder]="hasOlder()" [loadingOlder]="loadingOlder()" (loadOlder)="loadOlder(conversation)" (back)="close()" (reply)="reply(conversation, $event)" (sendTemplate)="sendTemplate(conversation, $event)" (takeOver)="takeOver(conversation)" (handBack)="handBack(conversation)" />
       }
       @if (!selected()) {
         <div class="pick">

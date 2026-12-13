@@ -1,0 +1,13 @@
+<section class="field">
+  <label class="field-label" for="delay-amount">Wait for</label>
+  <div class="amount-row">
+    <input #amount id="delay-amount" class="text-input amount" type="number" min="1" [attr.max]="maxAmount()" step="1" inputmode="numeric" [value]="node().amount" (input)="setAmount(amount.value)" />
+    <select #unit id="delay-unit" class="match-select" aria-label="Minutes or hours" (change)="setUnit(unit.value)">
+      @for (choice of units; track choice.unit) {
+        <option [value]="choice.unit" [selected]="choice.unit === node().unit">{{ choice.label }}</option>
+      }
+    </select>
+  </div>
+</section>
+
+<p class="field-hint">From 1 minute to 24 hours. Messages the customer sends meanwhile start nothing. After the wait, a message only reaches them within 24 hours of their last one; a template always does.</p>

@@ -1,0 +1,63 @@
+@use 'team-rows';
+
+:host {
+  @include team-rows.row;
+}
+
+:host(:first-child) {
+  border-top: 0;
+}
+
+.you {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.pill {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.pill.owner {
+  background: var(--yolk-soft);
+  color: var(--ink);
+}
+
+// The question takes its own line under the person, so the row never squeezes it
+.confirm {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--ember-soft);
+  animation: fade-in 150ms ease-out;
+}
+
+.confirm-question {
+  flex: 1;
+  min-width: 200px;
+  font-size: 0.9rem;
+}
+
+.confirm-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}

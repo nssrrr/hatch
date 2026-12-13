@@ -65,6 +65,19 @@ class TemplateTests {
         ResultActions result = list(ours).andExpect(jsonPath("$[0].wabaId").value(wabaId)).andExpect(jsonPath("$[0].language").value("en_US")).andExpect(jsonPath("$[0].category").value("UTILITY"));
         result.andExpect(jsonPath("$[0].header.format").value("TEXT")).andExpect(jsonPath("$[0].header.text").value("Hello")).andExpect(jsonPath("$[0].body").value("Hi {{1}}, your order is ready"));
         result.andExpect(jsonPath("$[0].footer").value("Reply STOP to opt out")).andExpect(jsonPath("$[0].buttons[0].type").value("QUICK_REPLY")).andExpect(jsonPath("$[0].buttons[0].text").value("On my way"));
+        result.andExpect(jsonPath("$[0].bodyExamples[0]").value("Robin")).andExpect(jsonPath("$[0].header.example").doesNotExist());
+    }
+
+    @Test
+    void listsEachVariablesExampleAndWhereEachButtonGoes() throws Exception {
+        UUID ours = UUID.randomUUID();
+        String wabaId = connectedBusinessAccount(ours);
+        String order = """
+                {"name":"order_shipped","components":[{"type":"HEADER","format":"TEXT","text":"Order {{1}}","example":{"header_text":["#1042"]}},{"type":"BODY","text":"Hi {{1}}, order {{2}} is on its way","example":{"body_text":[["Sam","#1042"]]}},{"type":"BUTTONS","buttons":[{"type":"URL","text":"Track it","url":"https://example.com/track"},{"type":"PHONE_NUMBER","text":"Call us","phone_number":"+15550100001"}]}],"language":"en_US","status":"APPROVED","category":"UTILITY","id":"401"}""";
+        meta.setTemplates(wabaId, List.of(order));
+        sync(ours).andExpect(status().isOk());
+        ResultActions result = list(ours).andExpect(jsonPath("$[0].header.example").value("#1042")).andExpect(jsonPath("$[0].bodyExamples[0]").value("Sam")).andExpect(jsonPath("$[0].bodyExamples[1]").value("#1042"));
+        result.andExpect(jsonPath("$[0].buttons[0].url").value("https://example.com/track")).andExpect(jsonPath("$[0].buttons[1].phoneNumber").value("+15550100001")).andExpect(jsonPath("$[0].buttons[0].phoneNumber").doesNotExist());
     }
 
     @Test
@@ -131,12 +144,31 @@ class TemplateTests {
     }
 
     @Test
-    void explainsWhatToDoWhenMetaRefusesTheToken() throws Exception {
+    void saysWhichAccountMetaRefusedAndWhy() throws Exception {
         UUID ours = UUID.randomUUID();
         String wabaId = connectedBusinessAccount(ours);
         meta.expireTokenOf(wabaId);
-        ResultActions result = sync(ours).andExpect(status().isBadRequest());
-        result.andExpect(jsonPath("$.detail").value(containsString("Session has expired"))).andExpect(jsonPath("$.detail").value(containsString("connect your number again")));
+        ResultActions result = sync(ours).andExpect(status().isOk()).andExpect(jsonPath("$.refused.length()").value(1));
+        result.andExpect(jsonPath("$.refused[0].wabaId").value(wabaId)).andExpect(jsonPath("$.refused[0].reason").value(containsString("Session has expired")));
+    }
+
+    @Test
+    void keepsSyncingTheOtherAccountsWhenMetaRefusesOne() throws Exception {
+        UUID ours = UUID.randomUUID();
+        String refusedWabaId = connectedBusinessAccount(ours);
+        String otherWabaId = connectedBusinessAccount(ours);
+        meta.expireTokenOf(refusedWabaId);
+        meta.setTemplates(otherWabaId, List.of(approved("601", "order_ready"), approved("602", "hello_world"), approved("603", "class_reminder")));
+        ResultActions result = sync(ours).andExpect(status().isOk()).andExpect(jsonPath("$.added").value(3));
+        result.andExpect(jsonPath("$.refused.length()").value(1)).andExpect(jsonPath("$.refused[0].wabaId").value(refusedWabaId));
+        list(ours).andExpect(jsonPath("$.length()").value(3));
+    }
+
+    @Test
+    void refusesNothingWhenMetaSharesEveryAccount() throws Exception {
+        UUID ours = UUID.randomUUID();
+        connectedBusinessAccount(ours);
+        sync(ours).andExpect(status().isOk()).andExpect(jsonPath("$.refused.length()").value(0));
     }
 
     @Test

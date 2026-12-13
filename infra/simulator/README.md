@@ -12,10 +12,10 @@ Until 2026-12-10 it ran on a shared server of its own (`92.204.167.137`). Anothe
 
 Deploy Hatch first (`node infra/deploy.mjs`): its compose creates the `hatch-simulator` network. Then, from the project root on the laptop (Git Bash):
 
-1. Copy the repo's `services/` and `infra/simulator/` folders over, keeping the layout. It needs all of `services/`, because Maven wants every module of the parent POM present, even though only the simulator gets built. This sends the files git knows about, committed or not, without `target/` folders or anything ignored:
+1. Copy the repo's `services/` and `infra/simulator/` folders over, keeping the layout. It needs all of `services/`, because Maven wants every module of the parent POM present, even though only the simulator gets built. This sends the files git knows about, committed or not, without `target/` folders or anything ignored. The `while` drops files deleted but not committed yet, which `git ls-files --cached` still lists and tar would stop on:
 
    ```
-   git ls-files --cached --others --exclude-standard services infra/simulator | tar -czf - -T - | ssh -i claude-kit/ssh/keys/claude_ed25519.pem claude@62.83.135.66 "rm -rf ~/meta-simulator/app && mkdir -p ~/meta-simulator/app && tar -xzf - -C ~/meta-simulator/app"
+   git ls-files --cached --others --exclude-standard services infra/simulator | while read -r f; do [ -e "$f" ] && echo "$f"; done | tar -czf - -T - | ssh -i claude-kit/ssh/keys/claude_ed25519.pem claude@62.83.135.66 "rm -rf ~/meta-simulator/app && mkdir -p ~/meta-simulator/app && tar -xzf - -C ~/meta-simulator/app"
    ```
 
 2. Build and start it. Run it detached and follow its log, because a dropped SSH connection would kill the build halfway:

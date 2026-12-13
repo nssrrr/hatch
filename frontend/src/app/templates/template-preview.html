@@ -1,0 +1,26 @@
+<div class="bubble">
+  @if (media(); as media) {
+    <div class="media" role="img" [attr.aria-label]="mediaAriaLabel()">{{ media }}</div>
+  }
+  <p class="header">
+    @for (part of header(); track $index) {
+      <span [class.variable]="part.variable">{{ part.text }}</span>
+    }
+  </p>
+  <p class="body">
+    @for (part of body(); track $index) {
+      <span [class.variable]="part.variable">{{ part.text }}</span>
+    }
+  </p>
+  @if (template().footer; as footer) {
+    <p class="footer">{{ footer }}</p>
+  }
+</div>
+<ul class="buttons" aria-label="Buttons">
+  @for (button of buttons(); track $index) {
+    <li class="button" [title]="button.hint">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="button.icon" /></svg>
+      <span>{{ button.text }}</span>
+    </li>
+  }
+</ul>

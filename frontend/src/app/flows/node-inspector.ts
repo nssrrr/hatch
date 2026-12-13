@@ -1,7 +1,14 @@
 import { Component, computed, input, output } from '@angular/core';
 import { AskQuestionInspector } from './ask-question-inspector';
+import { ButtonsInspector } from './buttons-inspector';
+import { ListInspector } from './list-inspector';
 import { ConditionInspector } from './condition-inspector';
+import { ParseInspector } from './parse-inspector';
 import { SetVariableInspector } from './set-variable-inspector';
+import { HandOverInspector } from './hand-over-inspector';
+import { DelayInspector } from './delay-inspector';
+import { WebhookInspector } from './webhook-inspector';
+import { SendTemplateInspector } from './send-template-inspector';
 import { isRemovable, NODE_KINDS } from './flow-graph';
 import { FlowNode } from './flow.models';
 import { SendMessageInspector } from './send-message-inspector';
@@ -11,7 +18,7 @@ import { TriggerInspector } from './trigger-inspector';
 // Delete. Each edit goes out as a whole new node; the builder page puts it in the draft.
 @Component({
   selector: 'hatch-node-inspector',
-  imports: [TriggerInspector, SendMessageInspector, AskQuestionInspector, ConditionInspector, SetVariableInspector],
+  imports: [TriggerInspector, SendMessageInspector, SendTemplateInspector, AskQuestionInspector, ButtonsInspector, ListInspector, ConditionInspector, SetVariableInspector, ParseInspector, HandOverInspector, DelayInspector, WebhookInspector],
   templateUrl: './node-inspector.html',
   styleUrl: './node-inspector.scss',
 })

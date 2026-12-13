@@ -8,7 +8,6 @@ import org.springframework.stereotype.Component;
 @Component
 class SetVariableStep {
 
-    // Returns the output the run leaves by
     String run(SetVariableNode node, FlowRun run, MessageReceived received) {
         if (node.variable() == null || node.variable().isBlank()) throw new FlowRunFailedException("Set variable " + node.id() + " has no name to keep its value under");
         String template = node.value() == null ? "" : node.value();

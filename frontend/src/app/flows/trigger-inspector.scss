@@ -14,15 +14,10 @@
   flex: 1;
 }
 
+// As tall as the keyword box beside it
 .add-button {
   flex: none;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--yolk);
-  color: var(--on-yolk);
-  font-weight: 800;
-  cursor: pointer;
+  padding-block: 0;
 }
 
 .keywords {

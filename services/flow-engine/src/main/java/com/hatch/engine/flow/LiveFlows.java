@@ -21,20 +21,20 @@ public class LiveFlows {
     }
 
     // The version a waiting run started on, live or not: a newer version doesn't move waiting runs (decisions.md, 2026-12-10)
-    public LiveFlow version(UUID flowId, int version) {
+    public PublishedFlow published(UUID flowId, int version) {
         FlowVersion stored = versions.findByFlowIdAndVersion(flowId, version).orElseThrow(() -> new IllegalStateException("Flow " + flowId + " version " + version + " isn't stored"));
-        return toLiveFlow(stored);
+        return toPublishedFlow(stored);
     }
 
     // The one published first first, so a message two flows match goes to the older one
-    public List<LiveFlow> inCurrentWorkspace() {
-        List<LiveFlow> live = new ArrayList<>();
-        for (FlowVersion version : versions.findAllByLiveTrueOrderByPublishedAtAsc()) live.add(toLiveFlow(version));
+    public List<PublishedFlow> inCurrentWorkspace() {
+        List<PublishedFlow> live = new ArrayList<>();
+        for (FlowVersion version : versions.findAllByLiveTrueOrderByPublishedAtAsc()) live.add(toPublishedFlow(version));
         return live;
     }
 
-    private LiveFlow toLiveFlow(FlowVersion version) {
+    private PublishedFlow toPublishedFlow(FlowVersion version) {
         FlowDefinition definition = jsonMapper.readValue(version.getDefinition(), FlowDefinition.class);
-        return new LiveFlow(version.getFlowId(), version.getVersion(), version.getName(), definition);
+        return new PublishedFlow(version.getFlowId(), version.getVersion(), version.getName(), definition);
     }
 }

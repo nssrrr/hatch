@@ -26,9 +26,25 @@ auth.{$SITE_ADDRESS} {
 		respond 404
 	}
 
+	# Keycloak stores theme files for 30 days under a path that only changes with Keycloak's version, so a change to the
+	# Hatch theme (infra/keycloak/themes/hatch) wouldn't show. no-cache makes browsers check first, as for the app.
+	@hatchTheme path_regexp ^/resources/[^/]+/login/hatch/
+	handle @hatchTheme {
+		reverse_proxy keycloak:8180 {
+			header_down Cache-Control no-cache
+		}
+	}
+
 	handle {
 		reverse_proxy keycloak:8180
 	}
+}
+
+# Mailpit's inbox page: every email Hatch sends lands here instead of being delivered. Mailpit asks for the password
+# itself (user hatch, MAILPIT_PASSWORD in ~/hatch/.env).
+mail.{$SITE_ADDRESS} {
+	encode zstd gzip
+	reverse_proxy mailpit:8025
 }
 
 # The Meta simulator (infra/simulator), its own compose project on this server. Hatch reaches it through this public

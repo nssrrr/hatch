@@ -1,16 +1,30 @@
 {
   "realm": "hatch",
   "displayName": "Hatch",
+  "loginTheme": "hatch",
+  "emailTheme": "hatch",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": true,
   "registrationEmailAsUsername": true,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
-  "verifyEmail": false,
+  "verifyEmail": true,
   "resetPasswordAllowed": false,
   "rememberMe": true,
   "bruteForceProtected": true,
+  "smtpServer": {
+    "host": "${SMTP_HOST}",
+    "port": "${SMTP_PORT}",
+    "from": "${MAIL_FROM}",
+    "fromDisplayName": "Hatch",
+    "auth": "false",
+    "ssl": "false",
+    "starttls": "false"
+  },
+  "attributes": {
+    "actionTokenGeneratedByUserLifespan.verify-email": "86400"
+  },
   "clients": [
     {
       "clientId": "hatch-gateway",

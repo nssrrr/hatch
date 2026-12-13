@@ -1,0 +1,9 @@
+<div class="template-head">
+  <p class="template-name">{{ template().name }}</p>
+  <span class="pill" [attr.data-tone]="statusTone()">{{ statusLabel() }}</span>
+</div>
+<p class="template-meta">{{ template().language }} · {{ categoryLabel() }}</p>
+@if (rejection(); as rejection) {
+  <p class="rejection">{{ rejection }}</p>
+}
+<hatch-template-preview [template]="template()" />

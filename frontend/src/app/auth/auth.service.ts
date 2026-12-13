@@ -25,6 +25,11 @@ export class AuthService {
     return user;
   }
 
+  // After joining or leaving a workspace, the list of workspaces has changed
+  async refreshUser(): Promise<void> {
+    this.currentUser.set(await firstValueFrom(this.http.get<Me>('/api/me')));
+  }
+
   signIn(): void {
     window.location.assign(SIGN_IN_URL);
   }

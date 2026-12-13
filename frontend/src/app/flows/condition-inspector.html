@@ -2,14 +2,14 @@
   <label class="field-label" for="condition-answer">Check the answer</label>
   <select #answer id="condition-answer" class="match-select" (change)="setVariable(answer.value)">
     <option value="" [selected]="node().variable === ''">Pick an answer</option>
-    @for (name of answers(); track name) {
+    @for (name of variableChoices(); track name) {
       <option [value]="name" [selected]="name === node().variable">{{ name }}</option>
     }
   </select>
 </section>
 
-@if (noAnswersYet()) {
-  <p class="empty-field">Add an Ask question or a Set variable before this step and name what it keeps. Then pick it here.</p>
+@if (noVariablesYet()) {
+  <p class="empty-field">Before this step, add one that keeps an answer (Ask question, Buttons, List, Set variable or Parse) and name it. Then pick it here.</p>
 }
 
 <section class="field">

@@ -1,6 +1,6 @@
 # 010 Variables and logic: technical
 
-> **Status:** in progress · **Services:** frontend, platform-service, flow-engine, shared-events · **Started:** 2026-12-10 · **Done:** –
+> **Status:** done · **Services:** frontend, platform-service, flow-engine, shared-events · **Started:** 2026-12-10 · **Done:** 2026-12-10
 > Business side: [product.md](product.md)
 
 ## Summary
@@ -27,7 +27,7 @@ Bots that hold a conversation. Slice 1 is the clean-up 009's close-out review as
 | `askQuestion` | `text`, `variable` | `next` | Sends `text` (rendered) through `message.send`, then the run waits. The customer's next text message is stored in `variable`, and the run carries on from `next`. |
 | `condition` | `variable`, `operator`, `value` | `yes`, `no` | Compares the variable with the value. Operators: `IS`, `IS_NOT`, `CONTAINS`, `IS_EMPTY`, `IS_NOT_EMPTY`, `GREATER_THAN`, `LESS_THAN`. Text comparisons are trimmed and case-insensitive, like keywords. The number comparisons take the first number in the variable; none means `no`. |
 | `setVariable` | `variable`, `value` | `next` | Stores the rendered `value` (placeholders allowed) in `variable`. |
-| `parse` | `source`, `kind`, `variable` | `found`, `notFound` | Looks in `source` for a `NUMBER` (first number, `4`, `4.5`, `1,200`), an `EMAIL`, or a `YES_NO` ("yes", "y", "yeah", "sure", "ok" → `yes`; "no", "n", "nope", "not" → `no`). Stores what it found in `variable` and leaves by `found`, or by `notFound`. |
+| `parse` | `source`, `kind`, `variable` | `found`, `notFound` | Looks in `source` for a `NUMBER` (first number, `4`, `4.5`, `1,200`), an `EMAIL`, or a `YES_NO` ("yes", "y", "yeah", "sure", "ok" → `yes`; "no", "n", "nope" → `no`; a "not" before them isn't found, see slice 5). Stores what it found in `variable` and leaves by `found`, or by `notFound`. |
 
 Each gets a `case` in `FlowRunner`'s `switch` and its own `*Step` class, as Send message has.
 
@@ -106,7 +106,7 @@ platform-service: nothing. Definitions are JSONB already.
 4. [x] **Set variable and the variables panel.** **Done 2026-12-10** (4a Set variable, 4b the panel).
    - shared-events: `SetVariableNode`. platform-service and engine: its rules and `SetVariableStep`. Frontend: its card and inspector, `VariablesPanel`, a variable picker in Condition.
    - **Check:** the panel lists each variable with where it's set; inserting one puts `{{vars.x}}` at the cursor; a Set variable value shows up in a later message.
-5. [ ] **Parse.**
+5. [x] **Parse.** **Done 2026-12-10.**
    - shared-events: `ParseNode`. platform-service and engine: its rules and `ParseStep`. Frontend: the card with found/not found, the inspector.
    - **Check:** the table-booking bot from product.md: "we'll be 4 of us" → "Great, a table for 4!", "lots" → "Sorry, I didn't catch a number…" and the question again, "12" → "please call us".
 
@@ -199,6 +199,39 @@ Slice 4 is split in two sittings: Set variable end to end first, then the variab
 - **Inserting across the page: `TextInsertion`**, a service `FlowBuilderPage` provides (one per page). The inspector's `MessageTextField` registers itself while it's on screen and lets go on destroy; `release` only clears the target that's registered, so a text box leaving can't drop the one that replaced it. A click in the panel calls the field's own `insert`, the same `setRangeText` at the textarea's selection as its `+` buttons; a textarea keeps its selection after losing the focus, so the token lands where the cursor was. The panel's buttons cancel `mousedown` like the `+` buttons, so the focus stays in the text. With no text box on screen (nothing selected, a trigger or a condition) the buttons are disabled and the hint says to pick a message or a question first. `MessageTextField` injects the service as optional, so it still works without the builder page around it (as in the inspector specs before this slice).
 - This is the decision from `/whats-next`: insert into the inspector's text box through a page-scoped service, rather than a panel that only shows the list.
 
+### Slice 5: Parse (2026-12-10)
+
+- **shared-events:** `ParseNode(id, position, source, kind, variable)`, `Kind` `NUMBER`, `EMAIL`, `YES_NO`, in `@JsonSubTypes` as `parse`. Outputs `found` and `notFound`. The rules are written on the record.
+- **Rules (decided at `/whats-next`, refined while building):**
+  - NUMBER: the first number; commas count as thousands only in groups of three ("1,200" → 1200, "4,5" → 4); a point is a decimal; a leading minus is kept. Stored without commas, so a Condition's "is more than" reads it.
+  - EMAIL: the first address, without a full stop after it.
+  - YES_NO: the first whole word in yes, y, yeah, yep, yup, sure, ok, okay → `yes`; no, n, nope, nah → `no`. The plan had "not" as a no-word; it's dropped, because "not sure" would be a no. A "not" before any of them makes the answer unclear instead, so it isn't found: without that, "not sure" would be a yes through "sure".
+  - Not found keeps nothing, so a Parse that writes back to its own source leaves the answer as it was.
+- **platform-service, `FlowChecker`:** a Parse needs an answer to read, a kind and a valid name (its own wording, "Name what it finds…"). Its name counts as kept. The value it reads must be kept by some step: `variableComparedBy` became `variableReadBy`, which covers a Condition's variable and a Parse's source.
+- **flow-engine, `ParseStep`:** `find(node, text)` is static and pure, so its rules are unit-tested; `run` keeps what it found and returns the exit. A missing kind or name fails the run with the node's ID.
+- **Frontend:**
+  - `ParseNode`, `ParseKind`; `NODE_KINDS.parse` (a magnifier), last in the palette, whose note now says "Buttons and templates are hatching next." `PARSE_KINDS` holds each kind's label ("a number") and the rules the inspector lists, matching `ParseStep`.
+  - Ports `found` and `notFound`; `portLabel` shows the second as "not found". Parse cards have room on the right for the longer labels.
+  - `keptValues` counts a Parse as setting its name, so the panel says "Set by How many of you?, Parse".
+  - `ParseCardBody`: "Finds a number in guests, kept as guests". `ParseInspector`: "Read the answer", "Look for" with its rules, "Keep what it finds as".
+  - **`VariableNameField`** (new): the name input, the as-you-type check and the hint, now shared by Ask question, Set variable and Parse, as slice 4a planned for the third copy. The existing specs passed unchanged after the swap.
+  - `namesWithCurrent` moved from `ConditionInspector` to `flow-graph.ts`, now that Parse's list needs it too.
+
+### Close-out review (2026-12-10)
+
+The principles review at `/feature-done` found no mechanical breaks (the hook passed on every file) and eight readability points. Seven are fixed; one was half-taken (see below). The names in the slice notes above are the ones used while building.
+
+- **One word, "variable", in code.** The frontend mixed "kept value", "variable" and "answer" for one thing. Now: `FlowVariable`, `variablesOf(definition)`, `variableNames(definition)`; `VariablesPanel`'s input is `variables`; the Condition and Parse inspectors' lists are `variableChoices` / `noVariablesYet`. "Answer" stays in what people read ("Check the answer").
+- **`flow-graph.ts` back to one job** (kinds, connections, geometry). The variable functions moved to `flow-variables.ts`, the Condition operators and Parse kinds with their labels and rules to `step-choices.ts`. `portLabel` stays, since it's about ports.
+- **`FlowChecker` split:** reachability and the loop walk are `FlowPaths` (package-private, `check(nodesById, nextNodes, triggerId)`). `FlowChecker` keeps the graph, each step's settings and the variable rules (290 lines, was 338). Problems come out in the same order, and the tests didn't change.
+- **No single-use interface:** `TextInsertion` takes a function, `InsertToken = (token) => void`, instead of an `InsertTarget` object.
+- **`ConditionStep`:** `isMoreThan` and `isLessThan` return `false` for an answer with no number, instead of a `compare` that returned 0 as a sentinel.
+- **`PublishedFlow`:** the engine's record of a stored version was `LiveFlow`, but a waiting run resumes on a version that may no longer be live. `LiveFlows.version` is `LiveFlows.published`. `LiveFlows` keeps its name: it's still where the live flows come from.
+- **`FlowRunner`'s fields** are `sendMessageStep`, `conditionStep` and so on, so the `switch` reads `case ConditionNode condition -> conditionStep.run(condition, run)`.
+- **Comments:** "Returns the output the run leaves by" is said once, in `FlowRunner`'s class comment, instead of on every step (Ask question keeps its "once the customer has answered"). `SendMessageInspector`'s comment only restated its name and is gone. Not taken: the review also flagged the Trigger and Send message card bodies' comments, but they say what the card shows ("shaped like the bubble the customer gets"), which the name doesn't.
+- **Copy:** the empty notes in the Condition and Parse inspectors and the variables panel now all say a value comes from "an Ask question, a Set variable or a Parse". Parse's used to mention only Ask question.
+- Also found while closing: `V3` made `waiting_node_id` `VARCHAR(255)`, not the plan's 64. Node IDs are short, so it was left as is.
+
 ## Problems faced
 
 Log these as they happen, newest last. A problem is anything that cost real time: a confusing API, a wrong assumption, a tooling fight.
@@ -209,6 +242,31 @@ Log these as they happen, newest last. A problem is anything that cost real time
 **Why:** the cause.
 **What we did:** the fix or workaround, and what we learned.
 -->
+
+### 2026-12-10: Strict template checking was assumed off
+**Problem:** slice 1's first notes said a wrong `[node]` binding inside a node `@case` would still compile, and were about to ask for a Stack config change.
+**Why:** a wrong assumption about the project's Angular settings; it was never tried.
+**What we did:** tried it on purpose: `[node]="42"` in `flow-node-card.html` fails `ng build` with TS2322. The file was restored and the note removed. A clean build now also proves each `@case`'s `@let` narrowing.
+
+### 2026-12-10: The session broke off in the middle of slice 2
+**Problem:** an API error, then the usage limit, cut the session off with the Ask question backend compiled but untested and nothing about it in this doc.
+**Why:** a long session; the work wasn't checkpointed at the slice boundary.
+**What we did:** the next session rebuilt the state from the code. 101 uncommitted files mixed 009's close-out, slice 1 and slice 2, and `FlowRunner` and `FlowChecker` held both slices' changes, so it became one checkpoint commit (`e0fd7f9`). The tests then passed first time (flow-engine 41, platform-service 58). Lesson: commit at each slice boundary.
+
+### 2026-12-10: Docker Desktop not running for the backend tests, twice
+**Problem:** slice 2's tests failed to reach the Docker API (`npipe:////./pipe/dockerDesktopLinuxEngine`); slice 5's verify failed with "Could not find a valid Docker environment" in `FlowApiTests` and `FlowPublishTests`.
+**Why:** Docker Desktop had stopped between sessions; Testcontainers needs it.
+**What we did:** started it (`Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe"`), waited for `docker info`, and re-ran. Worth checking `docker info` before a long verify.
+
+### 2026-12-10: Dropping "not" as a no-word made "not sure" a yes
+**Problem:** the plan had "not" as a no-word for Parse's YES_NO. At `/whats-next` we dropped it because "not sure" would be a no, but writing `ParseStepTests` showed that "not sure" then became a yes through "sure".
+**Why:** the first-word rule finds "sure" once "not" is skipped.
+**What we did:** a "not" before a yes or no word makes the answer unclear, so Parse goes along not found (decisions.md, 2026-12-10). A "not sure" test in `ParseStepTests` covers it, and the plan's table was corrected.
+
+### 2026-12-10: The plan's locking was more than needed
+**Problem:** the plan and flow-engine.md expected a row lock to keep one contact's messages in order.
+**Why:** the listener has a single consumer, so one engine already handles messages one at a time.
+**What we did:** relied on that, with the partial unique index as the backstop for more consumers or instances. No test forces that race. flow-engine.md now says so.
 
 ## Bugs fixed
 
@@ -221,6 +279,32 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
 **Fix:** what changed.
 **Test:** the test that now covers it.
 -->
+
+### 2026-12-10: An answer's name was trimmed behind the user's back
+**Symptom:** caught before it shipped: Ask question's inspector saved `variable.trim()` on every change, so the box and the stored name could differ, and a name with a space was quietly fixed instead of flagged.
+**Cause:** trimming in the change handler.
+**Fix:** the name is saved as typed; the as-you-type check flags a space, and Publish catches an empty name.
+**Test:** `node-inspector.spec.ts`, "says how to fix an answer’s name as soon as it’s typed".
+
+### 2026-12-10: A one-line check in a test expected exactly one problem
+**Symptom:** `FlowCheckerTests.refusesALineFromAParsesNextOutput` failed: it expected one problem, the checker gave two.
+**Cause:** the test, not the checker: a line from an output Parse doesn't have also leaves the message after it unreachable, which is reported too.
+**Fix:** the test checks that the line problem is among them.
+**Test:** the same test.
+
+### 2026-12-11: a mistyped variable went out to the customer as typed
+**Symptom:** on 011 slice 3's staging check, Bread Bot's message "{{bread}} it is, {{contact.name}}." passed publish. Robin got "{{bread}} it is, Robin Fields." although the run had kept `bread` = Rye. The variable had been typed by hand instead of with the "+ bread" button, which writes `{{vars.bread}}`.
+**Cause:** `FlowChecker` only looked at `{{vars.…}}` in a step's text and never at any other `{{…}}`. The engine's `MessageText` leaves what it can't fill in as it is, by design (009), so nothing stood between the typo and the customer.
+**Fix:** `checkPlaceholdersIn` looks at every `{{…}}` in the texts `textOf` gives (messages, questions, choices, template values, Set variable). Anything other than `{{contact.name}}`, `{{contact.phone}}` or `{{vars.…}}` is a problem. When what's inside is a valid variable name, the message suggests the `vars.` form; otherwise it lists what Hatch fills in. Bots already live aren't affected until their next publish.
+**Test:** `FlowCheckerTests.refusesAKeptValueWrittenWithoutVars` (Bread Bot's text) and `refusesAPlaceholderHatchCannotFillIn` (`{{contact.email}}`). Both failed before the fix.
+Checked on staging the same day: a new draft, **Typo Bot** ("typo" → "{{bread}} it is, {{contact.name}}."), was refused at publish. The step was marked red, with "{{bread}} would go out as typed. To use the kept value, write {{vars.bread}}." Typo Bot stays a draft on staging.
+
+### 2026-12-13: a customer's WhatsApp name could pull a kept value into the bot's message
+**Symptom:** found while writing the lifecycle and security reference, not seen on staging. A customer whose WhatsApp profile name is `{{vars.code}}` and who reaches "Hi {{contact.name}}!" would get "Hi 4821!", the value the run kept under `code`, instead of their own name. The customer chooses their name, so they could read any value their run had kept, a Webhook step's answer included.
+**Cause:** `MessageText.render` filled in `{{contact.name}}` and `{{contact.phone}}` with plain replaces first, then ran the `{{vars.…}}` pattern over the result, so text that came from the name was read as placeholders the bot's author had typed.
+**Fix:** one pattern for all three placeholders, filled in in one pass (`MessageText.valueOf`), so a filled-in value is never read again. Values still go through `Matcher.quoteReplacement`, now the name too.
+**Test:** `MessageTextTests.neverFillsInAPlaceholderInTheContactsName` (failed before the fix with "Hi 4821!"), plus `neverFillsInAPlaceholderInAVariable` and `keepsDollarsAndBackslashesInTheContactsNameAsTyped` to guard the new pass. flow-engine's 133 tests pass.
+Checked on staging the same day, through the simulator: a customer named `{{vars.how}}` (15550199313) sent "pickup" to Pickup Bot and got "Pick up or delivery, {{vars.how}}?". After a tap on Delivery, the bot replied "Delivery it is, {{vars.how}}. We'll bring it round." The run is `COMPLETED` with `how` = Delivery, so the name stayed as typed although the value was there to leak. Before the fix the reply would have been "Delivery it is, Delivery."
 
 ## Testing
 
@@ -261,12 +345,26 @@ Log these as they happen, newest last. `/bugfix` adds them for you.
 - Slice 4b (the variables panel): frontend 155 (147 + 1 in `flow-graph.spec.ts`: `keptValues` with its setters in order, invalid names left out; + 5 in the new `variables-panel.spec.ts`: customer's details then kept values with their setters, a long question cut short and an empty one named by its kind, buttons disabled with no text box, a click inserts without taking the focus, the empty note; + 2 in `node-inspector.spec.ts`: a value from the panel lands where the cursor was after the text lost the focus, and a step with no text lets the panel go). `ng build` clean. Backend unchanged. Deployed to staging; all parts UP.
 - **Slice 4b by hand on staging** (2026-12-10, Brave): Menu Bot's panel listed the customer's name and number, then `choice` "Set by Would you like the menu?". With nothing selected the buttons were greyed out and the hint said to pick a message or a question; with "Here's the menu." selected it said "Click one to put it where the cursor is." Typing " You said: " at the end, clicking `choice` in the panel and typing "!" gave "Here's the menu. You said: {{vars.choice}}!", so the token went in at the cursor and the focus stayed in the text. The message was put back to "Here's the menu." afterwards (draft only; live v1 untouched).
 
+- Slice 5 (Parse): platform-service 84 (77 + 7 `FlowCheckerTests`: the table bot passes; no answer to read, an answer nothing keeps, no kind, no name are refused; a Condition on what a Parse finds passes; a `next` line from a Parse is refused). flow-engine 66 (54 + 10 `ParseStepTests`: first number, thousands/decimals/negatives, a comma that isn't thousands, no number, first email without the full stop, no email without a domain, yes/no from the first word, whole words only, "not sure", a missing kind fails; + 2 `BotAnswersTests` with product.md's table bot: "we'll be 4 of us" → "Great, a table for 4! See you soon." with `{"guests": "4"}`; "lots" → "Sorry…" and the question again, then "12" → "For groups over 8, please call us."). Frontend 162 (155 + 3 in `flow-graph.spec.ts`, + 3 in `node-inspector.spec.ts`, + 1 in `variables-panel.spec.ts`). `ng build` clean.
+  - The first backend run failed to start platform-service's integration tests: Docker Desktop had stopped ("Could not find a valid Docker environment"). Started it and re-ran. One new checker test also expected exactly one problem from a `next` line out of a Parse, but the message it led to is then unreachable too, which is right; the test now checks it `contains` the line problem.
+- **Close-out** (after the review fixes): platform-service 84, flow-engine 66, frontend 162, all passing with no test logic changed (renamed imports and names only); `ng build` clean. The fixes were not redeployed to staging, since nothing visible changed except the empty notes' wording.
+- **Checked only by hand:** the builder's look (port labels, the panel, card bodies) and every conversation through the simulator, per slice above. **Not checked by hand:** the 24-hour expiry and a waiting run staying on its version after a new one goes live (both in `BotAnswersTests`).
+- **Slice 5 in the builder on staging** (2026-12-10, Brave): "Table Bot" (keyword `table`) built as product.md describes. The Parse card showed FOUND and NOT FOUND, one port apart, and "Finds a number in guests, kept as guests"; the inspector listed the number rules. Publish took it as v1 with no problems. From the simulator's phone: `table`, "we'll be 4 of us" → "Great, a table for 4! See you soon."; `table`, "lots" → "Sorry, I didn't catch a number." and the question again, "12" → "For groups over 8, please call us." Both runs `COMPLETED`, with `{"guests": "4"}` and `{"guests": "12"}`; no errors in flow-engine's log.
+
 ## Decisions
 
 - [2026-12-10: Code says node and edge; people see step and line](../../decisions.md)
 - [2026-12-10: A bot's variables belong to its run, not to the contact](../../decisions.md)
 - [2026-12-10: Turning a bot off cancels its waiting runs; a new version doesn't](../../decisions.md)
+- [2026-12-10: A flow may loop only through an Ask question](../../decisions.md)
+- [2026-12-10: A waiting run takes the customer's next message, and a contact has one active run](../../decisions.md)
+- [2026-12-10: Parse's rules: the first match wins, and "not" makes a yes/no unclear](../../decisions.md)
+- [2026-12-10: The variables panel inserts into the open text box through a page-scoped service](../../decisions.md)
 
 ## Follow-ups
 
-- `templates/templates-page.html` (007) still nests control flow three levels deep. Not part of this clean-up; flatten it when 007 or 008 next touches the page.
+- **An escape word** ("STOP", "cancel") for a customer stuck in a question: still an open question in flow-engine.md.
+- **Run history** (`/api/runs`): there's no way to see a run's variables or why it failed except the database.
+- **Staging bots:** Name Bot (`name`), Menu Bot (`lunch`), Greeting Bot (`greet`) and Table Bot (`table`) are live in the staging workspace from the checks. Menu Bot's draft has an empty, unconnected Send message nobody added on purpose; its live v1 is fine.
+- **Parse's rules in two places** (`ParseStep` and `PARSE_KINDS` in `step-choices.ts`): a test that compares them would need both stacks; for now a comment on each points to the other.
+- `templates/templates-page.html` (007) still nests control flow three levels deep. Not part of this clean-up; flatten it when 007 or 008 next touches the page. Done in 007 slice 3 (`TemplateCard`).

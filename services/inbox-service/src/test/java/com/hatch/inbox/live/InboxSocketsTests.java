@@ -88,7 +88,7 @@ class InboxSocketsTests {
     }
 
     private void receive(UUID workspaceId, String waId) {
-        MessageReceived event = new MessageReceived(UUID.randomUUID(), workspaceId, Instant.now(), "wamid.TEST" + UUID.randomUUID(), PHONE_NUMBER_ID, waId, "Sam", "text", "Is it still on sale?", Instant.now());
+        MessageReceived event = new MessageReceived(UUID.randomUUID(), workspaceId, Instant.now(), "wamid.TEST" + UUID.randomUUID(), PHONE_NUMBER_ID, waId, "Sam", "text", "Is it still on sale?", Instant.now(), null);
         rabbit.convertAndSend(MessagingConfig.EVENTS_EXCHANGE, MessageReceived.ROUTING_KEY, event);
     }
 

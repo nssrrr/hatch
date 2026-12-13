@@ -22,8 +22,17 @@
   @case ('sendMessage') {
     <hatch-send-message-inspector [node]="selected" [variables]="variables()" (changed)="changed.emit($event)" />
   }
+  @case ('sendTemplate') {
+    <hatch-send-template-inspector [node]="selected" [variables]="variables()" (changed)="changed.emit($event)" />
+  }
   @case ('askQuestion') {
     <hatch-ask-question-inspector [node]="selected" [variables]="variables()" (changed)="changed.emit($event)" />
+  }
+  @case ('buttons') {
+    <hatch-buttons-inspector [node]="selected" [variables]="variables()" (changed)="changed.emit($event)" />
+  }
+  @case ('list') {
+    <hatch-list-inspector [node]="selected" [variables]="variables()" (changed)="changed.emit($event)" />
   }
   @case ('condition') {
     <hatch-condition-inspector [node]="selected" [variables]="variables()" (changed)="changed.emit($event)" />
@@ -31,8 +40,20 @@
   @case ('setVariable') {
     <hatch-set-variable-inspector [node]="selected" [variables]="variables()" (changed)="changed.emit($event)" />
   }
+  @case ('parse') {
+    <hatch-parse-inspector [node]="selected" [variables]="variables()" (changed)="changed.emit($event)" />
+  }
+  @case ('handOver') {
+    <hatch-hand-over-inspector [node]="selected" [variables]="variables()" (changed)="changed.emit($event)" />
+  }
+  @case ('delay') {
+    <hatch-delay-inspector [node]="selected" (changed)="changed.emit($event)" />
+  }
+  @case ('webhook') {
+    <hatch-webhook-inspector [node]="selected" (changed)="changed.emit($event)" />
+  }
 }
 
 @if (removable()) {
-  <button class="delete-button" type="button" (click)="deleted.emit()">Delete this step</button>
+  <button class="button danger small delete-button" type="button" (click)="deleted.emit()">Delete this step</button>
 }

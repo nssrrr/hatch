@@ -58,6 +58,11 @@
 
       <h2 class="section-title">Webhook deliveries</h2>
       <ol id="deliveries" class="deliveries"></ol>
+
+      <h2 class="section-title">Your systems</h2>
+      <p class="hint">Plays each business's own system. Paste its address into a bot's Webhook step, and every call the bot makes shows up here. Each answers 200 with <code>{}</code> until you change it below; a wait longer than 10 seconds plays a system that's too slow. Paste the secret from Hatch's Settings, and each call says whether its signature checks out.</p>
+      <div id="hook-addresses" class="hook-addresses"></div>
+      <ol id="hook-calls" class="deliveries"></ol>
     </section>
 
     <section class="column" aria-label="Phone">

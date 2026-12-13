@@ -153,16 +153,47 @@ record MetaWebhook(List<Entry> entry) {
     record Profile(String name) {
     }
 
-    // timestamp is when the customer sent it, in Unix seconds, as a string
-    record Message(String from, String id, String timestamp, String type, Text text) {
+    // timestamp is when the customer sent it, in Unix seconds, as a string. A tapped quick reply under a template is
+    // type "button", with the button's text; a tapped reply button or list row is type "interactive". Either is passed on
+    // with its title as the message's text, like a typed one, and its ID (a quick reply's payload) as the choice.
+    record Message(String from, String id, String timestamp, String type, Text text, Button button, Interactive interactive) {
 
         IncomingMessage toIncoming(String phoneNumberId, String contactName) {
-            String body = text == null ? null : text.body();
-            return new IncomingMessage(id, phoneNumberId, from, contactName, type, body, Instant.ofEpochSecond(Long.parseLong(timestamp)));
+            return new IncomingMessage(id, phoneNumberId, from, contactName, type, body(), Instant.ofEpochSecond(Long.parseLong(timestamp)), choiceId());
+        }
+
+        private String body() {
+            if (text != null) return text.body();
+            if (button != null) return button.text();
+            if (interactive != null) return interactive.reply().title();
+            return null;
+        }
+
+        private String choiceId() {
+            if (button != null) return button.payload();
+            if (interactive != null) return interactive.reply().id();
+            return null;
         }
     }
 
     record Text(String body) {
+    }
+
+    // payload is the button's own payload, which for a template's quick reply is its text unless the business set one
+    record Button(String text, String payload) {
+    }
+
+    // type is button_reply or list_reply, and says which of the two is there
+    record Interactive(String type, @JsonProperty("button_reply") Reply buttonReply, @JsonProperty("list_reply") Reply listReply) {
+
+        Reply reply() {
+            if (buttonReply != null) return buttonReply;
+            if (listReply != null) return listReply;
+            throw new IllegalArgumentException("Meta sent an interactive reply of type " + type + " without the reply itself");
+        }
+    }
+
+    record Reply(String id, String title, String description) {
     }
 
     // Where a message we sent is now. id is its wamid; timestamp is Unix seconds, as a string. errors only when it failed.

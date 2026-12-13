@@ -1,0 +1,144 @@
+.page-title {
+  font-size: clamp(1.75rem, 3vw, 2.1rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.page-hint {
+  max-width: 60ch;
+  margin-top: 6px;
+  color: var(--ink-soft);
+}
+
+.error {
+  max-width: 720px;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  background: var(--ember-soft);
+  color: var(--ember);
+  font-weight: 600;
+}
+
+// The feed on the left, the checklist and badges beside it. On narrower screens they sit above the feed.
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 760px) 320px;
+  gap: 0 24px;
+  align-items: start;
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+// Until progress loads, or if it fails
+.rail:empty {
+  display: none;
+}
+
+@media (max-width: 1240px) {
+  .board {
+    grid-template-columns: minmax(0, 760px);
+  }
+
+  .rail {
+    order: -1;
+  }
+}
+
+// Three quick numbers in a row, the same width as the feed below them
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 760px;
+  margin: 24px 0 0;
+}
+
+.number {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.number-label {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.number-value {
+  margin: 4px 0 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+  .numbers {
+    grid-template-columns: 1fr;
+  }
+}
+
+.feed-panel {
+  max-width: 760px;
+  margin-top: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.panel-title {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.feed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: clamp(32px, 10vh, 96px);
+  text-align: center;
+}
+
+.empty-art {
+  width: 112px;
+}
+
+.empty-heading {
+  margin-top: 20px;
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.empty-body {
+  max-width: 48ch;
+  margin-top: 8px;
+  color: var(--ink-soft);
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+

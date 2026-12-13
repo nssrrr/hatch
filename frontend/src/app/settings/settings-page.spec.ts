@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -7,6 +8,11 @@ import { SettingsPage } from './settings-page';
 import { WhatsAppAccount } from './whatsapp-account.models';
 
 const ACCOUNTS_URL = '/api/whatsapp/accounts';
+// The webhook secret card on the same page (webhook-secret-card.spec covers it)
+const SECRET_URL = '/api/connections/webhook-secret';
+// And the Team card (team-card.spec covers it)
+const MEMBERS_URL = '/api/workspaces/members';
+const INVITES_URL = '/api/workspaces/invites';
 
 const TEST_NUMBER: WhatsAppAccount = { id: 'a1', phoneNumberId: '100000000000002', wabaId: '200000000000001', displayNumber: '+1 555-000-1111', verifiedName: 'Hatch Test', connectedAt: '2026-12-03T10:00:00Z' };
 
@@ -14,7 +20,7 @@ describe('SettingsPage', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [SettingsPage], providers: [provideHttpClient(withInterceptors([workspaceInterceptor])), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ imports: [SettingsPage], providers: [provideRouter([]), provideHttpClient(withInterceptors([workspaceInterceptor])), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     TestBed.inject(WorkspaceService).select('workspace-1');
   });
@@ -76,6 +82,9 @@ async function openWith(accounts: WhatsAppAccount[]): Promise<ComponentFixture<S
   const fixture = TestBed.createComponent(SettingsPage);
   TestBed.tick();
   TestBed.inject(HttpTestingController).expectOne(ACCOUNTS_URL).flush(accounts);
+  TestBed.inject(HttpTestingController).expectOne(SECRET_URL).flush({ secret: 'whsec_test', madeAt: '2026-12-12T10:00:00Z' });
+  TestBed.inject(HttpTestingController).expectOne(MEMBERS_URL).flush([]);
+  TestBed.inject(HttpTestingController).expectOne(INVITES_URL).flush([]);
   await fixture.whenStable();
   return fixture;
 }

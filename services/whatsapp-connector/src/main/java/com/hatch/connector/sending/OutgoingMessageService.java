@@ -4,6 +4,10 @@ import com.hatch.connector.account.AccessTokens;
 import com.hatch.connector.messaging.MessagingConfig;
 import com.hatch.connector.meta.MetaGraphClient;
 import com.hatch.connector.meta.MetaRejectedException;
+import com.hatch.connector.meta.MetaInteractiveMessage;
+import com.hatch.connector.meta.MetaTemplateMessage;
+import com.hatch.connector.template.SendableTemplates;
+import com.hatch.connector.template.TemplateNotSendableException;
 import com.hatch.connector.window.ReplyWindows;
 import com.hatch.events.MessageSend;
 import com.hatch.events.MessageSent;
@@ -22,7 +26,8 @@ import org.springframework.web.client.RestClientException;
 
 // Sends a message.send through Meta with the workspace's own access token, then publishes message.sent with Meta's
 // wamid. A message Meta refuses, or can't be reached for, ends as message.status FAILED with a reason for the sender,
-// and so does one to a customer whose 24-hour window has closed, which never reaches Meta.
+// and so do a text to a customer whose 24-hour window has closed and a template that isn't fit to send, which never
+// reach Meta. A template needs no open window: it's how a business writes to a customer who has gone quiet.
 @Service
 class OutgoingMessageService {
 
@@ -37,14 +42,16 @@ class OutgoingMessageService {
     private final SentMessageRepository sentMessages;
     private final AccessTokens accessTokens;
     private final ReplyWindows replyWindows;
+    private final SendableTemplates sendableTemplates;
     private final MetaGraphClient meta;
     private final RabbitTemplate events;
     private final RetryTemplate retry = new RetryTemplate(whileMetaIsUnreachable());
 
-    OutgoingMessageService(SentMessageRepository sentMessages, AccessTokens accessTokens, ReplyWindows replyWindows, MetaGraphClient meta, RabbitTemplate events) {
+    OutgoingMessageService(SentMessageRepository sentMessages, AccessTokens accessTokens, ReplyWindows replyWindows, SendableTemplates sendableTemplates, MetaGraphClient meta, RabbitTemplate events) {
         this.sentMessages = sentMessages;
         this.accessTokens = accessTokens;
         this.replyWindows = replyWindows;
+        this.sendableTemplates = sendableTemplates;
         this.meta = meta;
         this.events = events;
     }
@@ -60,14 +67,17 @@ class OutgoingMessageService {
             return;
         }
         String accessToken = accessTokens.of(request.phoneNumberId());
-        if (!replyWindows.isOpen(request.phoneNumberId(), request.to(), Instant.now())) {
+        if (request.template() == null && !replyWindows.isOpen(request.phoneNumberId(), request.to(), Instant.now())) {
             log.warn("Refused message {}: the 24-hour reply window on phone number ID {} is closed", request.messageId(), request.phoneNumberId());
             publishFailed(request, WINDOW_CLOSED);
             return;
         }
         try {
-            String wamid = retry.invoke(() -> meta.sendText(request.phoneNumberId(), request.to(), request.text(), accessToken));
+            String wamid = sendToMeta(request, accessToken);
             publishSent(request, wamid);
+        } catch (TemplateNotSendableException notSendable) {
+            log.warn("Refused message {}: {}", request.messageId(), notSendable.getMessage());
+            publishFailed(request, notSendable.getMessage());
         } catch (MetaRejectedException refused) {
             log.warn("Meta refused message {}: {}", request.messageId(), refused.getMessage());
             publishFailed(request, refused.getMessage());
@@ -75,6 +85,25 @@ class OutgoingMessageService {
             log.warn("Meta couldn't be reached for message {}, after {} tries", request.messageId(), META_TRIES, unreachable);
             publishFailed(request, META_UNREACHABLE);
         }
+    }
+
+    private String sendToMeta(MessageSend request, String accessToken) {
+        if (request.interactive() != null) return sendInteractive(request, accessToken);
+        if (request.template() != null) return sendTemplate(request, accessToken);
+        return retry.invoke(() -> meta.sendText(request.phoneNumberId(), request.to(), request.text(), accessToken));
+    }
+
+    // Checked against our synced copy first, so a template Meta would refuse never leaves
+    private String sendTemplate(MessageSend request, String accessToken) {
+        MessageSend.Template template = request.template();
+        sendableTemplates.check(request.phoneNumberId(), template);
+        MetaTemplateMessage message = MetaTemplateMessage.of(template.name(), template.language(), template.headerValues(), template.bodyValues());
+        return retry.invoke(() -> meta.sendTemplate(request.phoneNumberId(), request.to(), message, accessToken));
+    }
+
+    private String sendInteractive(MessageSend request, String accessToken) {
+        MetaInteractiveMessage message = MetaInteractiveMessage.of(request.interactive(), request.text());
+        return retry.invoke(() -> meta.sendInteractive(request.phoneNumberId(), request.to(), message, accessToken));
     }
 
     // No answer or a 5xx may pass, so Meta gets more tries, a second and then two seconds apart. A refusal (4xx) would

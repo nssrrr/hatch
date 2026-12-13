@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { comparesWithValue, operatorLabel } from './flow-graph';
+import { comparesWithValue, operatorLabel } from './step-choices';
 import { ConditionNode } from './flow.models';
 
 // What a Condition card shows under its title: the check as a short sentence, "guests is more than 8"

@@ -10,7 +10,8 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 // Tells Hibernate's @TenantId filter which workspace the current request is for. It comes from X-Workspace-Id, which only
-// the gateway can send, and only after checking the user belongs to that workspace (see decisions.md).
+// the gateway can send, and only after checking the user belongs to that workspace (see decisions.md). An event listener
+// has no request, so it sets the workspace from the event with WorkspaceScope, which wins when set.
 // Every entity with a @TenantId workspace_id is then filtered and stamped automatically: no query scopes it by hand.
 @Component
 public class WorkspaceTenantResolver implements CurrentTenantIdentifierResolver<UUID>, HibernatePropertiesCustomizer {
@@ -23,6 +24,7 @@ public class WorkspaceTenantResolver implements CurrentTenantIdentifierResolver<
 
     @Override
     public UUID resolveCurrentTenantIdentifier() {
+        if (WorkspaceScope.isSet()) return WorkspaceScope.current();
         String header = currentWorkspaceHeader();
         if (header == null) return NO_WORKSPACE;
         return UUID.fromString(header);
